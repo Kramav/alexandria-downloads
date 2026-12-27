@@ -14,11 +14,19 @@ with subtest("the menu is drawn, and the start-up picture asks for the password"
     for i in range(26):
         time.sleep(1)
         machine.screenshot(f"boot-{i:02}")
-    machine.send_chars("mag"); time.sleep(1); machine.screenshot("boot-password")
-    machine.send_chars("i\n")
+    # A busy computer shows the field later: type again when the disk did not open.
+    for attempt in range(3):
+        machine.send_chars("mag"); time.sleep(1); machine.screenshot("boot-password")
+        machine.send_chars("i\n")
+        try:
+            machine.wait_for_console_text(r"EXT4-fs \(dm-", timeout=15)
+            break
+        except Exception:
+            print("The disk is not open yet")
     for i in range(6):
         machine.screenshot(f"start-{i}")
         time.sleep(0.7)
 with subtest("the right disk password starts the system"):
     machine.wait_for_unit("greetd.service", timeout=60)
     assert "/dev/mapper/cryptroot on / " in machine.succeed("mount")
+going_down("poweroff")

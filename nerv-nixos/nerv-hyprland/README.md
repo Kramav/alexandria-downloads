@@ -89,6 +89,8 @@ The login screen accepts only known words from that copy. A damaged file gives t
 
 ## 6. Build
 
+> **You already have NERV?** Do not repeat these steps. Go to [6.4 Update](#64-update): it is one command.
+
 **Get the files** on the NixOS computer, with no Git and no account. Run this as your normal user, from any folder. It makes the folder `~/nerv-nixos` (`~` is your home folder):
 
 ```bash
@@ -150,6 +152,7 @@ nerv = {
   lockAfter = 10;         # minutes
   startupTheme = true;    # the animated start-up picture
   bootTheme = false;      # section 6.3
+  colors.orange = { };    # your own colors; see section 9
   alarms = { battery = 10; disk = 95; heat = 95; services = true; };   # null = never
 };
 ```
@@ -184,6 +187,30 @@ If another system such as Windows is on the computer, add `boot.loader.grub.useO
 
 ![The boot menu](pictures/boot-menu.png)
 
+### 6.4 Update
+
+Run this as your normal user, in any folder. It is also in the power menu (**Super+Escape**, *Update NERV*):
+
+```bash
+nerv-update
+```
+
+It downloads the newest files, builds them in a copy, and switches only if the build works. Then the wall and the bar start again with the new files. Your open windows stay.
+
+- **Never changed:** `/etc/nixos/configuration.nix` and `~/.config/nerv/user.lua`. If you use `kali.nix`, it is updated too.
+- **If something fails,** nothing changes, and the last line says why. The replaced files are kept in `~/.local/state/nerv/backup`.
+- **You changed a file inside `/etc/nixos/nerv` by hand?** The command stops and names it. Your own colors belong in `configuration.nix` (section 9), where an update keeps them. `nerv-update --force` replaces the files anyway.
+- `nerv-update --check` only tells you whether there is something new.
+- **Your configuration is not in `/etc/nixos`?** Write its folder in front: `NERV_CONFIG=~/my-config nerv-update`
+- The boot menu, start-up picture and login screen change at the next restart.
+
+**Your NERV is older than this command** (you see `nerv-update: command not found`)? Get it one time from the download. After that, `nerv-update` is enough:
+
+```bash
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
+bash ~/nerv-nixos/nerv-hyprland/nerv/bin/nerv-update
+```
+
 ## 7. Test it
 
 Run [tools/test-desktop.sh](tools/test-desktop.sh) **inside the desktop, as your normal user**:
@@ -206,14 +233,14 @@ Then do three tests by hand:
 
 **What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts nine virtual machines and drives them with real key presses:
 
-- **desktop:** login, all **84** script checks, both looks, both clocks, old-screen lines, the key press count, keys, screenshot, clipboard, night light, and the wall stopping behind a window.
-- **guard:** one alarm for one fault, lock refuses and accepts, a killed lock stays shut, choices survive a restart.
+- **desktop:** login, all **85** script checks, both looks, both clocks, old-screen lines, the key press count, keys, screenshot, clipboard, night light, and the wall stopping behind a window.
+- **guard:** one alarm for one fault, lock refuses and accepts, a killed lock stays shut, a second refusal right after the first shows too, choices survive a restart.
 - **boot** and **uefi:** the boot menu on old and new computers, the start-up picture, and the disk password.
 - **fallback** and **f3:** the text login appears when the login file is damaged, and on F3 after a log out.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
-- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **84** checks pass there too.
+- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **85** checks pass there too.
 
-Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once.
+Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. A tenth machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the nine.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 
@@ -271,7 +298,8 @@ nerv-ctl reset
 **The wall, cell by cell:**
 
 - **Cores:** one cell per processor thread. Above 32 threads, one cell stands for two.
-- **Services:** network, message bus, permissions, login, system log, clock, Bluetooth. The eighth cell is everything else.
+- **Services:** network, message bus, permissions, login, system log, clock, Bluetooth. The eighth cell is everything else. A failed service shows its name beside the title.
+- **The name above the clock** is the name of your computer (`networking.hostName`).
 - **Shield:** firewall on · system less than 30 days old · Tor running.
 - **Heat** appears only if your computer has a sensor for it.
 - **Key presses:** how much you typed in about the last ten minutes, newest on the right. Full height is ten presses a second. The strip also counts while windows cover the wall, and starts empty at each login.
@@ -285,7 +313,11 @@ hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "0x0", scale = 
 hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify"), { description = "Music" })
 ```
 
-**Your own colors:** edit `nerv/themes/orange.json` or `amber.json` and rebuild. Every program follows.
+**Your own colors** go in `/etc/nixos/configuration.nix`, so that an update keeps them. The names are in `/etc/nixos/nerv/themes/orange.json`. Every program follows after a rebuild:
+
+```nix
+nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num = "#ffcc00"; }; };
+```
 
 ## 10. Troubleshooting
 
@@ -296,6 +328,7 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify"), { description = "Music" })
 - **Hyprland shows a settings error at the top of the screen.** The mistake is almost always in `~/.config/nerv/user.lua`.
 - **The wall uses too much power.** `nerv-ctl motion off`. It already stops behind windows and on battery.
 - **Some newer programs keep their own colors.** GNOME programs made with libadwaita accept dark mode but not other themes.
+- **`nerv-update` says that you changed files by hand.** See [6.4](#64-update).
 - **`kitty` ignores the colors.** Your own `~/.config/kitty/kitty.conf` is read after ours. Remove its color lines.
 
 ## 11. What it unlocks

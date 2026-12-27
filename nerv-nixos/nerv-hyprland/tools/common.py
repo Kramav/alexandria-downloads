@@ -35,3 +35,14 @@ def sign_in():
     login_ready()
     machine.send_chars("tokyo3\n")
     desktop_ready()
+
+def going_down(verb):
+    """Pictures of the screen while the computer powers off or restarts."""
+    machine.execute(f"(sleep 1; systemctl {verb}) >/dev/null 2>&1 &")
+    for i in range(12):
+        time.sleep(0.5)
+        try:
+            machine.screenshot(f"{verb}-{i:02}")
+        except Exception:
+            break   # the computer is off
+    machine.wait_for_shutdown()

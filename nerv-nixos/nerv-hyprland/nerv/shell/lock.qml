@@ -14,6 +14,7 @@ ShellRoot {
     property string secret: ""
     property string note: ""
     property bool good: false
+    property string shown: ""          // what the page really draws; the tests compare it with mode
 
     PamContext {
         id: pam
@@ -42,14 +43,18 @@ ShellRoot {
             Auth {
                 id: page
                 anchors.fill: parent
+                title: root.mode === "yes" ? "UNLOCKED" : "LOCKED"
                 who: "Session of " + (Quickshell.env("USER") || "user")
                 hint: "Enter: check     Esc: clear"
                 mode: root.mode; note: root.note
+                onModeChanged: root.shown = mode
+                Component.onCompleted: root.shown = mode
                 onTextChanged: root.typed = text
+                onRetype: { rest.stop(); root.mode = "rest"; root.note = "" }
                 onSubmit: s => { root.note = ""; root.secret = s; root.mode = "think"; pam.start() }
                 Connections { target: root; function onTypedChanged() { if (page.text !== root.typed) page.text = root.typed } }
             }
         }
     }
-    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: root.mode, look: Look.look, clock: Look.clock }) } }
+    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: root.mode, shown: root.shown, look: Look.look, clock: Look.clock }) } }
 }

@@ -33,7 +33,8 @@ with subtest("the wall is still behind a window"):
         used = lambda: int(machine.succeed("systemctl --user -M alice@ show -P CPUUsageNSec nerv-wall"))
         a = used(); machine.sleep(8); return (used() - a) / 8e7
     moving = wall_cpu()
-    machine.send_key("meta_l-ret"); machine.sleep(6)
+    machine.send_key("meta_l-ret")
+    machine.wait_until_succeeds(user("hyprctl clients | grep -q 'class: kitty'"), timeout=40); machine.sleep(4)
     still = wall_cpu()
     print(f"WALL: {moving:.1f}% of one core in view, {still:.1f}% behind a window")
     assert still < 5 and still < moving, "the wall did not stop"

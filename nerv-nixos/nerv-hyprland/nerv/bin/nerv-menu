@@ -19,12 +19,13 @@ case "$1" in
     grimblast copysave "$2" "$file" >/dev/null || exit 0
     if [ "$(notify-send -a NERV -i "$file" -A edit="Draw on it" "Picture saved" "$file")" = edit ]; then satty -f "$file"; fi ;;
   power)
-    case "$(printf '%s\n' Lock Sleep "Log out" Restart "Power off" | menu -dmenu -p "POWER" -l 5)" in
+    case "$(printf '%s\n' Lock Sleep "Log out" Restart "Power off" "Update NERV" | menu -dmenu -p "POWER" -l 6)" in
       Lock) nerv-lock ;;
       Sleep) systemctl suspend ;;
       "Log out") hyprctl dispatch 'hl.dsp.exit()' ;;
       Restart) systemctl reboot ;;
       "Power off") systemctl poweroff ;;
+      "Update NERV") kitty --class nerv-float --hold nerv-update ;;
     esac ;;
   *) echo "nerv-menu apps | clipboard | keys | night | power | shot area|screen" >&2; exit 2 ;;
 esac

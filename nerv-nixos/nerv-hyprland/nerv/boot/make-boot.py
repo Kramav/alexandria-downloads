@@ -38,9 +38,10 @@ for name, style in {
 }.items():
     save(f"plymouth/{name}.svg", 76, 86, hexa(38, 43, 38, style))
 save("plymouth/stripe.svg", 2620, 28, stripes(2620, 28, c["line"]))
-save("plymouth/title.svg", 900, 300,
-     f'<text x="450" y="170" text-anchor="middle" font-size="170" {SERIF} fill="{c["line"]}">起動</text>'
-     f'<text x="450" y="260" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">MAGI SYSTEM START</text>')
+for name, big, small in [("title", "起動", "MAGI SYSTEM START"), ("stop", "停止", "MAGI SYSTEM STOP"), ("again", "再起動", "MAGI SYSTEM RESTART")]:
+    save(f"plymouth/{name}.svg", 900, 300,
+         f'<text x="450" y="170" text-anchor="middle" font-size="170" {SERIF} fill="{c["line"]}">{big}</text>'
+         f'<text x="450" y="260" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">{small}</text>')
 save("plymouth/locked.svg", 900, 300,
      f'<text x="450" y="170" text-anchor="middle" font-size="170" {SERIF} fill="{c["num"]}">封印</text>'
      f'<text x="450" y="260" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">DISK PASSWORD</text>')
@@ -54,9 +55,9 @@ ink = [str(round(int(c["ink"][i:i + 2], 16) / 255, 4)) for i in (1, 3, 5)]
 
 # --- GRUB -----------------------------------------------------------------
 net = "".join(hexa(x * 104 + (y % 2) * 52, y * 90, 58, f'fill="none" stroke="{c["line"]}" stroke-opacity="0.1"') for y in range(13) for x in range(20))
-magi = "".join(f'<polygon points="{p}" fill="{c["ok"]}" fill-opacity="0.12" stroke="{c["ok"]}" stroke-width="5"/>'
-               f'<text x="{x}" y="{y}" text-anchor="middle" font-size="34" letter-spacing="2" {NARROW} fill="{c["ok"]}">{n}</text>'
-               f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-size="60" {SERIF} fill="{c["ok"]}">待機</text>'
+magi = "".join(f'<polygon points="{p}" fill="{c["line"]}" fill-opacity="0.12" stroke="{c["line"]}" stroke-width="5"/>'
+               f'<text x="{x}" y="{y}" text-anchor="middle" font-size="34" letter-spacing="2" {NARROW} fill="{c["line"]}">{n}</text>'
+               f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-size="60" {SERIF} fill="{c["line"]}">待機</text>'
                for p, x, y, n in [("245,2 625,2 625,182 545,262 325,262 245,182", 435, 90, "BALTHASAR 2"),
                                   ("5,362 245,362 345,462 345,632 5,632", 172, 495, "CASPER 3"),
                                   ("865,362 625,362 525,462 525,632 865,632", 698, 495, "MELCHIOR 1")])

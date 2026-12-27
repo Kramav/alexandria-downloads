@@ -2,13 +2,15 @@
 
 > **Takeaway:** two parts that work alone or together on NixOS **26.11** (**x86_64**). **NERV** is a complete Hyprland desktop in the style of the control room in *Neon Genesis Evangelion*. **kali.nix** adds Kali-style security tools. **Try NERV in a window first**; that changes nothing on your system.
 
-> **Tested in virtual machines only.** Nobody has run this on a real graphics card yet. Keep your present system in the boot menu until you are happy (step 5).
+> **Tested in virtual machines, and in use on one real laptop.** Most real hardware is still untested. Keep your present system in the boot menu until you are happy (step 5).
 
 > **Folders.** Only two folders matter, and every command below gives the full path. You can copy each block as it is, **from any folder**.
 > - `~/nerv-nixos`: the download. `~` is your home folder, for example `/home/alice`.
 > - `/etc/nixos`: the configuration of your system. NixOS makes it when you install. If you keep yours somewhere else, use that folder instead.
 
 ![The wall in Command orange](nerv-hyprland/pictures/wall-orange.png)
+
+> **You already have NERV, and want the newest version?** Go to [step 6](#6-update). It is one command.
 
 ## 1. Download
 
@@ -148,7 +150,22 @@ It must end with **All checks passed** when all groups are installed. With `top1
 
 ## 6. Update
 
-Run the download line from step 1 and the copy lines from step 3.1 again. They replace the old files. If `/etc/nixos` is a flake in Git, also run the `git add` line below step 3.9 again, because an update can bring new files. Then do steps 3.7 to 3.9.
+Run this as your normal user, in any folder:
+
+```bash
+nerv-update
+```
+
+It downloads the newest NERV (and `kali.nix`, if you use it), builds it, and switches only if the build works. It never changes `configuration.nix`.
+
+**You see `nerv-update: command not found`?** Your NERV is older than this command. Get it one time from the download:
+
+```bash
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
+bash ~/nerv-nixos/nerv-hyprland/nerv/bin/nerv-update
+```
+
+**You use only `kali.nix`, without NERV?** Run the download line from step 1 and the copy line for the Kali tools from step 3.1 again. Then run `sudo nixos-rebuild switch`
 
 ## 7. More
 

@@ -32,6 +32,7 @@ Item {
                 x: w.tall ? 120 : 70; y: w.tall ? 900 : 156
                 Cluster { label: "CORES"; modes: w.s.threads }
                 Cluster { y: 330; label: "SERVICES"; modes: w.s.services }
+                Word { x: 140; y: 288; width: 290; elide: Text.ElideRight; size: 22; color: Look.bad; text: w.s.failed.join("  ").toUpperCase() }
                 Cluster { y: 560; label: "SHIELD"; modes: w.s.shield }
                 Repeater {
                     model: ["FIRE\nWALL", "UP\nDATE", "TOR"]
@@ -58,9 +59,10 @@ Item {
                         required property int index
                         readonly property real use: w.s.disks[index] ? w.s.disks[index].use : 0
                         readonly property bool high: use > 0.9
-                        y: 352 + index * 40
-                        Poly { points: Geo.pts([0, 0, 290, 0, 290, 24, 0, 24]); stroke: Qt.alpha(d.high ? Look.warn : Look.line, 0.6) }
-                        Poly { points: Geo.pts([0, 0, 290 * d.use, 0, 290 * d.use, 24, 0, 24]); fill: d.high ? "transparent" : Look.line; stripe: d.high ? Look.warn : "transparent" }
+                        y: 342 + index * 46
+                        Word { size: 18; opacity: 0.8; width: 290; elide: Text.ElideLeft; text: w.s.disks[d.index] ? w.s.disks[d.index].name : "" }
+                        Poly { points: Geo.pts([0, 23, 290, 23, 290, 39, 0, 39]); stroke: Qt.alpha(d.high ? Look.warn : Look.line, 0.6) }
+                        Poly { points: Geo.pts([0, 23, 290 * d.use, 23, 290 * d.use, 39, 0, 39]); fill: d.high ? "transparent" : Look.line; stripe: d.high ? Look.warn : "transparent" }
                     }
                 }
                 Item {
@@ -100,7 +102,7 @@ Item {
         }
         Item {
             x: w.full ? (w.tall ? 660 : 1560) : page.width / 2 - 145; y: w.full ? (w.tall ? 1380 : 642) : page.height / 2 - 90
-            Word { text: "TOKYO-3"; size: 52; color: Look.ink; font.family: Look.serif; font.weight: Font.Black; y: -14 }
+            Word { text: w.s.host.toUpperCase(); size: 52; color: Look.ink; font.family: Look.serif; font.weight: Font.Black; y: -14; width: 290; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; elide: Text.ElideRight; height: 76; verticalAlignment: Text.AlignBottom }
             Clock { y: 76; width: 290; height: Look.clock === "cells" ? 118 : 66; seconds: w.move }
         }
     }

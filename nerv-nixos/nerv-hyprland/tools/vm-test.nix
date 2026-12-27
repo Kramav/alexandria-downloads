@@ -80,6 +80,27 @@ in
       virtualisation = { useBootLoader = true; useEFIBoot = true; mountHostNixStore = true; };
     })
   ];
+  # nerv-update on a complete NixOS configuration: good updates, and every way they can go wrong.
+  # It needs the internet, so only its driver is built here. Run it with: result/bin/nixos-test-driver
+  update = (test "update" ./update.py [
+    (base 1920 1080)
+    ({ lib, ... }: {
+      virtualisation = {
+        memorySize = lib.mkForce 6144;
+        diskSize = lib.mkForce 12288;
+        writableStore = true;
+        writableStoreUseTmpfs = false;
+      };
+      security.sudo.wheelNeedsPassword = false;
+      users.users.alice.extraGroups = [ "wheel" ];
+      nix.nixPath = [ "nixpkgs=${pkgs.path}" ];
+      nix.settings.substituters = lib.mkForce [ "https://cache.nixos.org" ];
+      environment.systemPackages = [ pkgs.git ];
+      environment.etc."nerv-new".source = ../nerv;
+      environment.etc."nerv-manifest.py".source = ./manifest.py;
+      environment.etc."nerv-config.nix".source = ./update-config.nix;
+    })
+  ]).driver;
   # The login file is replaced with a damaged one.
   fallback = test "fallback" ./fallback.py [
     (base 1920 1080)

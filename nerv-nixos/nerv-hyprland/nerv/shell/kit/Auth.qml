@@ -12,6 +12,7 @@ FocusScope {
     property string mode: "rest"          // rest, think, yes, no
     property alias text: input.text
     signal submit(string secret)
+    signal retype()                       // typing again after a refusal; the owner of "mode" goes back to rest
     signal key(int code)
     readonly property color tint: mode === "yes" ? Look.ok : mode === "no" ? Look.bad : Look.line
     readonly property bool tall: height > width
@@ -26,7 +27,7 @@ FocusScope {
         focus: true; opacity: 0; width: 1; height: 1
         echoMode: TextInput.Password; maximumLength: 512
         readOnly: a.mode === "think" || a.mode === "yes"
-        onTextEdited: if (a.mode === "no") a.mode = "rest"
+        onTextEdited: if (a.mode === "no") a.retype()        // never set mode here: that would cut the binding
         onAccepted: if (!readOnly && text.length) a.submit(text)
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape) { text = ""; e.accepted = true }
@@ -49,7 +50,7 @@ FocusScope {
             Cell { required property int index; r: 22; x: 153 + index * 62; y: 598; mode: a.mode === "no" ? "bad" : a.mode === "yes" ? "ok" : "busy" }
         }
         Word {
-            x: 120; y: 690; size: 38; color: a.tint; font.letterSpacing: 4
+            x: 120; y: 690; width: 800; elide: Text.ElideRight; size: 38; color: a.tint; font.letterSpacing: 4
             text: a.note !== "" ? a.note.toUpperCase() : a.mode === "think" ? "CHECKING" : a.mode === "yes" ? "WELCOME BACK" : a.mode === "no" ? "WRONG PASSWORD" : "PASSWORD"
         }
         Word { x: 120; y: 748; size: 24; opacity: 0.7; text: a.hint }

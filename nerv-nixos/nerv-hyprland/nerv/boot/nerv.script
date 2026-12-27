@@ -1,4 +1,4 @@
-// Start-up picture: cells light up as the system starts. Colors are filled in by make-boot.py.
+// Start-up, restart and power-off picture: cells light up as the system starts. Colors are filled in by make-boot.py.
 Window.SetBackgroundTopColor(@BG@);
 Window.SetBackgroundBottomColor(@BG@);
 motion = @MOTION@;
@@ -7,7 +7,10 @@ k = Math.Min(W / 1920, H / 1080);
 
 fun pic(name) { i = Image(name); return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k)); }
 off = pic("cell-off.png"); on = pic("cell-on.png"); hot = pic("cell-hot.png");
-titleImg = pic("title.png"); lockedImg = pic("locked.png");
+which = "title.png";
+if (Plymouth.GetMode() == "shutdown") which = "stop.png";
+if (Plymouth.GetMode() == "reboot") which = "again.png";
+titleImg = pic(which); lockedImg = pic("locked.png");
 title = Sprite(titleImg);
 title.SetPosition(W / 2 - titleImg.GetWidth() / 2, H * 0.2, 10);
 stripe = pic("stripe.png");

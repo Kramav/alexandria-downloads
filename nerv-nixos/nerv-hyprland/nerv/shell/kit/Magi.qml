@@ -23,6 +23,18 @@ Item {
             }
         }
     }
+    component Names: Item {
+        id: n
+        required property var block
+        property color color
+        width: 870; height: 640
+        Word { size: 34; font.letterSpacing: 2; color: n.color; text: n.block.modelData.name; x: n.block.modelData.x - width / 2; y: n.block.modelData.y - 62 }
+        Word {
+            size: n.block.wall ? 52 : 58; color: n.color; x: n.block.modelData.x - width / 2; y: n.block.modelData.y - (n.block.wall ? 22 : 30)
+            font.family: n.block.wall ? Look.narrow : Look.serif; font.weight: n.block.wall ? Font.Bold : Font.Black
+            text: n.block.wall ? n.block.modelData.what : n.block.vote === "rest" ? "待機" : n.block.vote === "think" ? "審議中" : n.block.against ? "否決" : "承認"
+        }
+    }
     Repeater {
         model: [
             { name: "BALTHASAR 2", what: "MEMORY", x: 435, y: 118, p: [245, 2, 625, 2, 625, 182, 545, 262, 325, 262, 245, 182] },
@@ -35,30 +47,31 @@ Item {
             required property var modelData
             readonly property real level: m.use[index] || 0
             readonly property var pts: Geo.pts(modelData.p)
-            readonly property bool wall: m.mode === "wall"
-            readonly property bool against: m.mode === "no" && index > 0
+            readonly property string vote: m.mode
+            readonly property bool wall: vote === "wall"
+            readonly property bool against: vote === "no"      // one real answer, so all three agree
             readonly property bool high: wall && level > 0.9
             readonly property bool lit: m.mode === "yes" || m.mode === "no" || (m.mode === "think" && (!Look.motion || (m.beat + index * 2) % 5 < 2))
             readonly property color tint: against ? Look.bad : high ? Look.warn : (m.mode === "rest" || m.mode === "think") ? Look.line : Look.ok
             readonly property color txt: wall ? Look.ink : lit ? Look.bg : tint
             property real shown: level
+            readonly property real edge: modelData.p[1]
+            readonly property real low: index ? 632 : 262
+            readonly property real fillY: low - (low - edge) * Math.min(1, shown)
             Behavior on shown { enabled: m.live; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
             Poly { points: b.pts; fill: Qt.alpha(b.tint, b.lit && !b.wall ? 1 : 0.14); stroke: b.tint; line: 5 }
             Poly {
-                readonly property real y0: b.modelData.p[1]
-                readonly property real y1: b.index ? 632 : 262
                 visible: b.wall
-                points: Geo.below(b.pts, y1 - (y1 - y0) * Math.min(1, b.shown))
+                points: Geo.below(b.pts, b.fillY)
                 fill: b.high ? "transparent" : Qt.alpha(b.tint, 0.75)
                 stripe: b.high ? b.tint : "transparent"; step: 34
             }
             Rectangle { visible: b.high; color: Look.bg; opacity: 0.85; width: 250; height: 116; x: b.modelData.x - 125; y: b.modelData.y - 66 }
-            Word { size: 34; font.letterSpacing: 2; color: b.txt; text: b.modelData.name; x: b.modelData.x - width / 2; y: b.modelData.y - 62; style: b.wall ? Text.Outline : Text.Normal; styleColor: Look.bg }
-            Word {
-                size: b.wall ? 52 : 58; color: b.txt; x: b.modelData.x - width / 2; y: b.modelData.y - (b.wall ? 22 : 30)
-                font.family: b.wall ? Look.narrow : Look.serif; font.weight: b.wall ? Font.Bold : Font.Black
-                text: b.wall ? b.modelData.what : m.mode === "rest" ? "待機" : m.mode === "think" ? "審議中" : b.against ? "否決" : "承認"
-                style: b.wall ? Text.Outline : Text.Normal; styleColor: Look.bg; renderType: Text.QtRendering
+            Names { block: b; color: b.txt }
+            Item {      // the same words in black, only where the fill is behind them
+                visible: b.wall && !b.high
+                y: b.fillY; width: m.width; height: m.height - y; clip: true
+                Names { y: -b.fillY; block: b; color: Look.bg }
             }
         }
     }

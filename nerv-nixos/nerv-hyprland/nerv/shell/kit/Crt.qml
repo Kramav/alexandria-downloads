@@ -11,7 +11,7 @@ Canvas {
         g.fillStyle = "rgba(0,0,0,0.25)";
         for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
         const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.5, w / 2, h / 2, Math.hypot(w, h) / 2);
-        v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.6)");
+        v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.25)");
         g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
 }

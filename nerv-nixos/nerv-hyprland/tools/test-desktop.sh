@@ -29,6 +29,7 @@ check "at least 25 keys are on the key sheet" bash -c 'hyprctl binds -j | python
 check "lock has its own password rules" test -r /etc/pam.d/nerv-lock
 for f in "Noto Serif CJK JP" "Barlow Condensed" "IBM Plex Mono" "Symbols Nerd Font"; do check "font: $f" bash -c 'fc-list : family | grep -qF "$0"' "$f"; done
 
+check "nerv-update is installed" command -v nerv-update
 echo "-- Colors live only in the two theme files"
 colors() { grep -rnE '#[0-9a-fA-F]{6}\b|rgba?\([0-9]*[1-9]' "$@"; }
 check "no color in shell, hypr or waybar" bash -c "! grep -rnE '#[0-9a-fA-F]{6}\b' /etc/nerv/shell/ /etc/nerv/hypr/ /etc/nerv/waybar/"

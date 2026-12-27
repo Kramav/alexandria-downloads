@@ -41,6 +41,10 @@ let
     }
   '';
 
+  # The two looks, with the colors of nerv.colors on top.
+  themes = lib.genAttrs [ "orange" "amber" ] (name:
+    json "${name}.json" (lib.importJSON (./themes + "/${name}.json") // cfg.colors.${name}));
+
   # Everything that ends up in /etc/nerv. Both looks are always installed, so a switch needs no rebuild.
   files = pkgs.runCommand "nerv-files" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     mkdir -p $out/look
@@ -49,9 +53,10 @@ let
     cp -r ${./waybar} $out/waybar
     cp ${./swaync.json} $out/swaync.json
     mkdir $out/themes
+    cp ${themes.orange} $out/themes/orange.json
+    cp ${themes.amber} $out/themes/amber.json
     for look in orange amber; do
-      cp ${./themes}/$look.json $out/themes/
-      python3 ${./themes}/make-look.py ${./themes}/$look.json ${./templates} $out/look/$look
+      python3 ${./themes}/make-look.py $out/themes/$look.json ${./templates} $out/look/$look
     done
     cp ${siteLua} $out/site.lua
     cp ${idleConf} $out/hypridle.conf
@@ -87,7 +92,7 @@ let
     FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow ]; };
   } ''
     export HOME=$TMPDIR
-    python3 -X utf8 ${./boot}/make-boot.py ${./themes}/${cfg.look}.json art ${if cfg.motion then "1" else "0"}
+    python3 -X utf8 ${./boot}/make-boot.py ${themes.${cfg.look}} art ${if cfg.motion then "1" else "0"}
     for f in art/*/*.svg; do rsvg-convert "$f" -o "''${f%.svg}.png"; rm "$f"; done
     mkdir -p $out/share/plymouth/themes
     cp -r art/grub $out/grub
@@ -123,6 +128,12 @@ in
     enable = mkEnableOption "the NERV Command Center desktop";
     user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
     look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
+    colors = lib.genAttrs [ "orange" "amber" ] (name: mkOption {
+      type = types.attrsOf (types.either (types.strMatching "#[0-9a-fA-F]{6}") (types.listOf (types.strMatching "#[0-9a-fA-F]{6}")));
+      default = { };
+      example = { line = "#ff5500"; };
+      description = "Your own colors for the ${name} look. The names are in themes/${name}.json. An update keeps them.";
+    });
     clock = mkOption { type = types.enum [ "serif" "cells" ]; default = "serif"; description = "Starting clock style. Change it live with nerv-ctl."; };
     lines = mkOption { type = types.enum [ "auto" "on" "off" ]; default = "auto"; description = "Old-screen lines at the start. auto = only in the amber look. Change it live with nerv-ctl."; };
     motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };
@@ -278,7 +289,7 @@ in
       nerv-idle = helper "Lock and sleep when idle" "${bin}/hypridle -c /etc/nerv/hypridle.conf";
       nerv-clipboard = helper "Clipboard history" "${bin}/wl-paste --watch cliphist store";
       nerv-usb = helper "USB drives" "${bin}/udiskie --tray";
-      nerv-network = helper "Network icon" "${bin}/nm-applet --indicator";
+      nerv-network = helper "Wi-Fi password questions" "${bin}/nm-applet";     # no icon: the bar has its own
       nerv-permission = helper "Permission questions" "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
       nerv-night = helper "Night light" "${bin}/hyprsunset -t 4000" // { wantedBy = [ ]; };
       nerv-lock = helper "Lock screen" "${bin}/nerv-lock run" // { wantedBy = [ ]; };

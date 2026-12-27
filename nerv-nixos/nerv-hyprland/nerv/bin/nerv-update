@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Get the newest NERV files, build them, and switch to them. Your configuration.nix is never changed.
+#
+#   nerv-update           update
+#   nerv-update --force   also replace files in nerv/ that you changed by hand (a copy is kept)
+#   nerv-update --check   only say whether there is something new
+#
+# NERV_CONFIG   folder of your NixOS configuration, if it is not /etc/nixos
+# NERV_URL      another download address
+set -euo pipefail
+
+url=${NERV_URL:-https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz}
+conf=${NERV_CONFIG:-/etc/nixos}
+backup=${XDG_STATE_HOME:-$HOME/.local/state}/nerv/backup
+mode=${1:-}
+
+if [ -t 1 ]; then o=$'\e[1;33m' r=$'\e[1;31m' n=$'\e[0m'; else o='' r='' n=''; fi
+say() { printf '%s\n' "${o}[NERV]${n} $*"; }
+stop() { printf '%s\n' "${r}[NERV] $*${n}" >&2; exit 1; }
+
+case "$mode" in "" | --force | --check) ;; *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;; esac
+[ "$(id -u)" != 0 ] || stop "Run this as your normal user. It asks for your password when it needs it."
+[ -e "$conf/nerv/nerv.nix" ] || stop "There is no nerv folder in $conf. Set NERV_CONFIG to your configuration folder."
+conf=$(realpath "$conf")
+
+# --- 1. Download, and check it before anything else happens ---
+tmp=$(mktemp -d)
+next=
+finish() {
+  cd /
+  rm -rf "$tmp"
+  if [ -n "$next" ]; then sudo rm -rf "$next"; fi
+}
+trap finish EXIT
+say "Downloading"
+curl -fsSL --retry 2 "$url" -o "$tmp/new.tar.gz" || stop "The download failed. Nothing was changed."
+mkdir "$tmp/new"
+tar xzf "$tmp/new.tar.gz" -C "$tmp/new" 2>/dev/null || stop "The download is damaged. Nothing was changed."
+new=$tmp/new/nerv-nixos/nerv-hyprland/nerv
+newkali=$tmp/new/nerv-nixos/nixos-kali-workstation/config/kali.nix
+(cd "$new" 2>/dev/null && sha256sum -c --quiet files.sha256 >/dev/null 2>&1) || stop "The download is not complete. Nothing was changed."
+
+# --- 2. What is different? ---
+kali=
+if [ -e "$conf/kali.nix" ] && ! cmp -s "$conf/kali.nix" "$newkali"; then kali=yes; fi
+if [ -z "$kali" ] && diff -r "$conf/nerv" "$new" >/dev/null 2>&1; then say "You have the newest version."; exit 0; fi
+if [ "$mode" = --check ]; then say "There is an update. Run: nerv-update"; exit 0; fi
+
+if [ -e "$conf/nerv/files.sha256" ]; then
+  mine=$( (cd "$conf/nerv" && sha256sum -c files.sha256 2>/dev/null || true) | sed -n 's/: FAILED.*//p')
+  if [ -n "$mine" ] && [ "$mode" != --force ]; then
+    say "You changed these files in $conf/nerv by hand:"
+    printf '  %s\n' $mine
+    stop "Nothing was changed. Colors belong in configuration.nix (nerv.colors, see the guide). To replace the files anyway: nerv-update --force"
+  fi
+fi
+
+# --- 3. Build in a copy that stands beside your configuration ---
+rebuild() {   # rebuild build|switch folder
+  if [ -e "$2/flake.nix" ]; then sudo nixos-rebuild "$1" --flake "$2"
+  else sudo nixos-rebuild "$1" -I "nixos-config=$2/configuration.nix"; fi
+}
+put_in() {    # put the new files into a configuration folder
+  sudo rm -rf "$1/nerv"
+  sudo cp -r "$new" "$1/nerv"
+  if [ -n "$kali" ]; then sudo cp "$newkali" "$1/kali.nix"; fi
+  if [ -e "$1/.git" ] && command -v git >/dev/null; then
+    # Flakes in Git see only files that Git knows.
+    sudo git -c safe.directory="$1" -C "$1" add -A nerv
+    if [ -n "$kali" ]; then sudo git -c safe.directory="$1" -C "$1" add kali.nix; fi
+  fi
+}
+say "Building. Your running system does not change yet"
+sudo rm -rf "$conf.nerv-new"
+next=$conf.nerv-new
+sudo cp -a "$conf" "$next"
+put_in "$next"
+cd "$tmp"
+rebuild build "$next" || stop "The build failed. Nothing was changed: you still have the old files and the old system."
+
+# --- 4. Swap the files, then switch ---
+rm -rf "$backup"
+mkdir -p "$backup"
+cp -r "$conf/nerv" "$backup/nerv"
+if [ -n "$kali" ]; then cp "$conf/kali.nix" "$backup/kali.nix"; fi
+put_in "$conf"
+say "Switching"
+running() { readlink -f /run/current-system; }
+chosen() { readlink -f /nix/var/nix/profiles/system; }
+before=$(running)
+listed=$(chosen)
+if ! rebuild switch "$conf"; then
+  # Some service did not start, but the new system runs: keep it.
+  if [ "$(running)" != "$before" ] && [ "$(running)" = "$(chosen)" ]; then
+    say "The new system runs, but a service reported a problem. See: systemctl --failed"
+  else
+    sudo rm -rf "$conf/nerv"
+    sudo cp -r "$backup/nerv" "$conf/nerv"
+    if [ -n "$kali" ]; then sudo cp "$backup/kali.nix" "$conf/kali.nix"; fi
+    if [ "$(chosen)" != "$listed" ]; then sudo nix-env --profile /nix/var/nix/profiles/system --rollback; fi
+    stop "The switch failed. You still have the old system, and the old files are back in $conf."
+  fi
+fi
+
+# --- 5. Refresh the desktop ---
+if systemctl --user is-active -q nerv-session.target 2>/dev/null; then
+  systemctl --user daemon-reload
+  systemctl --user try-restart nerv-wall nerv-bar swaync nerv-osd || true
+  hyprctl reload >/dev/null 2>&1 || true
+fi
+say "Done. The old files are in $backup"
+say "Boot menu, start-up picture and login screen change at the next restart."

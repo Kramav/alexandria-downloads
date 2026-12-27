@@ -235,6 +235,7 @@ def main():
             slow = {"failed": bad, "services": services(bad), "shield": shield(), "disks": disks()}
         gpu = graphics()
         s = {
+            "host": os.uname().nodename.split(".")[0],
             "cpu": use.get("cpu", 0), "threads": [level(t) for t in threads], "mem": memory(),
             "gpu": gpu if gpu is not None else min(1, r["disk"] / 1000),
             "gpuLabel": "GRAPHICS" if gpu is not None else "DISK WORK",
