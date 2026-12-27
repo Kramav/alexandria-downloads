@@ -89,28 +89,39 @@ The login screen accepts only known words from that copy. A damaged file gives t
 
 ## 6. Build
 
-**Get the files** on the NixOS computer, with no Git and no account:
+**Get the files** on the NixOS computer, with no Git and no account. Run this as your normal user, from any folder. It makes the folder `~/nerv-nixos` (`~` is your home folder):
 
 ```bash
-curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz
-cd nerv-nixos/nerv-hyprland
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
 ```
 
-The archive also holds `kali.nix` and a short start page, `README.md`.
+The guide you read now is `~/nerv-nixos/nerv-hyprland/README.md` there. The download also holds `kali.nix`, and a short start page for both, `~/nerv-nixos/README.md`.
+
+**Folders.** Every command below gives its full path, so it works from any folder. `~/nerv-nixos` is the download. `/etc/nixos` is the configuration of your system; if you keep yours somewhere else, use that folder instead.
 
 ### 6.1 Option A — try it in a window
 
 You need Nix and hardware virtualization (KVM).
 
-1. Go to the folder: `cd nerv`
-2. Run `nix --extra-experimental-features 'nix-command flakes' run .#vm`
-3. Log in as `nerv` with the password `nerv`.
-4. Close the window to stop. Delete the file `tokyo-3.qcow2` to remove the test disk.
+1. Start it. The test disk lands in the folder where you are, so go to the download first:
+
+   ```bash
+   cd ~/nerv-nixos
+   nix --extra-experimental-features 'nix-command flakes' run ~/nerv-nixos/nerv-hyprland/nerv#vm
+   ```
+
+2. Log in as `nerv` with the password `nerv`.
+3. Close the window to stop. To remove the test disk, run `rm ~/nerv-nixos/tokyo-3.qcow2`
 
 ### 6.2 Option B — add it to your system
 
-1. Copy the whole folder into your configuration folder: `sudo cp -r nerv /etc/nixos/`
-2. Open `/etc/nixos/configuration.nix` and add these lines. Use your own login name.
+1. Copy the whole folder into your configuration folder. This makes `/etc/nixos/nerv/`:
+
+   ```bash
+   sudo cp -r ~/nerv-nixos/nerv-hyprland/nerv /etc/nixos/
+   ```
+
+2. Open the configuration with `sudo nano /etc/nixos/configuration.nix`. Add `./nerv/nerv.nix` to the `imports` list that is already there, and the `nerv` line below the list. `./` means "in the same folder as this file". Use your own login name.
 
    ```nix
    imports = [ ./hardware-configuration.nix ./nerv/nerv.nix ];
@@ -119,8 +130,8 @@ You need Nix and hardware virtualization (KVM).
 
 3. Turn off your present login screen, if you have one. Remove lines such as `services.displayManager.sddm.enable = true;` or the same with `gdm` or `lightdm`. If you forget, the build stops and tells you.
 4. With `kali.nix`, also set `kali.desktop = "none";`
-5. If your configuration is a **flake in Git**, run `git add nerv`. Flakes do not see new files before that.
-6. Test the build without changing anything: `sudo nixos-rebuild build`
+5. If your configuration is a **flake in Git**, run `sudo git -C /etc/nixos add nerv`. Flakes do not see new files before that.
+6. Test the build: `cd ~/nerv-nixos && sudo nixos-rebuild build`. This does not change your system. It leaves a link named `result` in `~/nerv-nixos`, which you can delete.
 7. Make it the next system: `sudo nixos-rebuild boot`
 8. Restart. Do **not** use `switch` from inside another desktop: it replaces the login screen under you.
 
@@ -176,7 +187,7 @@ If another system such as Windows is on the computer, add `boot.loader.grub.useO
 Run [tools/test-desktop.sh](tools/test-desktop.sh) **inside the desktop, as your normal user**:
 
 ```bash
-bash tools/test-desktop.sh
+bash ~/nerv-nixos/nerv-hyprland/tools/test-desktop.sh
 ```
 
 It takes less than a minute and changes the look a few times. The last line must say **0 failed**. The checks can fail; these are worth reading:
@@ -200,7 +211,7 @@ Then do three tests by hand:
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
 - **together:** the desktop beside `kali.nix` with the tool group `top10`. All **77** checks pass there too.
 
-Run them all with `nix-build tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once.
+Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 

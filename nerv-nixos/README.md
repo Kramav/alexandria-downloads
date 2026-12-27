@@ -4,89 +4,153 @@
 
 > **Tested in virtual machines only.** Nobody has run this on a real graphics card yet. Keep your present system in the boot menu until you are happy (step 5).
 
+> **Folders.** Only two folders matter, and every command below gives the full path. You can copy each block as it is, **from any folder**.
+> - `~/nerv-nixos`: the download. `~` is your home folder, for example `/home/alice`.
+> - `/etc/nixos`: the configuration of your system. NixOS makes it when you install. If you keep yours somewhere else, use that folder instead.
+
 ![The wall in Command orange](nerv-hyprland/pictures/wall-orange.png)
 
 ## 1. Download
 
+Run this as your normal user, not as root. It makes the folder `~/nerv-nixos`:
+
 ```bash
-curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz
-cd nerv-nixos
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
 ```
 
-**No network on that computer?** Open the same address in a browser on another computer, copy the file to a USB stick, and unpack it with `tar xzf nerv-nixos.tar.gz`.
+Check it:
+
+```bash
+ls ~/nerv-nixos
+```
+
+You must see `README.md`, `nerv-hyprland` and `nixos-kali-workstation`.
+
+**No network on that computer?** On another computer, open the same address in a browser and copy the file `nerv-nixos.tar.gz` to a USB stick. On the NixOS computer, copy it from the stick into your home folder. Then run:
+
+```bash
+tar xzf ~/nerv-nixos.tar.gz -C ~
+```
 
 ## 2. Try NERV in a window
 
-You need hardware virtualization (KVM), about 4 GB of free memory, and time for a download of several gigabytes.
+You need hardware virtualization (KVM), about 4 GB of free memory, and time for a download of several gigabytes. Start it on a computer that already shows a desktop.
 
 ```bash
-nix --extra-experimental-features 'nix-command flakes' run ./nerv-hyprland/nerv#vm
+cd ~/nerv-nixos
+nix --extra-experimental-features 'nix-command flakes' run ~/nerv-nixos/nerv-hyprland/nerv#vm
 ```
 
-Log in as `nerv` with the password `nerv`. The picture is slower here than on a real computer, because the processor draws it. To remove the test disk later, delete the file `tokyo-3.qcow2`.
+Log in as `nerv` with the password `nerv`. The picture is slower here than on a real computer, because the processor draws it. Close the window to stop.
+
+The test disk is the file `~/nerv-nixos/tokyo-3.qcow2`. To remove it:
+
+```bash
+rm ~/nerv-nixos/tokyo-3.qcow2
+```
 
 ## 3. Install
 
-1. Copy the parts that you want:
+1. Copy the parts that you want into `/etc/nixos`. For NERV:
 
    ```bash
-   sudo cp -r nerv-hyprland/nerv /etc/nixos/
-   sudo cp nixos-kali-workstation/config/kali.nix /etc/nixos/
+   sudo cp -r ~/nerv-nixos/nerv-hyprland/nerv /etc/nixos/
    ```
 
-2. Open your configuration: `sudo nano /etc/nixos/configuration.nix`
-3. Add the files to the `imports` list that is already there. Leave out the part that you do not want:
+   For the Kali tools:
+
+   ```bash
+   sudo cp ~/nerv-nixos/nixos-kali-workstation/config/kali.nix /etc/nixos/
+   ```
+
+2. Check the result:
+
+   ```bash
+   ls /etc/nixos
+   ```
+
+   You must see these names. `nerv` and `kali.nix` are the new ones:
+
+   ```
+   configuration.nix  hardware-configuration.nix  kali.nix  nerv
+   ```
+
+3. Open your configuration file:
+
+   ```bash
+   sudo nano /etc/nixos/configuration.nix
+   ```
+
+4. Near the top is a list named `imports`. Add the last two lines below to it. Type them exactly like this; `./` means "in the same folder as this file". Leave out a part that you did not copy:
 
    ```nix
-   imports = [
-     ./hardware-configuration.nix
-     ./nerv/nerv.nix
-     ./kali.nix
-   ];
+   imports =
+     [ # Include the results of the hardware scan.
+       ./hardware-configuration.nix
+       ./nerv/nerv.nix
+       ./kali.nix
+     ];
    ```
 
-4. Add these lines below it. Use **your** login name; `whoami` prints it:
+5. Add these lines directly below the `];` of that list. Use **your** login name; the command `whoami` prints it:
 
    ```nix
    nerv = { enable = true; user = "alice"; };
    kali = { enable = true; user = "alice"; desktop = "none"; toolsets = [ "top10" ]; };
    ```
 
-   `toolsets = [ "top10" ]` keeps the first download small. Delete that part later to get all 14 groups.
-5. Remove the lines that turn on another login screen or desktop, such as `services.displayManager.sddm.enable = true;`. If you forget a login screen, the build stops and tells you.
-6. Test the build. This changes nothing:
+   `toolsets = [ "top10" ];` keeps the first download small. Delete that part later to get all 14 groups.
+6. In the same file, remove the lines that turn on another login screen or desktop, such as `services.displayManager.sddm.enable = true;`. If you forget a login screen, the build stops and tells you. Save with **Ctrl+O**, **Enter**, and leave with **Ctrl+X**.
+7. Test the build. This does not change your system. It leaves a link named `result` in `~/nerv-nixos`, which you can delete:
 
    ```bash
+   cd ~/nerv-nixos
    sudo nixos-rebuild build
    ```
 
-7. Make it the next system, then restart. Do **not** use `switch` from inside another desktop:
+8. Make it the next system. Do **not** use `switch` from inside another desktop:
 
    ```bash
    sudo nixos-rebuild boot
    ```
 
-**Is your configuration a flake in Git?** Run `git add` on the new files first. Flakes do not see new files before that.
+9. Restart the computer.
+
+**Is `/etc/nixos` a flake in Git?** After step 1, run this, or the build does not see the new files. Leave out a part that you did not copy:
+
+```bash
+sudo git -C /etc/nixos add nerv kali.nix
+```
 
 ## 4. Test
 
-Run both scripts **on the finished system, as your normal user**, from the `nerv-nixos` folder:
+Run both scripts **on the finished system, as your normal user**. For NERV, in a terminal inside the desktop:
 
 ```bash
-bash nerv-hyprland/tools/test-desktop.sh
-bash nixos-kali-workstation/tools/test-system.sh
+bash ~/nerv-nixos/nerv-hyprland/tools/test-desktop.sh
 ```
 
-- The first must end with **0 failed**.
-- The second must end with **All checks passed** when all groups are installed. With `top10` only, exactly **five** checks fail, because they need other groups: the tool list, `hashcat`, `mimikatz`, `trufflehog` and `mat2`.
+It must end with **0 failed**. For the Kali tools:
+
+```bash
+bash ~/nerv-nixos/nixos-kali-workstation/tools/test-system.sh
+```
+
+It must end with **All checks passed** when all groups are installed. With `top10` only, exactly **five** checks fail, because they need other groups: the tool list, `hashcat`, `mimikatz`, `trufflehog` and `mat2`.
 
 **Super+F1** shows all keys. **Super+Shift+T** changes the colors and **Super+Shift+C** changes the clock.
 
 ## 5. Undo
 
-Restart and choose an older entry in the boot menu. Then remove the added lines and run `sudo nixos-rebuild boot`.
+1. Restart and choose an older entry in the boot menu.
+2. Remove the lines from steps 3.4 and 3.5: `sudo nano /etc/nixos/configuration.nix`. Put back the lines from step 3.6.
+3. Run `sudo nixos-rebuild boot`
 
-## 6. More
+## 6. Update
+
+Run the download line from step 1 and the copy lines from step 3.1 again. They replace the old files. Then do steps 3.7 to 3.9.
+
+## 7. More
 
 - [NERV guide](nerv-hyprland/README.md): all settings, the optional boot menu, NVIDIA and other open points, troubleshooting.
 - [Kali guide](nixos-kali-workstation/README.md): all tool groups, graphics card settings, **the legal limits**, practice targets.

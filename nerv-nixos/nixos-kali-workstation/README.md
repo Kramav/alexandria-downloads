@@ -115,24 +115,27 @@ Add the **Kali container** (§6.4) to any of them when you need a tool that NixO
 
 ## 6. Build
 
-**Get the files** on the NixOS computer, with no Git and no account:
+**Get the files** on the NixOS computer, with no Git and no account. Run this as your normal user, from any folder. It makes the folder `~/nerv-nixos` (`~` is your home folder):
 
 ```bash
-curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz
-cd nerv-nixos/nixos-kali-workstation
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
 ```
+
+The guide you read now is `~/nerv-nixos/nixos-kali-workstation/README.md` there. The download also holds a desktop, NERV, which you can ignore.
+
+**Folders.** Every command below gives its full path, so it works from any folder. `~/nerv-nixos` is the download. `/etc/nixos` is the configuration of your system; if you keep yours somewhere else, use that folder instead.
 
 ### 6.1 Option A: add it to your NixOS
 
-1. Copy the file into place. From this folder:
+1. Copy the file into place:
    ```bash
-   sudo cp config/kali.nix /etc/nixos/kali.nix
+   sudo cp ~/nerv-nixos/nixos-kali-workstation/config/kali.nix /etc/nixos/kali.nix
    ```
 2. Open your configuration:
    ```bash
    sudo nano /etc/nixos/configuration.nix
    ```
-3. Add `./kali.nix` to the `imports` list that is already there:
+3. Add `./kali.nix` to the `imports` list that is already there. `./` means "in the same folder as this file", so type it exactly like this:
    ```nix
    imports = [
      ./hardware-configuration.nix
@@ -156,7 +159,7 @@ cd nerv-nixos/nixos-kali-workstation
    ```bash
    sudo nixos-rebuild switch
    ```
-   If your configuration is a **flake** in a git repository, run `git add kali.nix` first. Flakes cannot see files that git does not know.
+   If your configuration is a **flake** in a git repository, run `sudo git -C /etc/nixos add kali.nix` first. Flakes cannot see files that git does not know.
 6. **Reboot.** Group membership needs a new login, and envfs replaces `/bin`.
 7. Run the check in §7.
 
@@ -169,14 +172,14 @@ cd nerv-nixos/nixos-kali-workstation
 
 ### 6.2 Option B: try it in a virtual machine
 
-You need Nix with flakes enabled and a processor with virtualization turned on in the firmware. In a **copy** of the [config](config/) folder:
+You need Nix and a processor with virtualization turned on in the firmware. The virtual disk lands in the folder where you are, so go to the download first:
 
 ```bash
-cp -r config ~/kali-nix && cd ~/kali-nix
-nix run path:.#vm
+cd ~/nerv-nixos
+nix --extra-experimental-features 'nix-command flakes' run path:$HOME/nerv-nixos/nixos-kali-workstation/config#vm
 ```
 
-Log in as **kali**, password **kali**. The virtual disk is the file `kali-nix.qcow2` in the current folder; delete it to start fresh.
+Log in as **kali**, password **kali**. The virtual disk is the file `~/nerv-nixos/kali-nix.qcow2`; delete it to start fresh.
 
 > **Warning:** that password is public. Do not give this machine a network connection that others can reach.
 
@@ -184,13 +187,13 @@ Log in as **kali**, password **kali**. The virtual disk is the file `kali-nix.qc
 
 1. Build the image. Allow about **60 GB** free *(placeholder — unverified)*:
    ```bash
-   cd ~/kali-nix
-   nix build path:.#iso
-   ls result/iso/
+   cd ~/nerv-nixos
+   nix --extra-experimental-features 'nix-command flakes' build path:$HOME/nerv-nixos/nixos-kali-workstation/config#iso
+   ls ~/nerv-nixos/result/iso/
    ```
 2. Write it to a stick, or copy it to a Ventoy stick (ventoy-usb-guide.md (not in this download)). **This erases the stick.** Read the device name twice with `lsblk`:
    ```bash
-   sudo dd if=$(echo result/iso/*.iso) of=/dev/sdX bs=4M status=progress oflag=sync
+   sudo dd if=$(echo ~/nerv-nixos/result/iso/*.iso) of=/dev/sdX bs=4M status=progress oflag=sync
    ```
 3. Boot it with Secure Boot off. Log in as **kali** / **kali**, and change the password with `passwd` before you join a network.
 
@@ -217,13 +220,13 @@ sudo apt install -y kali-linux-headless     # the default set without a desktop
 
 ## 7. Test it
 
-Copy [tools/test-system.sh](tools/test-system.sh) to the finished system and run it **as your normal user**:
+Run [tools/test-system.sh](tools/test-system.sh) on the finished system **as your normal user**:
 
 ```bash
-bash test-system.sh
+bash ~/nerv-nixos/nixos-kali-workstation/tools/test-system.sh
 ```
 
-It touches only your own computer. To test Tor as well, which goes online, run `sudo systemctl start tor`, then `bash test-system.sh --tor`. It must end with **`All checks passed.`** Every failed line says what to look at. It checks results, not just that files exist: it records real packets, cracks a hash with a known answer, finds a port it opened itself, and confirms that a closed port is reported closed. That last check is the control. If it fails, nmap's other result means nothing.
+It touches only your own computer. To test Tor as well, which goes online, run `sudo systemctl start tor`, then the same line with ` --tor` at the end. It must end with **`All checks passed.`** Every failed line says what to look at. It checks results, not just that files exist: it records real packets, cracks a hash with a known answer, finds a port it opened itself, and confirms that a closed port is reported closed. That last check is the control. If it fails, nmap's other result means nothing.
 
 If you installed only some groups, the checks for the missing ones fail and name what you left out. That is expected.
 
