@@ -11,6 +11,12 @@ def user(cmd):
 def lock_state():
     return json.loads(machine.succeed(user("quickshell ipc -p /etc/nerv/shell/lock.qml call lock state")))
 
+def lock_ready():
+    """The lock needs seconds to draw its first picture. Fails when it is not secure after 30 seconds."""
+    machine.wait_until_succeeds("pgrep -f '[l]ock.qml'", timeout=20)
+    machine.wait_until_succeeds(user("quickshell ipc -p /etc/nerv/shell/lock.qml call lock state") + " | grep -q '\"secure\":true'", timeout=30)
+    machine.sleep(2)
+
 def session_locked():
     return "true" in machine.succeed(user("hyprctl -j locked"))
 

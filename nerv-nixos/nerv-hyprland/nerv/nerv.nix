@@ -56,7 +56,7 @@ let
     cp ${siteLua} $out/site.lua
     cp ${idleConf} $out/hypridle.conf
     cp ${json "defaults.json" {
-      inherit (cfg) look clock alarms;
+      inherit (cfg) look clock lines alarms;
       motion = onOff cfg.motion;
       sound = onOff cfg.sound;
     }} $out/defaults.json
@@ -124,8 +124,10 @@ in
     user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
     look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
     clock = mkOption { type = types.enum [ "serif" "cells" ]; default = "serif"; description = "Starting clock style. Change it live with nerv-ctl."; };
+    lines = mkOption { type = types.enum [ "auto" "on" "off" ]; default = "auto"; description = "Old-screen lines at the start. auto = only in the amber look. Change it live with nerv-ctl."; };
     motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };
     sound = mkOption { type = types.bool; default = false; description = "A sound with each alarm. Change it live with nerv-ctl."; };
+    keyPresses = mkOption { type = types.bool; default = true; description = "Show how much you typed on the wall. Counts key presses, never which key."; };
     lockAfter = mkOption { type = types.ints.positive; default = 10; description = "Minutes without input before the screen locks."; };
     startupTheme = mkOption { type = types.bool; default = true; description = "Animated start-up picture (Plymouth)."; };
     bootTheme = mkOption { type = types.bool; default = false; description = "Style the boot menu. Needs GRUB; read the guide first."; };
@@ -171,6 +173,40 @@ in
       "d /var/lib/nerv 0755 ${cfg.user} root -"
       "d /var/cache/tuigreet 0755 greeter greeter -"
     ];
+
+    # Counts key presses for the wall. Only this service may read the keyboard; the desktop gets one number.
+    systemd.services.nerv-keys = mkIf cfg.keyPresses {
+      description = "NERV key press counter";
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        ExecStart = "${commands}/bin/nerv-keys /run/nerv-keys/count";
+        Restart = "on-failure";
+        RestartSec = 5;
+        DynamicUser = true;
+        Group = config.users.users.${cfg.user}.group;
+        SupplementaryGroups = [ "input" ];
+        RuntimeDirectory = "nerv-keys";
+        RuntimeDirectoryMode = "0750";
+        UMask = "0027";
+        DevicePolicy = "closed";
+        DeviceAllow = [ "char-input r" ];
+        PrivateNetwork = true;
+        RestrictAddressFamilies = "none";
+        IPAddressDeny = "any";
+        ProtectHome = true;
+        ProtectProc = "invisible";
+        ProtectClock = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        RestrictNamespaces = true;
+        LockPersonality = true;
+        CapabilityBoundingSet = "";
+        SystemCallArchitectures = "native";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+      };
+    };
 
     # --- Files, fonts, programs ---
     environment.etc = {

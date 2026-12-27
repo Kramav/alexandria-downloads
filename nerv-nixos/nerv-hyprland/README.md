@@ -1,10 +1,10 @@
 # NERV Command Center desktop for NixOS and Hyprland (build guide)
 
-> **Takeaway:** copy one folder, [nerv/](nerv/), next to your NixOS configuration, add **two lines**, and rebuild. You get a complete Hyprland desktop in the style of the NERV control room from *Neon Genesis Evangelion*: a wall of live, color-coded status shapes, and a matching start-up, login, lock screen and alarm. **Super+Shift+T** changes the look and **Super+Shift+C** changes the clock, while it runs, with **no rebuild**.
+> **Takeaway:** copy one folder, [nerv/](nerv/), next to your NixOS configuration, add **two lines**, and rebuild. You get a complete Hyprland desktop in the style of the NERV control room from *Neon Genesis Evangelion*: a wall of live, color-coded status shapes, and a matching start-up, login, lock screen and alarm. **Super+Shift+T** changes the look, **Super+Shift+C** changes the clock and **Super+Shift+L** switches the old-screen lines, while it runs, with **no rebuild**.
 
 > **Scope.** NixOS **26.11**, **x86_64**. It works alone or beside [kali.nix](../nixos-kali-workstation/README.md). Installing NixOS itself is in nixos-hyprland-rice-guide.md (not in this download). The design decisions are in PLAN.md (not in this download).
 
-> **Sourcing note (as of 2026-12-26).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **Not tested on a real computer:** speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
+> **Sourcing note (as of 2026-12-27).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **On a real computer:** one user runs it on a laptop (2026-12-27), without measurements. **Still not tested by us:** speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
 
 ![The wall in Command orange](pictures/wall-orange.png)
 
@@ -143,8 +143,10 @@ nerv = {
   user = "alice";         # this person's look also shows on the login screen
   look = "orange";        # or "amber"
   clock = "serif";        # or "cells"
+  lines = "auto";         # old-screen lines: only in amber. Or "on", "off"
   motion = true;
   sound = false;          # a sound with each alarm
+  keyPresses = true;      # the typing history on the wall; see section 8
   lockAfter = 10;         # minutes
   startupTheme = true;    # the animated start-up picture
   bootTheme = false;      # section 6.3
@@ -152,7 +154,7 @@ nerv = {
 };
 ```
 
-`look`, `clock`, `motion` and `sound` are only **starting values**, used at your first login. After that, `nerv-ctl` and the two keys decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`.
+`look`, `clock`, `lines`, `motion` and `sound` are only **starting values**, used at your first login. After that, `nerv-ctl` and its three keys decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`.
 
 The keyboard layout comes from `services.xserver.xkb.layout`, the usual NixOS setting.
 
@@ -204,12 +206,12 @@ Then do three tests by hand:
 
 **What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts nine virtual machines and drives them with real key presses:
 
-- **desktop:** login, all **77** script checks, both looks, both clocks, keys, screenshot, clipboard, night light, and the wall stopping behind a window.
+- **desktop:** login, all **84** script checks, both looks, both clocks, old-screen lines, the key press count, keys, screenshot, clipboard, night light, and the wall stopping behind a window.
 - **guard:** one alarm for one fault, lock refuses and accepts, a killed lock stays shut, choices survive a restart.
 - **boot** and **uefi:** the boot menu on old and new computers, the start-up picture, and the disk password.
 - **fallback** and **f3:** the text login appears when the login file is damaged, and on F3 after a log out.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
-- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **77** checks pass there too.
+- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **84** checks pass there too.
 
 Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once.
 
@@ -222,6 +224,7 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 - **Do not lose your way in.** Know your boot menu's older entries before you restart. A text console is on **Ctrl+Alt+F2**.
 - **Changing the boot loader can leave a computer that does not start.** That is why `bootTheme` is off. Do §6.3 only with a USB stick that you have tested.
 - **Flashing light.** The alarm fades slowly, one time every two seconds, far below three flashes a second. `nerv-ctl motion off` stops all motion on the wall, login, lock and alarm.
+- **The wall counts your key presses.** It shows how much you typed in the last ten minutes, so someone who sees the wall can see **when** you typed. It never knows **which** key. A normal program may not read the keyboard, and that stays so: only the small service `nerv-keys` may. It has no network and no access to your files, and it gives the desktop one number, at most once a second. To remove the service and the strip, set `nerv.keyPresses = false;` and rebuild.
 - **A lock screen is not disk encryption.** Someone who takes the computer can read an unencrypted disk. The start-up picture has a field for the disk password, so encryption fits the look.
 
 ## 9. Everyday use
@@ -243,10 +246,15 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 | Super+Escape       | power menu              |
 | Super+Shift+T      | change the look         |
 | Super+Shift+C      | change the clock        |
+| Super+Shift+L      | old-screen lines        |
 
 **The two looks and two clocks.** *Title serif* is the heavy, squeezed lettering of the episode titles. *Status cells* shows 12 cells for hours and 12 for steps of five minutes. The bar, login and lock always keep small exact digits.
 
 ![Amber screen with status cells](pictures/wall-amber-cells.png)
+
+**Old-screen lines** are the thin dark lines and dark corners of the amber look. `auto` shows them only there. **Super+Shift+L** turns them on or off in either look, and your choice then counts for both. `nerv-ctl lines auto` goes back.
+
+![Orange look with old-screen lines](pictures/wall-orange-lines.png)
 
 **The command behind the keys:**
 
@@ -254,6 +262,7 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 nerv-ctl status
 nerv-ctl look amber        # orange, amber, toggle
 nerv-ctl clock cells       # serif, cells, toggle
+nerv-ctl lines on          # auto, on, off, toggle
 nerv-ctl motion off
 nerv-ctl sound on
 nerv-ctl reset
@@ -265,7 +274,7 @@ nerv-ctl reset
 - **Services:** network, message bus, permissions, login, system log, clock, Bluetooth. The eighth cell is everything else.
 - **Shield:** firewall on · system less than 30 days old · Tor running.
 - **Heat** appears only if your computer has a sensor for it.
-- **System load:** the pulse beats faster when more programs wait for the processor.
+- **Key presses:** how much you typed in about the last ten minutes, newest on the right. Full height is ten presses a second. The strip also counts while windows cover the wall, and starts empty at each login.
 
 **Included comforts:** messages (SwayNotificationCenter), volume and brightness display (SwayOSD), clipboard history (`cliphist`), screenshots with drawing (`grimblast`, `satty`), color picker (`hyprpicker`), night light (`hyprsunset`), files with thumbnails and archives (Thunar), USB drives (`udiskie`), network and Bluetooth menus, sound mixer (`pavucontrol`), permission questions (`hyprpolkitagent`), screen arrangement (`nwg-displays`), `btop`, `fastfetch` and Firefox.
 

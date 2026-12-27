@@ -15,8 +15,12 @@ Item {
     Shape {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: Qt.alpha(Look.line, 0.8); strokeWidth: 16; fillColor: "transparent"; capStyle: ShapePath.FlatCap
-            PathMultiline { paths: [Geo.pts([315, 252, 222, 368]), Geo.pts([555, 252, 648, 368]), Geo.pts([343, 572, 527, 572])] }
+            // The blocks are see-through, so each bar is cut to end exactly on the block outlines.
+            strokeColor: "transparent"; fillColor: Qt.alpha(Look.line, 0.8)
+            PathMultiline {
+                paths: [[309.3, 246.3, 320.7, 257.7, 237.1, 362, 216.6, 362], [560.7, 246.3, 549.3, 257.7, 632.9, 362, 653.4, 362],
+                        [345, 564, 525, 564, 525, 580, 345, 580]].map(p => Geo.close(Geo.pts(p)))
+            }
         }
     }
     Repeater {

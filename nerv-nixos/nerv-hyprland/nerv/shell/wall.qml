@@ -38,7 +38,7 @@ ShellRoot {
         target: "nerv"
         function keys(): void { list.running = true; root.keys = !root.keys }
         function alarm(text: string): void { root.raise({ id: "test", text: text }) }
-        function state(): string { return JSON.stringify({ look: Look.look, clock: Look.clock, motion: Look.motion, alarm: root.alarm ? root.alarm.text : "", keys: root.keys }) }
+        function state(): string { return JSON.stringify({ look: Look.look, clock: Look.clock, lines: Look.crt, motion: Look.motion, alarm: root.alarm ? root.alarm.text : "", keys: root.keys }) }
     }
     Process {
         id: list; command: ["hyprctl", "binds", "-j"]

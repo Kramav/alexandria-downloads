@@ -130,6 +130,12 @@ def net_bytes():
     return total
 
 
+def key_presses():
+    """Total from the nerv-keys service, or None when it does not run."""
+    n = read("/run/nerv-keys/count")
+    return int(n) if n.isdigit() else None
+
+
 def heat():
     best = None
     for h in glob.glob("/sys/class/hwmon/hwmon*"):
@@ -219,7 +225,8 @@ def main():
     while True:
         new = cpu_counters()
         use, cpu = cpu_use(cpu, new), new
-        r = rates.update({"net": net_bytes(), "disk": disk_ticks()})
+        keys = key_presses()
+        r = rates.update({"net": net_bytes(), "disk": disk_ticks(), **({} if keys is None else {"keys": keys})})
         threads = [v for k, v in use.items() if k != "cpu"]
         while len(threads) > 32:      # big processors: one cell for each pair
             threads = [max(threads[i:i + 2]) for i in range(0, len(threads), 2)]
@@ -234,7 +241,7 @@ def main():
             # log scale: 1 kB/s is nearly flat, 100 MB/s is full height
             "net": min(1, max(0, math.log10(max(r["net"], 1) / 1000) / 5)),
             "heat": heat(), "battery": battery(),
-            "load": os.getloadavg()[0] / (os.cpu_count() or 1), **slow,
+            "keys": r.get("keys"), **slow,
         }
         if FAKE:
             try:

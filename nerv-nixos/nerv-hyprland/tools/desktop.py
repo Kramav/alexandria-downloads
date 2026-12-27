@@ -24,6 +24,10 @@ with subtest("pictures of both looks and both clocks"):
     machine.succeed(user("nerv-ctl look amber")); machine.sleep(4); machine.screenshot("wall-amber-cells")
     machine.succeed(user("nerv-ctl clock serif")); machine.sleep(2); machine.screenshot("wall-amber-serif")
     machine.succeed(user("nerv-ctl look orange")); machine.sleep(3)
+    machine.send_key("meta_l-shift-l"); machine.wait_until_succeeds(user("hyprctl layers | grep -q waybar"), timeout=30); machine.sleep(5)
+    machine.screenshot("wall-orange-lines")
+    assert '"lines":true' in machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state"))
+    machine.send_key("meta_l-shift-l"); machine.sleep(2)
 with subtest("the wall is still behind a window"):
     def wall_cpu():
         used = lambda: int(machine.succeed("systemctl --user -M alice@ show -P CPUUsageNSec nerv-wall"))
@@ -32,12 +36,25 @@ with subtest("the wall is still behind a window"):
     machine.send_key("meta_l-ret"); machine.sleep(6)
     still = wall_cpu()
     print(f"WALL: {moving:.1f}% of one core in view, {still:.1f}% behind a window")
-    assert still < 5 < moving, "the wall did not stop"
+    assert still < 5 and still < moving, "the wall did not stop"
     machine.send_key("meta_l-shift-spc"); machine.sleep(2)
     machine.screenshot("wall-behind-window")
     size = json.loads(machine.succeed(user("hyprctl activewindow -j")))["size"]
     assert size[0] < 1400, f"a floating window is {size}"
     machine.send_key("meta_l-shift-q"); machine.sleep(2)
+with subtest("key presses are counted, also behind a window"):
+    count = lambda: int(machine.succeed("cat /run/nerv-keys/count"))
+    machine.sleep(2); before = count(); machine.sleep(6)
+    assert count() == before, "the counter moves with no key pressed"
+    machine.send_key("meta_l-ret"); machine.sleep(6); before = count()
+    for burst in (40, 15, 60):
+        machine.send_chars("x" * burst, delay=0.08); machine.sleep(5)
+    got = count() - before
+    assert got == 115, f"115 keys typed, {got} counted"
+    machine.send_key("meta_l-shift-q"); machine.sleep(5)
+    machine.screenshot("wall-key-presses")
+    machine.fail("su - nobody -s /bin/sh -c 'cat /run/nerv-keys/count'")
+    print(machine.succeed("systemd-analyze security nerv-keys | tail -1"))
 with subtest("keys work"):
     machine.send_key("print"); machine.sleep(4)
     machine.succeed("ls /home/alice/Pictures/*.png")

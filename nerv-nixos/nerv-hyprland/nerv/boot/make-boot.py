@@ -60,7 +60,8 @@ magi = "".join(f'<polygon points="{p}" fill="{c["ok"]}" fill-opacity="0.12" stro
                for p, x, y, n in [("245,2 625,2 625,182 545,262 325,262 245,182", 435, 90, "BALTHASAR 2"),
                                   ("5,362 245,362 345,462 345,632 5,632", 172, 495, "CASPER 3"),
                                   ("865,362 625,362 525,462 525,632 865,632", 698, 495, "MELCHIOR 1")])
-wires = f'<path d="M315 252L222 368M555 252L648 368M343 572H527" stroke="{c["line"]}" stroke-width="16"/>'
+# Cut to end exactly on the block outlines, as in shell/kit/Magi.qml: the blocks are see-through.
+wires = f'<path d="M309.3 246.3L320.7 257.7L237.1 362H216.6ZM560.7 246.3L549.3 257.7L632.9 362H653.4ZM345 564H525V580H345Z" fill="{c["line"]}"/>'
 save("grub/background.svg", 1920, 1080,
      f'<rect width="1920" height="1080" fill="{c["bg"]}"/>{net}{stripes(1920, 26, c["line"])}'
      f'<g transform="translate(0 1054)">{stripes(1920, 26, c["line"])}</g>'

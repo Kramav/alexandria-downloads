@@ -38,6 +38,9 @@ echo "-- Readings and alarm limits"
 sense() { echo "$1" > "$tmp/fake.json"; NERV_FAKE="$tmp/fake.json" nerv-sense --once; }
 calm='"disks":[{"name":"/","use":0.5}],"heat":50,"battery":{"level":80,"draining":true},"failed":[]'
 check "real readings are complete" bash -c 'nerv-sense --once | python3 -c "import json,sys; s=json.load(sys.stdin); assert s[\"threads\"] and 0 < s[\"mem\"] < 1 and s[\"disks\"] and len(s[\"services\"]) == 8 and len(s[\"shield\"]) == 3"'
+check "key counter is running" systemctl is-active -q nerv-keys
+check "key counter gives one number and nothing else" bash -c 'grep -qxE "[0-9]+" /run/nerv-keys/count && [ "$(ls /run/nerv-keys)" = count ]'
+check "you cannot read the keyboard yourself" bash -c '! head -c1 /dev/input/event0'
 alarm() { sense "{$calm,$2}" | json "[a['id'] for a in s['alarms']] == $3"; }
 check "calm readings give no alarm" alarm x '"x":0' '[]'
 check "disk at 96% gives one alarm" alarm x '"disks":[{"name":"/","use":0.965}]' "['disk /']"
@@ -61,6 +64,11 @@ if [ "${1:-}" != --quick ]; then
     check "login screen copy says $v" grep -q "\"look\": \"$v\"" /var/lib/nerv/settings.json
   done
   for v in cells serif; do nerv-ctl clock $v >/dev/null; check "clock changes to $v" wall_says "s['clock'] == '$v'"; done
+  nerv-ctl look orange >/dev/null; nerv-ctl lines auto >/dev/null; check "lines auto: none in orange" wall_says "s['look'] == 'orange' and not s['lines']"
+  nerv-ctl lines toggle >/dev/null; check "lines toggle: orange gets them" wall_says "s['look'] == 'orange' and s['lines']"
+  nerv-ctl look amber >/dev/null; nerv-ctl lines toggle >/dev/null; check "lines toggle: amber loses them" wall_says "s['look'] == 'amber' and not s['lines']"
+  nerv-ctl lines auto >/dev/null; check "lines auto: amber has them" wall_says "s['look'] == 'amber' and s['lines']"
+  nerv-ctl look orange >/dev/null
   nerv-ctl motion off >/dev/null; check "motion off reaches the wall" wall_says "not s['motion']"
   check "motion off reaches Hyprland" bash -c 'hyprctl getoption animations.enabled | grep -qE "(int: 0|false)"'
   echo '{ "look": "purple", "clock": 7' > "$state/settings.json"; sleep 1

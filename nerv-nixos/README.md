@@ -138,7 +138,7 @@ bash ~/nerv-nixos/nixos-kali-workstation/tools/test-system.sh
 
 It must end with **All checks passed** when all groups are installed. With `top10` only, exactly **five** checks fail, because they need other groups: the tool list, `hashcat`, `mimikatz`, `trufflehog` and `mat2`.
 
-**Super+F1** shows all keys. **Super+Shift+T** changes the colors and **Super+Shift+C** changes the clock.
+**Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off.
 
 ## 5. Undo
 
@@ -148,7 +148,7 @@ It must end with **All checks passed** when all groups are installed. With `top1
 
 ## 6. Update
 
-Run the download line from step 1 and the copy lines from step 3.1 again. They replace the old files. Then do steps 3.7 to 3.9.
+Run the download line from step 1 and the copy lines from step 3.1 again. They replace the old files. If `/etc/nixos` is a flake in Git, also run the `git add` line below step 3.9 again, because an update can bring new files. Then do steps 3.7 to 3.9.
 
 ## 7. More
 

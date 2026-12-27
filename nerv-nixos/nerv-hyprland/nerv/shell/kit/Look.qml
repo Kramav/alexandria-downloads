@@ -7,8 +7,8 @@ import Quickshell.Io
 Singleton {
     id: root
     readonly property string etc: Quickshell.env("NERV_ETC") || "/etc/nerv"
-    readonly property var allowed: ({ look: ["orange", "amber"], clock: ["serif", "cells"], motion: ["on", "off"], sound: ["on", "off"] })
-    property var base: ({ look: "orange", clock: "serif", motion: "on", sound: "off" })
+    readonly property var allowed: ({ look: ["orange", "amber"], clock: ["serif", "cells"], lines: ["auto", "on", "off"], motion: ["on", "off"], sound: ["on", "off"] })
+    property var base: ({ look: "orange", clock: "serif", lines: "auto", motion: "on", sound: "off" })
     property var mine: ({})
 
     function choice(k) { return mine[k] !== undefined ? mine[k] : base[k] }
@@ -44,7 +44,8 @@ Singleton {
     readonly property var amber: table(fa.text())
     readonly property var c: look === "amber" ? amber : orange
 
-    readonly property bool crt: c.crt === true
+    // Old-screen lines. "auto" follows the look: amber has them, orange does not.
+    readonly property bool crt: choice("lines") === "auto" ? c.crt === true : choice("lines") === "on"
     readonly property color bg: c.bg
     readonly property color line: c.line
     readonly property color num: c.num

@@ -4,6 +4,7 @@
 nerv-ctl status
 nerv-ctl look   orange | amber | toggle
 nerv-ctl clock  serif  | cells | toggle
+nerv-ctl lines  on     | off   | auto | toggle     old-screen lines; auto: only in amber
 nerv-ctl motion on     | off   | toggle
 nerv-ctl sound  on     | off   | toggle
 nerv-ctl reset           go back to the values in nerv.nix
@@ -14,7 +15,7 @@ import subprocess
 import sys
 
 CHOICES = {"look": ["orange", "amber"], "clock": ["serif", "cells"],
-           "motion": ["on", "off"], "sound": ["off", "on"]}
+           "lines": ["auto", "on", "off"], "motion": ["on", "off"], "sound": ["off", "on"]}
 ETC = os.environ.get("NERV_ETC", "/etc/nerv")
 HOME = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
 DIR = os.path.join(HOME, "nerv")
@@ -34,6 +35,17 @@ def load(path):
 
 def defaults():
     return {**{k: v[0] for k, v in CHOICES.items()}, **load(ETC + "/defaults.json")}
+
+
+def lines_shown(data):
+    """What the eye sees now: "auto" asks the theme file of the look."""
+    if data["lines"] != "auto":
+        return data["lines"] == "on"
+    try:
+        with open(f"{ETC}/themes/{data['look']}.json") as f:
+            return json.load(f).get("crt") is True
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def save(path, data):
@@ -86,7 +98,9 @@ def main():
         apply(defaults(), True)
     elif len(args) == 2 and args[0] in CHOICES and args[1] in CHOICES[args[0]] + ["toggle"]:
         key, value = args
-        if value == "toggle":
+        if value == "toggle" and key == "lines":
+            value = "off" if lines_shown(data) else "on"
+        elif value == "toggle":
             a, b = CHOICES[key]
             value = b if data[key] == a else a
         data[key] = value

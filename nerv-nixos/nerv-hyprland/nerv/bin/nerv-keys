@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Count key presses for the wall. Writes one number, the total since start, at most once a second.
+
+It never stores, prints or sends which key was pressed. It runs as its own locked-down
+service (see nerv.nix), so the desktop user gets the number but no access to the keyboard.
+"""
+import glob
+import os
+import select
+import struct
+import sys
+import time
+
+EVENT = struct.Struct("llHHi")      # time (two numbers), type, code, value
+OUT = sys.argv[1]
+
+
+def is_keyboard(path):
+    """A real keyboard has the letters A and Z. Mice and power buttons do not."""
+    try:
+        with open(f"/sys/class/input/{os.path.basename(path)}/device/capabilities/key") as f:
+            low = int(f.read().split()[-1], 16)
+    except (OSError, ValueError, IndexError):
+        return False
+    return bool(low >> 30 & 1 and low >> 44 & 1)
+
+
+def presses(data):
+    """Presses only: value 1. Release is 0, and a held key repeats with 2. Codes from 256 are mouse buttons."""
+    return sum(1 for _, _, kind, code, value in EVENT.iter_unpack(data) if kind == 1 and value == 1 and code < 256)
+
+
+def write(total):
+    with open(OUT + ".new", "w") as f:
+        f.write(f"{total}\n")
+    os.replace(OUT + ".new", OUT)
+
+
+def main():
+    boards, total, written, scan, saved = {}, 0, 0, -9.0, 0.0
+    write(0)
+    while True:
+        now = time.monotonic()
+        if now - scan >= 5:           # find keyboards that were plugged in later
+            scan = now
+            for path in set(glob.glob("/dev/input/event*")) - set(boards.values()):
+                if is_keyboard(path):
+                    try:
+                        boards[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+                    except OSError:
+                        pass
+        for fd in select.select(list(boards), [], [], 1 if total != written else 5)[0]:
+            try:
+                total += presses(os.read(fd, EVENT.size * 64))
+            except BlockingIOError:
+                pass
+            except OSError:           # unplugged
+                os.close(fd)
+                del boards[fd]
+        if total != written and time.monotonic() - saved >= 1:
+            write(total)
+            written, saved = total, time.monotonic()
+
+
+if __name__ == "__main__":
+    main()

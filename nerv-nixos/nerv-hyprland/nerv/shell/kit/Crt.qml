@@ -1,6 +1,6 @@
 import QtQuick
 import qs.kit
-// The old-monitor effect of the amber look: dark lines and dark corners. Drawn once, then only shown.
+// The old-monitor effect (nerv-ctl lines): dark lines and dark corners. Drawn once, then only shown.
 Canvas {
     visible: Look.crt
     onWidthChanged: requestPaint()

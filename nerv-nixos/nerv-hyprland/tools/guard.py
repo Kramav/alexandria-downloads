@@ -15,8 +15,7 @@ with subtest("a failed service gives one fault cell and one alarm"):
     machine.succeed(user("swaync-client -C"))
 with subtest("lock refuses, accepts, and stays shut when it is killed"):
     machine.send_key("meta_l-l")
-    machine.wait_until_succeeds("pgrep -f '[l]ock.qml'", timeout=20)
-    machine.sleep(4)
+    lock_ready()
     assert lock_state()["secure"]
     machine.screenshot("lock")
     machine.send_chars("wrong\n"); machine.sleep(3)
@@ -29,8 +28,7 @@ with subtest("lock refuses, accepts, and stays shut when it is killed"):
     machine.sleep(2)
     assert not session_locked()
     machine.send_key("meta_l-l")
-    machine.wait_until_succeeds("pgrep -f '[l]ock.qml'", timeout=20)
-    machine.sleep(4)
+    lock_ready()
     machine.succeed("pkill -KILL -f '[l]ock.qml'")
     machine.sleep(1)
     assert session_locked(), "killing the lock opened the screen"

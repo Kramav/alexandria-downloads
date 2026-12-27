@@ -1,6 +1,6 @@
 # NERV desktop — verification log
 
-> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). It records what was built, tested and measured, how, and with what result.
+> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). It records what was built, tested and measured, how, and with what result.
 
 ## 1. Method
 
@@ -79,3 +79,17 @@ All eight machines finished with exit code 0 in one final run on 2026-12-26, on 
 - **Verified:** **all nine machines** finished with exit code 0 from the downloaded copy. Boot, start-up, large and tall pictures were looked at again.
 - **Verified (positive control):** the publishing check finds all seven planted faults and accepts a clean file.
 - **Install steps rewritten (2026-12-27, user request):** every command now gives its full path. **Verified** by following them from the unrelated folder `/usr`, with a `configuration.nix` made by `nixos-generate-config`: the download lands in `~/nerv-nixos`, `/etc/nixos` holds the four names, and `nixos-rebuild dry-build` accepts NERV and `kali.nix` together. The full-path commands for both windows and the USB image evaluate. The Kali window and the USB image were **not started**.
+
+## 8. Pass 3, 2026-12-27: changes after the first use on a real computer
+
+The user installed NERV on a laptop and reported that it works. That is the first real computer; no measurements were taken there. The user asked for three changes and advice on window layouts.
+
+- **Key presses replace the pulse line.** **Verified** in `desktop`: with no key pressed the count stands still; **115** keys typed in a terminal give exactly **115**. The strip kept counting while the window covered the wall.
+- **Who can read the keyboard.** **Verified:** the desktop user cannot open `/dev/input/event0`; another account cannot read the count; the folder `/run/nerv-keys` holds one file with one number. `systemd-analyze security nerv-keys` gives **0.8 (SAFE)**, where 10 is worst.
+- **Counter off.** **Verified** in a tenth machine from a temporary copy: with `nerv.keyPresses = false` the service, its folder and the strip are gone, and the rest of the wall is unchanged.
+- **MAGI bars.** Their ends went 6 units into the see-through blocks. They are now cut at the outlines. **Verified** by enlarged pictures of the wall and boot menu, and by eye on the lock screen and the tall screen.
+- **Test fault, not a desktop fault:** with five machines at once, `guard` asked "is it locked?" while the lock still drew its first picture, and failed. It now waits until the lock reports that it is secure, for at most 30 seconds.
+- **Old-screen lines in both looks.** **Verified:** four new script checks, the key Super+Shift+L, and a picture.
+- **Processor use of the wall:** **85.4%** of one core in view, **1.1%** behind a window (final run; an earlier run gave 97.2% and 1.4%). Before: 154.6% and 1.0%. The test machine has no graphics card, so numbers on a real computer will differ.
+- **Lua layouts.** Read in the source of Hyprland 0.57.2: `CLuaTiledAlgorithm::resizeTarget` only calls `recalculate()` and drops the size change, and `moveTargetInDirection` swaps neighbors in a list. **Not tried** in a running desktop. The user keeps dwindle.
+- **All nine machines** finished with exit code 0 on the final files. `test-desktop.sh`: **84 passed, 0 failed**, alone and beside `kali.nix`.

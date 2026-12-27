@@ -12,7 +12,8 @@ Item {
     // Behind windows the wall keeps its last readings, so nothing is drawn again.
     property var s: Sense.s
     property var net: Sense.net
-    function refresh() { if (!covered) { s = Sense.s; net = Sense.net } }
+    property var keys: Sense.keys
+    function refresh() { if (!covered) { s = Sense.s; net = Sense.net; keys = Sense.keys } }
     onCoveredChanged: refresh()
     Connections { target: Sense; function onNetChanged() { w.refresh() } }
     Backdrop { anchors.fill: parent }
@@ -77,22 +78,22 @@ Item {
                     }
                 }
             }
-            Item {      // pulse: beats faster when the system load rises
-                x: 60; y: w.tall ? 1760 : 960; width: w.tall ? 960 : 1800; height: 1
-                Word { text: "SYSTEM LOAD"; size: 22; opacity: 0.7; font.letterSpacing: 2; x: parent.width / 2 - width / 2; y: -112 }
-                Item {
-                    y: -75; width: parent.width; height: 150; clip: true
-                    Shape {
-                        id: line
-                        y: 75; preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            strokeColor: Look.ok; strokeWidth: 3; fillColor: "transparent"
-                            PathPolyline {
-                                path: { const o = []; for (let x = 0; x <= 2160; x += 6) { const q = (x / 300) % 1; o.push(Qt.point(x, -(q > 0.45 && q < 0.55 ? 70 * Math.sin((q - 0.45) * 62.8) : 4 * Math.sin(x * Math.PI / 50)))) } return o }
-                            }
+            Item {      // key presses: one bar for each reading, newest on the right
+                id: strip
+                visible: w.keys.length > 0
+                x: w.tall ? 120 : 70; y: w.tall ? 1760 : 975; width: w.tall ? 840 : 1780
+                readonly property real pitch: width / Math.max(1, w.keys.length)
+                Word { text: "10 MIN AGO"; size: 22; opacity: 0.7; font.letterSpacing: 2; y: -100 }
+                Word { text: "KEY PRESSES"; size: 27; font.letterSpacing: 2; x: (parent.width - width) / 2; y: -104 }
+                Word { text: "NOW"; size: 22; opacity: 0.7; font.letterSpacing: 2; x: parent.width - width; y: -100 }
+                Shape {
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: Look.ok; strokeWidth: strip.pitch * 0.65; fillColor: "transparent"; capStyle: ShapePath.FlatCap
+                        // Ten presses a second is full height. The square root keeps single presses visible.
+                        PathMultiline {
+                            paths: w.keys.map((k, i) => { const x = (i + 0.5) * strip.pitch, h = 1.5 + 68 * Math.sqrt(Math.min(1, k / 10)); return Geo.pts([x, -h, x, h]) })
                         }
-                        // About 30 steps a second is enough here, and it costs far less than the full screen rate.
-                        Timer { interval: 33; repeat: true; running: w.move; onTriggered: line.x = (line.x - 3.1 * (1 + 2 * Math.min(1.5, w.s.load))) % 300 }
                     }
                 }
             }
