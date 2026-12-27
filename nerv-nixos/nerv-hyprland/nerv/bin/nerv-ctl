@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Change the NERV desktop while it runs. No rebuild.
+
+nerv-ctl status
+nerv-ctl look   orange | amber | toggle
+nerv-ctl clock  serif  | cells | toggle
+nerv-ctl motion on     | off   | toggle
+nerv-ctl sound  on     | off   | toggle
+nerv-ctl reset           go back to the values in nerv.nix
+"""
+import json
+import os
+import subprocess
+import sys
+
+CHOICES = {"look": ["orange", "amber"], "clock": ["serif", "cells"],
+           "motion": ["on", "off"], "sound": ["off", "on"]}
+ETC = os.environ.get("NERV_ETC", "/etc/nerv")
+HOME = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+DIR = os.path.join(HOME, "nerv")
+MINE = os.path.join(DIR, "settings.json")
+SHARED = os.environ.get("NERV_SHARED", "/var/lib/nerv/settings.json")   # for the login screen
+
+
+def load(path):
+    """Known words only. Anything else in the file is ignored."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        return {k: data[k] for k in CHOICES if data.get(k) in CHOICES[k]}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def defaults():
+    return {**{k: v[0] for k, v in CHOICES.items()}, **load(ETC + "/defaults.json")}
+
+
+def save(path, data):
+    # Written in place, not replaced: the wall watches this same file.
+    with open(path, "w") as f:
+        f.write(json.dumps(data) + "\n")
+
+
+def quiet(*cmd):
+    try:
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def apply(data, reload):
+    os.makedirs(DIR, exist_ok=True)
+    save(MINE, data)
+    try:
+        save(SHARED, data)
+    except OSError as e:
+        print(f"The login screen keeps its old style: {e}", file=sys.stderr)
+    link = os.path.join(DIR, "look")
+    if os.path.lexists(link + ".new"):
+        os.remove(link + ".new")
+    os.symlink(f"{ETC}/look/{data['look']}", link + ".new")
+    os.replace(link + ".new", link)
+    if not reload:
+        return
+    quiet("pkill", "-USR1", "-u", str(os.getuid()), "-x", r"\.?kitty(-wrapped)?")
+    quiet("pkill", "-USR2", "-u", str(os.getuid()), "waybar")
+    quiet("swaync-client", "--reload-css")
+    quiet("systemctl", "--user", "try-restart", "nerv-osd")
+    quiet("hyprctl", "reload")
+    quiet("dconf", "write", "/org/gnome/desktop/interface/gtk-theme", f"'Nerv-{data['look']}'")
+
+
+def main():
+    args = sys.argv[1:]
+    data = {**defaults(), **load(MINE)}
+    if args == ["status"] or not args:
+        for k, v in data.items():
+            print(f"{k:7} {v}")
+        if not args:
+            print(__doc__)
+    elif args == ["init"]:                       # run at the start of every session
+        apply(data, False)
+        quiet("dconf", "write", "/org/gnome/desktop/interface/gtk-theme", f"'Nerv-{data['look']}'")
+    elif args == ["reset"]:
+        apply(defaults(), True)
+    elif len(args) == 2 and args[0] in CHOICES and args[1] in CHOICES[args[0]] + ["toggle"]:
+        key, value = args
+        if value == "toggle":
+            a, b = CHOICES[key]
+            value = b if data[key] == a else a
+        data[key] = value
+        apply(data, key == "look")
+        if key == "motion":
+            quiet("hyprctl", "reload")
+        print(f"{key} is now {value}")
+    else:
+        sys.exit(__doc__)
+
+
+main()

@@ -1,0 +1,68 @@
+// Start-up picture: cells light up as the system starts. Colors are filled in by make-boot.py.
+Window.SetBackgroundTopColor(@BG@);
+Window.SetBackgroundBottomColor(@BG@);
+motion = @MOTION@;
+W = Window.GetWidth(); H = Window.GetHeight();
+k = Math.Min(W / 1920, H / 1080);
+
+fun pic(name) { i = Image(name); return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k)); }
+off = pic("cell-off.png"); on = pic("cell-on.png"); hot = pic("cell-hot.png");
+titleImg = pic("title.png"); lockedImg = pic("locked.png");
+title = Sprite(titleImg);
+title.SetPosition(W / 2 - titleImg.GetWidth() / 2, H * 0.2, 10);
+stripe = pic("stripe.png");
+top = Sprite(stripe); bottom = Sprite(stripe);
+
+n = 24;
+for (i = 0; i < n; i++) {
+  row = Math.Int(i / 12);
+  cell[i] = Sprite(off);
+  cell[i].SetPosition(W / 2 + ((i % 12) - 6.25 + (row % 2) * 0.5) * 82 * k, H * 0.58 + row * 72 * k, 10);
+}
+global.progress = 0; global.t = 0; global.asking = 0;
+fun on_progress(time, p) { global.progress = p; }
+Plymouth.SetBootProgressFunction(on_progress);
+
+fun refresh() {
+  global.t++;
+  slide = 0;
+  if (motion) slide = (global.t % 60) * k;
+  top.SetPosition(-slide, 0, 5);
+  bottom.SetPosition(-slide, H - stripe.GetHeight(), 5);
+  if (global.asking) return;
+  lit = Math.Int(global.progress * n);
+  wave = Math.Int(global.t / 5) % (n + 6);
+  for (i = 0; i < n; i++) {
+    if (motion && i == wave) cell[i].SetImage(hot);
+    else if (i < lit) cell[i].SetImage(on);
+    else cell[i].SetImage(off);
+  }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+boxImg = pic("box.png"); box = Sprite(boxImg);
+box.SetPosition(W / 2 - boxImg.GetWidth() / 2, H * 0.6, 10); box.SetOpacity(0);
+small = on.Scale(Math.Int(38 * k), Math.Int(43 * k));
+for (i = 0; i < 14; i++) {
+  dot[i] = Sprite(small); dot[i].SetOpacity(0);
+  dot[i].SetPosition(W / 2 - boxImg.GetWidth() / 2 + (30 + i * 50) * k, H * 0.6 + 28 * k, 11);
+}
+fun ask(prompt, bullets) {
+  global.asking = 1; title.SetImage(lockedImg); box.SetOpacity(1);
+  for (i = 0; i < n; i++) cell[i].SetOpacity(0);
+  for (i = 0; i < 14; i++) { if (i < bullets) dot[i].SetOpacity(1); else dot[i].SetOpacity(0); }
+}
+Plymouth.SetDisplayPasswordFunction(ask);
+fun normal() {
+  global.asking = 0; title.SetImage(titleImg); box.SetOpacity(0);
+  for (i = 0; i < n; i++) cell[i].SetOpacity(1);
+  for (i = 0; i < 14; i++) dot[i].SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(normal);
+
+// Messages, for example a disk check. They must stay readable.
+note = Sprite();
+fun message(text) { m = Image.Text(text, @INK@); note.SetImage(m); note.SetPosition(W / 2 - m.GetWidth() / 2, H * 0.85, 12); }
+fun hide(text) { note.SetImage(Image.Text("", @INK@)); }
+Plymouth.SetMessageFunction(message);
+Plymouth.SetHideMessageFunction(hide);

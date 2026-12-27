@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Check the NERV desktop on a running computer. Run it inside the desktop, as the normal user.
+# It changes the look and clock for some seconds and then puts them back.
+#   --quick   leave out the checks that change the screen
+set -u
+pass=0 fail=0
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+state="${XDG_STATE_HOME:-$HOME/.local/state}/nerv"
+check() {   # check "text" command...
+  local text=$1; shift
+  if "$@" >/dev/null 2>&1; then echo "PASS  $text"; pass=$((pass + 1)); else echo "FAIL  $text"; fail=$((fail + 1)); fi
+}
+json() { python3 -c "import json,sys; s=json.load(sys.stdin); sys.exit(0 if ($1) else 1)"; }
+ipc() { quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$@"; }
+unit() { systemctl --user is-active -q "$1"; }
+wall_says() { for _ in 1 2 3 4 5 6 7 8 9 10; do ipc state | json "$1" && return; sleep 0.3; done; return 1; }
+
+echo "-- Programs"
+for c in kitty waybar rofi swaync-client swayosd-client hyprlock hypridle hyprsunset cliphist wl-copy grimblast satty \
+         hyprpicker thunar udiskie nm-applet blueman-manager pavucontrol playerctl nwg-displays btop fastfetch tuigreet cage firefox; do
+  check "$c is installed" command -v "$c"
+done
+echo "-- Session"
+for u in nerv-wall nerv-bar swaync nerv-osd nerv-idle nerv-clipboard nerv-usb nerv-network nerv-permission; do check "$u is running" unit "$u"; done
+check "Hyprland has no settings errors" bash -c '[ -z "$(hyprctl configerrors | tr -d "[:space:]")" ]'
+check "wall is on the background layer" bash -c 'hyprctl layers | grep -q nerv-wall'
+check "bar is on screen" bash -c 'hyprctl layers | grep -q waybar'
+check "at least 25 keys are on the key sheet" bash -c 'hyprctl binds -j | python3 -c "import json,sys; sys.exit(len([b for b in json.load(sys.stdin) if b[\"description\"]]) < 25)"'
+check "lock has its own password rules" test -r /etc/pam.d/nerv-lock
+for f in "Noto Serif CJK JP" "Barlow Condensed" "IBM Plex Mono" "Symbols Nerd Font"; do check "font: $f" bash -c 'fc-list : family | grep -qF "$0"' "$f"; done
+
+echo "-- Colors live only in the two theme files"
+colors() { grep -rnE '#[0-9a-fA-F]{6}\b|rgba?\([0-9]*[1-9]' "$@"; }
+check "no color in shell, hypr or waybar" bash -c "! grep -rnE '#[0-9a-fA-F]{6}\b' /etc/nerv/shell/ /etc/nerv/hypr/ /etc/nerv/waybar/"
+check "control: the search does find colors in the themes" colors /etc/nerv/themes/orange.json
+
+echo "-- Readings and alarm limits"
+sense() { echo "$1" > "$tmp/fake.json"; NERV_FAKE="$tmp/fake.json" nerv-sense --once; }
+calm='"disks":[{"name":"/","use":0.5}],"heat":50,"battery":{"level":80,"draining":true},"failed":[]'
+check "real readings are complete" bash -c 'nerv-sense --once | python3 -c "import json,sys; s=json.load(sys.stdin); assert s[\"threads\"] and 0 < s[\"mem\"] < 1 and s[\"disks\"] and len(s[\"services\"]) == 8 and len(s[\"shield\"]) == 3"'
+alarm() { sense "{$calm,$2}" | json "[a['id'] for a in s['alarms']] == $3"; }
+check "calm readings give no alarm" alarm x '"x":0' '[]'
+check "disk at 96% gives one alarm" alarm x '"disks":[{"name":"/","use":0.965}]' "['disk /']"
+check "disk at 95% gives none" alarm x '"disks":[{"name":"/","use":0.955}]' '[]'
+check "processor at 96 degrees gives one alarm" alarm x '"heat":96' "['heat']"
+check "processor at 95 degrees gives none" alarm x '"heat":95' '[]'
+check "battery at 9% gives one alarm" alarm x '"battery":{"level":9,"draining":true}' "['battery']"
+check "battery at 9% on the charger gives none" alarm x '"battery":{"level":9,"draining":false}' '[]'
+check "failed service gives one alarm" alarm x '"failed":["demo"]' "['service demo']"
+
+if [ "${1:-}" != --quick ]; then
+  echo "-- Live switches, no rebuild"
+  cp "$state/settings.json" "$tmp/keep.json"
+  system=$(readlink /run/current-system)
+  for v in amber orange; do
+    nerv-ctl look $v >/dev/null
+    check "wall changes to $v" wall_says "s['look'] == '$v'"
+    check "theme link points to $v" test "$(readlink "$state/look")" = "/etc/nerv/look/$v"
+    check "window border changes to $v" bash -c 'hyprctl getoption general.col.active_border | grep -qi "$0"' "$(python3 -c "import json; print(json.load(open('/etc/nerv/themes/$v.json'))['line'][1:])")"
+    check "window theme changes to $v" bash -c 'dconf read /org/gnome/desktop/interface/gtk-theme | grep -q "$0"' "Nerv-$v"
+    check "login screen copy says $v" grep -q "\"look\": \"$v\"" /var/lib/nerv/settings.json
+  done
+  for v in cells serif; do nerv-ctl clock $v >/dev/null; check "clock changes to $v" wall_says "s['clock'] == '$v'"; done
+  nerv-ctl motion off >/dev/null; check "motion off reaches the wall" wall_says "not s['motion']"
+  check "motion off reaches Hyprland" bash -c 'hyprctl getoption animations.enabled | grep -qE "(int: 0|false)"'
+  echo '{ "look": "purple", "clock": 7' > "$state/settings.json"; sleep 1
+  check "damaged file: the wall keeps the last good look" wall_says "s['look'] == 'orange'"
+  check "damaged file: nerv-ctl gives the defaults" bash -c 'nerv-ctl status | grep -qE "^look +(orange|amber)$"'
+  check "unknown words are refused" bash -c '! nerv-ctl look purple'
+  python3 - "$tmp/keep.json" <<'P'
+import json, subprocess, sys
+for k, v in json.load(open(sys.argv[1])).items():
+    subprocess.run(["nerv-ctl", k, v], stdout=subprocess.DEVNULL)
+P
+  check "your own choice is back" cmp "$tmp/keep.json" "$state/settings.json"
+  check "the system was not rebuilt" test "$system" = "$(readlink /run/current-system)"
+  for u in nerv-wall nerv-bar swaync nerv-osd; do check "$u still runs after the switches" unit "$u"; done
+fi
+echo; echo "$pass passed, $fail failed"
+[ "$fail" = 0 ]

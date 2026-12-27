@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# One alarm sound. Used only when sound is on.
+exec pw-play /run/current-system/sw/share/sounds/freedesktop/stereo/dialog-warning.oga

@@ -1,0 +1,31 @@
+# Helpers for every test. vm-test.nix puts this file in front of the others.
+import json
+import shlex
+import time
+
+def user(cmd):
+    env = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+    got = "export $(systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP)=');"
+    return f"su - alice -c {shlex.quote(f'export {env}; {got} {cmd}')}"
+
+def lock_state():
+    return json.loads(machine.succeed(user("quickshell ipc -p /etc/nerv/shell/lock.qml call lock state")))
+
+def session_locked():
+    return "true" in machine.succeed(user("hyprctl -j locked"))
+
+def login_ready():
+    machine.wait_until_succeeds("journalctl -b -t nerv-login | grep -q 'Configuration Loaded'", timeout=90)
+    machine.sleep(6)
+
+def desktop_ready():
+    """Wait for the picture, not for a number of seconds: a slow computer needs longer."""
+    machine.wait_until_succeeds("systemctl --user -M alice@ is-active nerv-wall", timeout=60)
+    for part in ("nerv-wall", "waybar"):
+        machine.wait_until_succeeds(user(f"hyprctl layers | grep -q {part}"), timeout=90)
+    machine.sleep(8)
+
+def sign_in():
+    login_ready()
+    machine.send_chars("tokyo3\n")
+    desktop_ready()

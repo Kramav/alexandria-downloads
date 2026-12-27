@@ -1,0 +1,70 @@
+# Login, live switches, pictures and keys.
+start_all()
+machine.wait_for_unit("greetd.service")
+with subtest("login refuses a wrong password and accepts the right one"):
+    login_ready()
+    machine.screenshot("login")
+    machine.send_chars("wrong\n")
+    machine.sleep(4)
+    machine.screenshot("login-refused")
+    machine.fail("pgrep -f '[H]yprland --'")
+    machine.sleep(2)
+    machine.send_chars("tokyo3")
+    machine.sleep(1)
+    machine.screenshot("login-typed")
+    machine.send_chars("\n")
+    desktop_ready()
+    machine.screenshot("wall-orange-serif")
+with subtest("the desktop test script passes"):
+    status, out = machine.execute(user("bash /etc/test-desktop.sh"), timeout=120)
+    print(out)
+    assert status == 0, "test-desktop.sh failed"
+with subtest("pictures of both looks and both clocks"):
+    machine.succeed(user("nerv-ctl clock cells")); machine.sleep(2); machine.screenshot("wall-orange-cells")
+    machine.succeed(user("nerv-ctl look amber")); machine.sleep(4); machine.screenshot("wall-amber-cells")
+    machine.succeed(user("nerv-ctl clock serif")); machine.sleep(2); machine.screenshot("wall-amber-serif")
+    machine.succeed(user("nerv-ctl look orange")); machine.sleep(3)
+with subtest("the wall is still behind a window"):
+    def wall_cpu():
+        used = lambda: int(machine.succeed("systemctl --user -M alice@ show -P CPUUsageNSec nerv-wall"))
+        a = used(); machine.sleep(8); return (used() - a) / 8e7
+    moving = wall_cpu()
+    machine.send_key("meta_l-ret"); machine.sleep(6)
+    still = wall_cpu()
+    print(f"WALL: {moving:.1f}% of one core in view, {still:.1f}% behind a window")
+    assert still < 5 < moving, "the wall did not stop"
+    machine.send_key("meta_l-shift-spc"); machine.sleep(2)
+    machine.screenshot("wall-behind-window")
+    size = json.loads(machine.succeed(user("hyprctl activewindow -j")))["size"]
+    assert size[0] < 1400, f"a floating window is {size}"
+    machine.send_key("meta_l-shift-q"); machine.sleep(2)
+with subtest("keys work"):
+    machine.send_key("print"); machine.sleep(4)
+    machine.succeed("ls /home/alice/Pictures/*.png")
+    machine.succeed(user("echo -n one | wl-copy >/dev/null 2>&1; sleep 1; echo -n two | wl-copy >/dev/null 2>&1; sleep 1"))
+    machine.send_key("meta_l-v"); machine.wait_until_succeeds("pgrep -f '[r]ofi -theme'", timeout=30); machine.sleep(4)
+    machine.screenshot("clipboard")
+    machine.send_key("down"); machine.send_key("ret"); machine.sleep(2)
+    got = machine.succeed(user("wl-paste | head -c 200; echo; cliphist list | head -5 | cut -c1-80"))
+    assert got.split()[0] == "one", f"the clipboard menu gave the wrong text: {got}"
+    machine.send_key("meta_l-shift-n"); machine.sleep(2)
+    machine.succeed("systemctl --user -M alice@ is-active nerv-night")
+    machine.send_key("meta_l-shift-n"); machine.sleep(2)
+    machine.fail("systemctl --user -M alice@ is-active nerv-night")
+    machine.send_key("meta_l-ret"); machine.sleep(5)
+    machine.send_chars("fastfetch\n"); machine.sleep(4)
+    machine.screenshot("terminal")
+    machine.succeed("pgrep -f '[k]itty'")
+    machine.send_key("meta_l-shift-t"); machine.sleep(4)
+    assert "amber" in machine.succeed(user("nerv-ctl status"))
+    machine.screenshot("terminal-amber")
+    machine.send_key("meta_l-shift-t"); machine.sleep(2)
+    machine.send_key("meta_l-spc"); machine.sleep(3); machine.screenshot("launcher")
+    machine.send_key("esc")
+    machine.send_key("meta_l-esc"); machine.sleep(2); machine.screenshot("power-menu")
+    machine.send_key("esc")
+    machine.send_key("meta_l-f1"); machine.sleep(3); machine.screenshot("key-sheet")
+    machine.send_key("esc"); machine.sleep(1)
+    machine.send_key("meta_l-e"); machine.sleep(5); machine.screenshot("files")
+    machine.send_key("meta_l-shift-q"); machine.sleep(1)
+    machine.send_key("meta_l-shift-q"); machine.sleep(2)

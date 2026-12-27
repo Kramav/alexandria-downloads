@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Hyprland runs this once, when it is ready. It starts the wall, the bar and the helpers.
+dbus-update-activation-environment --systemd PATH WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
+  XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID XCURSOR_THEME XCURSOR_SIZE \
+  QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME NIXOS_OZONE_WL MOZ_ENABLE_WAYLAND
+systemctl --user reset-failed
+systemctl --user start nerv-session.target

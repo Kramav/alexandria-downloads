@@ -1,0 +1,15 @@
+* { font-family: "Barlow Condensed", "Noto Sans CJK JP"; font-weight: 600; font-size: 18px; border-radius: 0; box-shadow: none; text-shadow: none; }
+.notification-row { outline: none; }
+.notification { background: @line@; border: none; margin: 8px; padding: 0; }
+.notification-background, .notification-content { background: transparent; padding: 8px 10px; }
+.notification-content .summary { color: @bg@; font-size: 22px; font-weight: 700; }
+.notification-content .body, .notification-content .time { color: @bg@; }
+.critical .notification, .notification.critical { background: @bad@; }
+.close-button { background: @bg@; color: @line@; }
+.notification-action { color: @bg@; border: 1px solid @bg@; }
+.control-center { background: rgba(@bg:rgb@, 0.96); border: 2px solid @line@; color: @ink@; }
+.widget-title, .widget-dnd, .widget-label { color: @line@; margin: 10px; }
+.widget-title button { background: transparent; color: @line@; border: 1px solid @line@; }
+.widget-dnd switch { background: @dim@; }
+.widget-dnd switch:checked { background: @line@; }
+.widget-mpris-player { background: @dim@; }

@@ -1,0 +1,262 @@
+# NERV Command Center: a complete Hyprland desktop in one module.
+#
+#   imports = [ ./nerv/nerv.nix ];
+#   nerv = { enable = true; user = "alice"; };
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.nerv;
+  inherit (lib) mkOption mkEnableOption mkIf mkDefault types;
+  onOff = b: if b then "on" else "off";
+  json = name: value: pkgs.writeText name (builtins.toJSON value);
+
+  # Everyone with a normal account can log in. The owner comes first.
+  people = [ cfg.user ] ++ lib.remove cfg.user
+    (lib.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users));
+
+  xkb = config.services.xserver.xkb;
+  siteLua = pkgs.writeText "site.lua" ''
+    return { layout = ${builtins.toJSON xkb.layout}, variant = ${builtins.toJSON xkb.variant}, options = ${builtins.toJSON xkb.options} }
+  '';
+
+  idleConf = pkgs.writeText "hypridle.conf" ''
+    general {
+      lock_cmd = nerv-lock
+      before_sleep_cmd = nerv-lock
+      after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+      inhibit_sleep = 3
+    }
+    listener {
+      timeout = ${toString (cfg.lockAfter * 60)}
+      on-timeout = nerv-lock
+    }
+    listener {
+      timeout = ${toString (cfg.lockAfter * 60 + 60)}
+      on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+      on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+    }
+    listener {
+      timeout = ${toString (cfg.lockAfter * 60 + 600)}
+      on-timeout = systemd-ac-power || systemctl suspend
+    }
+  '';
+
+  # Everything that ends up in /etc/nerv. Both looks are always installed, so a switch needs no rebuild.
+  files = pkgs.runCommand "nerv-files" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+    mkdir -p $out/look
+    cp -r ${./shell} $out/shell
+    cp -r ${./hypr} $out/hypr
+    cp -r ${./waybar} $out/waybar
+    cp ${./swaync.json} $out/swaync.json
+    mkdir $out/themes
+    for look in orange amber; do
+      cp ${./themes}/$look.json $out/themes/
+      python3 ${./themes}/make-look.py ${./themes}/$look.json ${./templates} $out/look/$look
+    done
+    cp ${siteLua} $out/site.lua
+    cp ${idleConf} $out/hypridle.conf
+    cp ${json "defaults.json" {
+      inherit (cfg) look clock alarms;
+      motion = onOff cfg.motion;
+      sound = onOff cfg.sound;
+    }} $out/defaults.json
+  '';
+
+  commands = pkgs.runCommand "nerv-commands" { buildInputs = [ pkgs.python3 pkgs.bash ]; } ''
+    install -Dm755 -t $out/bin ${./bin}/*
+    patchShebangs $out/bin
+  '';
+
+  # Window themes for GTK 3 programs such as Thunar: adw-gtk3 with our colors on top.
+  gtkThemes = pkgs.runCommand "nerv-gtk-themes" { } ''
+    for look in orange amber; do
+      t=$out/share/themes/Nerv-$look
+      mkdir -p $t
+      cp -rL ${pkgs.adw-gtk3}/share/themes/adw-gtk3-dark/. $t
+      chmod -R u+w $t
+      sed -i "s/adw-gtk3-dark/Nerv-$look/g" $t/index.theme
+      for f in $t/gtk-3.0/gtk.css $t/gtk-3.0/gtk-dark.css; do cat ${files}/look/$look/gtk.css >> $f; done
+    done
+  '';
+
+  fonts = [ pkgs.noto-fonts pkgs.noto-fonts-cjk-serif pkgs.noto-fonts-cjk-sans pkgs.barlow pkgs.ibm-plex pkgs.nerd-fonts.symbols-only ];
+
+  # Boot menu and start-up pictures. They are fixed when the system is built.
+  bootArt = pkgs.runCommand "nerv-boot-art" {
+    nativeBuildInputs = [ pkgs.python3 pkgs.librsvg pkgs.grub2 ];
+    FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow ]; };
+  } ''
+    export HOME=$TMPDIR
+    python3 -X utf8 ${./boot}/make-boot.py ${./themes}/${cfg.look}.json art ${if cfg.motion then "1" else "0"}
+    for f in art/*/*.svg; do rsvg-convert "$f" -o "''${f%.svg}.png"; rm "$f"; done
+    mkdir -p $out/share/plymouth/themes
+    cp -r art/grub $out/grub
+    font=$(find ${pkgs.barlow} -name 'BarlowCondensed-SemiBold.*tf' | head -1)
+    grub-mkfont -s 28 -n "Barlow Condensed SemiBold" -o $out/grub/barlow.pf2 "$font"
+    theme=$out/share/plymouth/themes/nerv
+    cp -r art/plymouth $theme
+    printf '%s\n' '[Plymouth Theme]' 'Name=NERV' 'Description=NERV start-up' 'ModuleName=script' "" \
+      '[script]' "ImageDir=$theme" "ScriptFile=$theme/nerv.script" > $theme/nerv.plymouth
+  '';
+
+  # A program that lives as long as the desktop session, and comes back if it stops.
+  helper = description: command: {
+    inherit description;
+    partOf = [ "nerv-session.target" ];
+    after = [ "nerv-session.target" ];
+    wantedBy = [ "nerv-session.target" ];
+    enableDefaultPath = false;       # use the PATH of the session
+    startLimitIntervalSec = 60;
+    startLimitBurst = 10;
+    serviceConfig = {
+      ExecStart = command;
+      Restart = "on-failure";
+      RestartSec = 1;
+      Slice = "session.slice";
+    };
+  };
+  bin = "/run/current-system/sw/bin";
+  look = "%h/.local/state/nerv/look";
+in
+{
+  options.nerv = {
+    enable = mkEnableOption "the NERV Command Center desktop";
+    user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
+    look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
+    clock = mkOption { type = types.enum [ "serif" "cells" ]; default = "serif"; description = "Starting clock style. Change it live with nerv-ctl."; };
+    motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };
+    sound = mkOption { type = types.bool; default = false; description = "A sound with each alarm. Change it live with nerv-ctl."; };
+    lockAfter = mkOption { type = types.ints.positive; default = 10; description = "Minutes without input before the screen locks."; };
+    startupTheme = mkOption { type = types.bool; default = true; description = "Animated start-up picture (Plymouth)."; };
+    bootTheme = mkOption { type = types.bool; default = false; description = "Style the boot menu. Needs GRUB; read the guide first."; };
+    alarms = {
+      battery = mkOption { type = types.nullOr types.int; default = 10; description = "Alarm at this battery percentage or lower. null = never."; };
+      disk = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this disk use in percent. null = never."; };
+      heat = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this processor temperature in degrees Celsius. null = never."; };
+      services = mkOption { type = types.bool; default = true; description = "Alarm when a service fails."; };
+    };
+  };
+
+  config = mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.bootTheme -> config.boot.loader.grub.enable;
+        message = "nerv.bootTheme styles the GRUB boot menu, but this system does not use GRUB. Set nerv.bootTheme = false, or change to GRUB as the guide explains.";
+      }
+      {
+        assertion = !(config.services.xserver.displayManager.lightdm.enable || config.services.displayManager.sddm.enable || config.services.displayManager.gdm.enable);
+        message = "NERV has its own login screen, but this system also starts LightDM, SDDM or GDM. Turn that one off. With kali.nix, set kali.desktop = \"none\".";
+      }
+      {
+        assertion = config.users.users ? ${cfg.user};
+        message = "nerv.user is \"${cfg.user}\", but users.users.${cfg.user} does not exist.";
+      }
+    ];
+
+    # --- Hyprland, login and lock ---
+    programs.hyprland.enable = true;
+    services.greetd = {
+      enable = true;
+      settings.default_session.command = "${pkgs.writeShellScript "nerv-login" ''
+        export PATH=${bin}:$PATH NERV_USERS=${lib.escapeShellArg (lib.concatStringsSep ":" people)}
+        exec nerv-greeter
+      ''}";
+    };
+    # Keep start-up messages off the text login.
+    systemd.services.greetd.serviceConfig = { StandardError = "journal"; TTYReset = true; TTYVHangup = true; TTYVTDisallocate = true; };
+    security.pam.services.nerv-lock = { };
+    security.pam.services.hyprlock = { };
+    security.pam.services.greetd.enableGnomeKeyring = true;
+    systemd.tmpfiles.rules = [
+      "d /var/lib/nerv 0755 ${cfg.user} root -"
+      "d /var/cache/tuigreet 0755 greeter greeter -"
+    ];
+
+    # --- Files, fonts, programs ---
+    environment.etc = {
+      nerv.source = files;
+      "xdg/kitty/kitty.conf".text = ''
+        font_family IBM Plex Mono
+        font_size 12
+        window_padding_width 10
+        cursor_trail 1
+        enable_audio_bell no
+        tab_bar_style powerline
+        tab_powerline_style slanted
+        confirm_os_window_close 0
+        shell_integration enabled
+        include ''${HOME}/.local/state/nerv/look/kitty.conf
+      '';
+    };
+    fonts.packages = fonts;
+    environment.systemPackages = [ commands gtkThemes ] ++ (with pkgs; [
+      quickshell waybar kitty rofi swaynotificationcenter swayosd hyprlock hypridle hyprsunset hyprpolkitagent
+      cage tuigreet cliphist wl-clipboard grimblast satty hyprpicker libnotify dconf xdg-user-dirs xdg-utils glib
+      udiskie networkmanagerapplet blueman pavucontrol playerctl brightnessctl nwg-displays btop fastfetch
+      file-roller firefox bibata-cursors papirus-icon-theme procps
+      (lib.lowPrio python3)      # so a python3 with libraries, as in kali.nix, wins
+      sound-theme-freedesktop pipewire
+    ]);
+    programs.thunar = { enable = true; plugins = with pkgs; [ thunar-volman thunar-archive-plugin ]; };
+    services.gvfs.enable = true;
+    services.tumbler.enable = true;
+    services.udisks2.enable = true;
+    services.upower.enable = true;
+    services.udev.packages = [ pkgs.swayosd ];
+    services.gnome.gnome-keyring.enable = true;
+    services.blueman.enable = mkDefault true;
+    hardware.bluetooth.enable = mkDefault true;
+    hardware.graphics.enable = true;
+    networking.networkmanager.enable = mkDefault true;
+    security.polkit.enable = true;
+    security.rtkit.enable = mkDefault true;
+    services.pipewire = { enable = mkDefault true; pulse.enable = mkDefault true; alsa.enable = mkDefault true; };
+    users.users.${cfg.user}.extraGroups = [ "networkmanager" "video" ];
+    xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+    programs.dconf = {
+      enable = true;
+      profiles.user.databases = [{
+        settings."org/gnome/desktop/interface" = {
+          color-scheme = "prefer-dark";
+          icon-theme = "Papirus-Dark";
+          cursor-theme = "Bibata-Modern-Amber";
+          font-name = "Noto Sans 11";
+          monospace-font-name = "IBM Plex Mono 11";
+        };
+      }];
+    };
+
+    # --- Session programs ---
+    systemd.user.targets.nerv-session = {
+      description = "NERV desktop session";
+      bindsTo = [ "graphical-session.target" ];
+      wants = [ "graphical-session-pre.target" ];
+      after = [ "graphical-session-pre.target" ];
+    };
+    systemd.user.services = {
+      nerv-wall = helper "NERV wall, alarms and key sheet" "${bin}/quickshell -p /etc/nerv/shell/wall.qml";
+      nerv-bar = helper "Bar" "${bin}/waybar -c /etc/nerv/waybar/config.json -s ${look}/waybar.css";
+      # Programs wake the message service by this exact name, so it keeps it.
+      swaync = helper "Messages" "${bin}/swaync -c /etc/nerv/swaync.json -s ${look}/swaync.css";
+      nerv-osd = helper "Volume and brightness display" "${bin}/swayosd-server --style ${look}/swayosd.css";
+      nerv-idle = helper "Lock and sleep when idle" "${bin}/hypridle -c /etc/nerv/hypridle.conf";
+      nerv-clipboard = helper "Clipboard history" "${bin}/wl-paste --watch cliphist store";
+      nerv-usb = helper "USB drives" "${bin}/udiskie --tray";
+      nerv-network = helper "Network icon" "${bin}/nm-applet --indicator";
+      nerv-permission = helper "Permission questions" "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
+      nerv-night = helper "Night light" "${bin}/hyprsunset -t 4000" // { wantedBy = [ ]; };
+      nerv-lock = helper "Lock screen" "${bin}/nerv-lock run" // { wantedBy = [ ]; };
+    };
+
+    # --- Start-up and boot menu ---
+    boot.plymouth = mkIf cfg.startupTheme { enable = true; theme = "nerv"; themePackages = [ bootArt ]; };
+    boot.kernelParams = mkIf cfg.startupTheme [ "quiet" "splash" ];
+    boot.consoleLogLevel = mkIf cfg.startupTheme (mkDefault 3);
+    boot.loader.grub = mkIf cfg.bootTheme {
+      theme = "${bootArt}/grub";
+      splashImage = "${bootArt}/grub/background.png";
+      gfxmodeEfi = mkDefault "1920x1080,auto";
+      gfxmodeBios = mkDefault "1920x1080,auto";
+    };
+  };
+}

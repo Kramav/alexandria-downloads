@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Read this computer's state and print one JSON line every two seconds.
+
+nerv-sense           for the desktop wall
+nerv-sense --bar     for Waybar
+nerv-sense --once    print one reading and stop
+NERV_FAKE=file.json  replaces readings with test values; the alarm rules stay real.
+"""
+import glob
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+
+ETC = os.environ.get("NERV_ETC", "/etc/nerv")
+FAKE = os.environ.get("NERV_FAKE", "")
+LIMITS = {"battery": 10, "disk": 95, "heat": 95, "services": True}
+# One cell each on the wall. The last cell stands for every other service.
+UNITS = ["NetworkManager", "dbus-broker", "polkit", "systemd-logind",
+         "systemd-journald", "systemd-timesyncd", "bluetooth"]
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=4).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def level(use):
+    return "warn" if use > 0.9 else "busy" if use > 0.25 else "idle"
+
+
+class Rates:
+    """Turns counters that only grow into use per second."""
+
+    def __init__(self):
+        self.old, self.when = {}, time.monotonic()
+
+    def update(self, new):
+        now = time.monotonic()
+        span, out = max(now - self.when, 0.05), {}
+        for k, v in new.items():
+            out[k] = max(0, v - self.old.get(k, v)) / span
+        self.old, self.when = new, now
+        return out
+
+
+def cpu_counters():
+    out = {}
+    for line in read("/proc/stat").splitlines():
+        if line.startswith("cpu"):
+            name, *n = line.split()
+            n = [int(x) for x in n[:8]]
+            out[name] = (sum(n), n[3] + n[4])
+    return out
+
+
+def cpu_use(old, new):
+    out = {}
+    for k, (total, idle) in new.items():
+        t, i = old.get(k, (0, 0))
+        out[k] = 1 - (idle - i) / (total - t) if total > t else 0.0
+    return out
+
+
+def memory():
+    m = dict(re.findall(r"^(\w+):\s+(\d+)", read("/proc/meminfo"), re.M))
+    return 1 - int(m.get("MemAvailable", 1)) / int(m.get("MemTotal", 1))
+
+
+def graphics():
+    """Use of the graphics card, or None. Never wakes a sleeping card."""
+    for card in sorted(glob.glob("/sys/class/drm/card[0-9]/device")):
+        if read(card + "/power/runtime_status") == "suspended":
+            continue
+        busy = read(card + "/gpu_busy_percent")
+        if busy.isdigit():
+            return int(busy) / 100
+        if read(card + "/vendor") == "0x10de":
+            out = run("nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits").strip()
+            if out[:3].strip().isdigit():
+                return int(out.splitlines()[0]) / 100
+    return None
+
+
+def disks():
+    seen, out = set(), []
+    for line in read("/proc/mounts").splitlines():
+        dev, where, kind, opts = line.split()[:4]
+        if not (dev.startswith("/dev/") or kind == "zfs") or dev in seen or "ro" in opts.split(","):
+            continue
+        if where in ("/boot", "/boot/efi", "/efi"):
+            continue
+        seen.add(dev)
+        try:
+            s = os.statvfs(where)
+        except OSError:
+            continue
+        if s.f_blocks:
+            free = s.f_bavail / (s.f_blocks - s.f_bfree + s.f_bavail or 1)
+            out.append({"name": where.replace("\\040", " "), "use": 1 - free})
+    out.sort(key=lambda d: (d["name"] != "/", -d["use"]))
+    return out[:3]
+
+
+def disk_ticks():
+    return sum(int(l.split()[12]) for l in read("/proc/diskstats").splitlines()
+               if re.match(r"(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)$", l.split()[2]))
+
+
+def net_bytes():
+    total = 0
+    for line in read("/proc/net/dev").splitlines()[2:]:
+        name, data = line.split(":")
+        if not re.match(r"\s*(lo|veth|docker|podman|br-|virbr|tun|tap)", name):
+            n = data.split()
+            total += int(n[0]) + int(n[8])
+    return total
+
+
+def heat():
+    best = None
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        if read(h + "/name") in ("coretemp", "k10temp", "zenpower", "cpu_thermal"):
+            for f in glob.glob(h + "/temp*_input"):
+                v = read(f)
+                if v.lstrip("-").isdigit():
+                    best = max(best or 0, int(v) / 1000)
+    return best
+
+
+def battery():
+    for p in glob.glob("/sys/class/power_supply/*"):
+        if read(p + "/type") == "Battery" and read(p + "/scope") != "Device":
+            c = read(p + "/capacity")
+            if c.isdigit():
+                return {"level": int(c), "draining": read(p + "/status") == "Discharging"}
+    return None
+
+
+def failed_units():
+    out = []
+    for scope in ([], ["--user"]):
+        for line in run("systemctl", *scope, "--failed", "--plain", "--no-legend").splitlines():
+            if line.split():
+                out.append(re.sub(r"\.service$", "", line.split()[0]))
+    return out
+
+
+def services(failed):
+    states = run("systemctl", "is-active", *UNITS).split()
+    states += ["inactive"] * (len(UNITS) - len(states))
+    cells = ["bad" if u in failed else "ok" if s == "active" else "idle" for u, s in zip(UNITS, states)]
+    return cells + ["bad" if set(failed) - set(UNITS) else "ok"]
+
+
+def shield():
+    fw, nft, tor = (run("systemctl", "is-active", "firewall", "nftables", "tor").split() + ["", "", ""])[:3]
+    age = "idle"
+    m = re.search(r"\.(20\d{6})\.", read("/run/current-system/nixos-version"))
+    if m:
+        built = time.mktime(time.strptime(m[1], "%Y%m%d"))
+        age = "ok" if time.time() - built < 30 * 86400 else "warn"
+    return ["ok" if "active" in (fw, nft) else "bad", age, "ok" if tor == "active" else "idle"]
+
+
+class Alarms:
+    """Each problem is reported once. It can return only after it clearly went away."""
+
+    def __init__(self, limits):
+        self.lim, self.on = limits, set()
+
+    def check(self, s):
+        now, keep = {}, set()
+
+        def rule(key, value, limit, text, slack=3):
+            if limit is None or value is None:
+                return
+            if value > limit:
+                now[key] = text
+            elif value > limit - slack:
+                keep.add(key)
+
+        for d in s["disks"]:
+            use = math.floor(d["use"] * 100)
+            rule("disk " + d["name"], use, self.lim["disk"], f"DISK {d['name']} IS {use}% FULL")
+        if s["heat"] is not None:
+            rule("heat", s["heat"], self.lim["heat"], f"PROCESSOR IS {s['heat']:.0f} °C", 10)
+        b = s["battery"]
+        if b and b["draining"] and self.lim["battery"] is not None:
+            rule("battery", -b["level"], -self.lim["battery"], f"BATTERY {b['level']}%")
+        if self.lim["services"]:
+            for u in s["failed"]:
+                now["service " + u] = f"SERVICE FAILED: {u}"
+        self.on = {k for k in self.on if k in now or k in keep} | set(now)
+        return [{"id": k, "text": now[k]} for k in sorted(now)]
+
+
+def main():
+    try:
+        LIMITS.update(json.loads(read(ETC + "/defaults.json", "{}")).get("alarms", {}))
+    except ValueError:
+        pass
+    alarms, rates, cpu, slow, tick = Alarms(LIMITS), Rates(), cpu_counters(), {}, 0
+    rates.update({"net": net_bytes(), "disk": disk_ticks()})
+    time.sleep(0.3)
+    while True:
+        new = cpu_counters()
+        use, cpu = cpu_use(cpu, new), new
+        r = rates.update({"net": net_bytes(), "disk": disk_ticks()})
+        threads = [v for k, v in use.items() if k != "cpu"]
+        while len(threads) > 32:      # big processors: one cell for each pair
+            threads = [max(threads[i:i + 2]) for i in range(0, len(threads), 2)]
+        if tick % 5 == 0:             # these change slowly
+            bad = failed_units()
+            slow = {"failed": bad, "services": services(bad), "shield": shield(), "disks": disks()}
+        gpu = graphics()
+        s = {
+            "cpu": use.get("cpu", 0), "threads": [level(t) for t in threads], "mem": memory(),
+            "gpu": gpu if gpu is not None else min(1, r["disk"] / 1000),
+            "gpuLabel": "GRAPHICS" if gpu is not None else "DISK WORK",
+            # log scale: 1 kB/s is nearly flat, 100 MB/s is full height
+            "net": min(1, max(0, math.log10(max(r["net"], 1) / 1000) / 5)),
+            "heat": heat(), "battery": battery(),
+            "load": os.getloadavg()[0] / (os.cpu_count() or 1), **slow,
+        }
+        if FAKE:
+            try:
+                s.update(json.loads(read(FAKE, "{}")))
+            except ValueError:
+                pass
+        s["alarms"] = alarms.check(s)
+        if "--bar" in sys.argv:
+            cells = ["bad" if s["failed"] else "ok", level(s["cpu"]), "warn" if s["mem"] > 0.9 else "ok"]
+            worst = next((x for x in ("bad", "warn") if x in cells), "ok")
+            tip = f"processor {s['cpu']:.0%}\nmemory {s['mem']:.0%}\nfailed services {len(s['failed'])}"
+            print(json.dumps({"text": "".join("⬡" if c in ("ok", "idle") else "⬢" for c in cells),
+                              "class": worst, "tooltip": tip}), flush=True)
+        else:
+            print(json.dumps(s), flush=True)
+        if "--once" in sys.argv:
+            return
+        tick += 1
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(0)

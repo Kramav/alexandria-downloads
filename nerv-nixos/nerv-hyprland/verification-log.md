@@ -1,0 +1,72 @@
+# NERV desktop — verification log
+
+> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). It records what was built, tested and measured, how, and with what result.
+
+## 1. Method
+
+- **Build source:** NixOS **26.11**, nixpkgs commit `a70507a5bf7d2cf17e49402ec3da4471a4d2867d`.
+- **Test machines:** the NixOS test driver, inside a Docker container with hardware virtualization (KVM). Each machine: 4 processor threads, 3 GB of memory, a virtual screen, and **no graphics card** (the processor draws).
+- **Input:** real key presses on a virtual keyboard. Results are read from the system log, from the programs themselves, and from screenshots that were looked at by eye.
+- **Re-run:** `nix-build tools/vm-test.nix -A desktop` (or `guard`, `boot`, `uefi`, `fallback`, `f3`, `large`, `tall`, `together`).
+
+## 2. Results
+
+All eight machines finished with exit code 0 in one final run on 2026-12-26, on the files as committed.
+
+- **desktop — PASS.** Wrong login password refused, right one accepted. `tools/test-desktop.sh`: **77 passed, 0 failed**. Both looks, both clocks, launcher, power menu, key sheet, files, terminal, screenshot file, clipboard menu, night light, floating window.
+- **guard — PASS.** One made-up failed service gave one alarm, one fault cell and no second alarm. The lock refused a wrong password and accepted the right one. After `kill -9` the session stayed locked and `hyprlock` opened it with the password. Look and clock survived a restart, also on the login screen.
+- **boot — PASS.** GRUB picture on an old-style (BIOS) computer, start-up picture, disk password field with cells, start from the encrypted disk. The menu keeps "All configurations".
+- **uefi — PASS.** GRUB picture on a UEFI computer, in Amber.
+- **fallback — PASS (positive control).** A damaged login file gave the text login, and that login started the desktop.
+- **f3 — PASS.** Log out returned to the login; F3 opened the text login.
+- **large and tall — PASS.** 2560×1440 and 1080×1920, checked by eye.
+- **Second screen, tried by hand — PASS.** A virtual second screen showed the net, the bar and a clock.
+
+## 3. Measurements
+
+- **Size of the complete test system:** **6.6 GiB** in 1,452 store paths (`nix path-info -S`).
+- **Wall, processor use** (share of one core, no graphics card, 1920×1080): **154.6%** in view, **1.0%** behind a window (final run; an earlier run gave 144.4% and 0.4%). With motion off and no window: **2.5%**.
+- **Memory of the helpers:** wall 144 MiB, bar 60, USB 57, volume display 48, network 45, messages 44, permission questions 37. The whole machine used **1.1 GB** with one terminal open.
+
+## 4. Faults found by the tests, and fixed
+
+- **Test that could not fail:** `pgrep -f name` found its own shell, so the first F3 and login checks passed with a broken login. Patterns now start with a bracket, for example `[g]reeter.qml`. The rerun failed at once and showed the real fault below.
+- **Login did not draw:** a property named `top` is reserved in Qt. The text login had already taken over by itself.
+- **Second lock did not start:** `hyprlock` 0.9.7 wants a number after `--immediate`. The screen stayed locked, but nobody could unlock it from there. The option was removed.
+- **Second lock was black:** `hyprlock` ignores a value on the same line as `{`. It accepted the password, but showed no field.
+- **The wall did not freeze:** behind a window it still used **105%** of one core, because each new reading was animated. Readings now stop too.
+- **Window theme did not switch:** `gsettings` had no schema files. `dconf` is used instead.
+- **Messages started twice:** the message bus starts `swaync` by its own name. The service now has that name.
+- **Screenshots landed in the home folder:** nothing had made `Pictures`. The usual folders are now made at login.
+- **Floating windows were as big as the screen.** They now get two thirds of it.
+- **Two login programs at once** were possible with `kali.desktop = "xfce"`. The build now stops with a message.
+- **Test faults, not desktop faults:** the first boot test used a graphics card with no boot picture, typed the disk password too early, and did not format the disk.
+
+## 5. Checks by reading or evaluation only
+
+- **Beside kali.nix:** `nerv.nix` and `kali.nix` (`desktop = "none"`) evaluate together. Built and started together in pass 2 (§7).
+- **Guards:** `bootTheme` without GRUB stops the build with the planned message.
+- **Lua settings:** the example file that comes with Hyprland 0.57.2 is `hyprland.lua`, and it is the format used here.
+- **Versions in 26.11:** Hyprland 0.57.2, Quickshell 0.3.2, Waybar 0.16.0, `kitty` 0.51.1, `rofi` 2.1.1 (the plan said 2.1.2, from unstable), `hyprlock` 0.9.7, `swaync` 0.12.6. **Verified** from the built packages.
+
+## 6. Open items
+
+- **Open:** speed, memory and power use on a real graphics card.
+- **Open:** NVIDIA cards.
+- **Open:** battery cell and battery alarm, brightness keys, heat sensor, Bluetooth, Wi-Fi icon, sleep and wake. The alarm rules for battery and heat were tested with made-up readings only.
+- **Open:** change from systemd-boot to GRUB on an installed system; `useOSProber`.
+- **Open:** sound with alarms; color picker; screen sharing. They are installed, but nobody listened or looked.
+
+## 7. Pass 2, 2026-12-27: NERV beside Kali, and the public download
+
+**NERV and kali.nix on one computer** (test `together`; Kali tool group `top10`; `kali.desktop = "none"`)
+
+- **Verified:** `test-desktop.sh` gives **77 passed, 0 failed** beside `kali.nix`.
+- **Verified:** of the 16 checks in `test-system.sh`, 11 pass. The other **five** need tool groups that were left out, and the test accepts exactly those five.
+- **Not tested:** all 14 Kali groups together with NERV.
+
+**Faults found and fixed**
+
+- **Python without its libraries:** NERV installed a plain `python3`, and it replaced the one from `kali.nix` that has `scapy` and `pwntools`. NERV's now has lower priority. Found by "python can import exploit libraries".
+- **Questionnaire in the first terminal:** with `kali.nix`, a new user's first terminal showed the Z Shell setup questions. Found by looking at the screenshot. `kali.nix` now turns them off, and `together` checks it.
+- **Test faults, not desktop faults:** the test computer ran on battery power, and programs started up to 12 seconds later. Fixed waits then failed (wall, bar, clipboard menu). The tests now wait until the wall, bar and menu are really there. The first run had no hardware virtualization and does not count.

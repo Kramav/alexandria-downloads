@@ -1,0 +1,5 @@
+return {
+    active   = "rgba(@line:hex@ff)",
+    inactive = "rgba(@dim:hex@aa)",
+    bg       = "rgba(@bg:hex@ff)",
+}

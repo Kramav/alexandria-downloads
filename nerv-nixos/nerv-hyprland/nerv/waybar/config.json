@@ -1,0 +1,123 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 44,
+  "spacing": 0,
+  "modules-left": [
+    "hyprland/workspaces",
+    "hyprland/window"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "custom/magi",
+    "tray",
+    "idle_inhibitor",
+    "network",
+    "bluetooth",
+    "pulseaudio",
+    "battery",
+    "custom/messages",
+    "custom/power"
+  ],
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "1": "\u4e00",
+      "2": "\u4e8c",
+      "3": "\u4e09",
+      "4": "\u56db",
+      "5": "\u4e94",
+      "6": "\u516d",
+      "7": "\u4e03",
+      "8": "\u516b",
+      "9": "\u4e5d",
+      "10": "\u5341"
+    },
+    "persistent-workspaces": {
+      "*": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  },
+  "hyprland/window": {
+    "max-length": 60,
+    "separate-outputs": true
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A %d %B %Y}\n<tt>{calendar}</tt>"
+  },
+  "custom/magi": {
+    "exec": "nerv-sense --bar",
+    "return-type": "json",
+    "on-click": "kitty --class nerv-float btop"
+  },
+  "tray": {
+    "spacing": 10,
+    "icon-size": 20
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "\uf06e",
+      "deactivated": "\uf070"
+    },
+    "tooltip-format-activated": "The screen stays on",
+    "tooltip-format-deactivated": "The screen may sleep"
+  },
+  "network": {
+    "format-wifi": "\uf1eb",
+    "format-ethernet": "\udb80\ude00",
+    "format-disconnected": "\uf127",
+    "tooltip-format": "{ifname} {ipaddr}",
+    "tooltip-format-wifi": "{essid} {signalStrength}%\n{ipaddr}",
+    "on-click": "nm-connection-editor"
+  },
+  "bluetooth": {
+    "format": "\uf293",
+    "format-disabled": "",
+    "format-no-controller": "",
+    "on-click": "blueman-manager"
+  },
+  "pulseaudio": {
+    "format": "\uf028 {volume}",
+    "format-muted": "\uf026",
+    "on-click": "pavucontrol",
+    "on-click-right": "swayosd-client --output-volume mute-toggle"
+  },
+  "battery": {
+    "format": "\udb80\udc79 {capacity}",
+    "format-charging": "\udb80\udc84 {capacity}",
+    "states": {
+      "warning": 25,
+      "critical": 10
+    }
+  },
+  "custom/messages": {
+    "exec": "swaync-client -swb",
+    "return-type": "json",
+    "format": "{icon}",
+    "format-icons": {
+      "none": "\uf0a2",
+      "notification": "\uf0f3",
+      "dnd-none": "\uf1f6",
+      "dnd-notification": "\uf1f6",
+      "inhibited-none": "\uf0a2",
+      "inhibited-notification": "\uf0f3"
+    },
+    "on-click": "swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+  "custom/power": {
+    "format": "\uf011",
+    "tooltip": false,
+    "on-click": "nerv-menu power"
+  }
+}

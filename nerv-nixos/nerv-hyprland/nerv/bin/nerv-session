@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The whole desktop session: prepare the look, run Hyprland, then tidy up.
+nerv-ctl init
+xdg-user-dirs-update          # Pictures, Downloads and the other usual folders
+export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=Hyprland
+start-hyprland -- --config /etc/nerv/hypr/hyprland.lua
+systemctl --user stop nerv-session.target
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Drawn inside cage. The exit code decides: 0 = logged in, anything else = text login.
+exec quickshell -p /etc/nerv/shell/greeter.qml

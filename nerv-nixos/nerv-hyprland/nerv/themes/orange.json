@@ -1,0 +1,7 @@
+{
+  "bg": "#050403", "line": "#ff7a00", "num": "#ffb000", "ok": "#39ff6a",
+  "warn": "#ffd400", "bad": "#ff2a1a", "info": "#00c8ff", "ink": "#ffe3c2", "dim": "#6b3a10",
+  "crt": false,
+  "term": ["#1a120a", "#ff4a38", "#39ff6a", "#ffd400", "#ff7a00", "#ff8fb0", "#00c8ff", "#ffe3c2",
+           "#7a5230", "#ff8070", "#8cffab", "#ffe566", "#ffa04d", "#ffb8cc", "#80e4ff", "#fff6ea"]
+}

@@ -1,0 +1,29 @@
+# The plain second lock. It starts only if the NERV lock screen fails.
+# hyprlock needs each value on its own line.
+background {
+    color = rgb(@bg:hex@)
+}
+label {
+    text = $TIME
+    color = rgb(@num:hex@)
+    font_size = 120
+    font_family = Noto Serif CJK JP Black
+    position = 0, 160
+    halign = center
+    valign = center
+}
+input-field {
+    size = 520, 70
+    outline_thickness = 3
+    rounding = 0
+    outer_color = rgb(@line:hex@)
+    inner_color = rgb(@bg:hex@)
+    font_color = rgb(@num:hex@)
+    fail_color = rgb(@bad:hex@)
+    check_color = rgb(@info:hex@)
+    placeholder_text = PASSWORD
+    fade_on_empty = false
+    position = 0, -60
+    halign = center
+    valign = center
+}

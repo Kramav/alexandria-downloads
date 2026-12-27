@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The login screen. F3, or any failure, gives the plain text login instead.
+export NERV_SETTINGS=/var/lib/nerv/settings.json WLR_RENDERER_ALLOW_SOFTWARE=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export XDG_CACHE_HOME="${XDG_RUNTIME_DIR:-/tmp}/nerv-cache"
+if [ -z "$NERV_TEXT_LOGIN" ] && systemd-cat -t nerv-login cage -s -m last -- nerv-greeter-inner; then exit 0; fi
+exec tuigreet --time --asterisks --remember --greeting "NERV text login" --cmd nerv-session

@@ -1,0 +1,11 @@
+# Log out, then ask for the text login with F3.
+start_all()
+sign_in()
+machine.execute(user("hyprctl dispatch 'hl.dsp.exit()'"))
+machine.wait_until_fails("systemctl --user -M alice@ is-active nerv-wall", timeout=30)
+machine.wait_until_succeeds("[ $(journalctl -b -t nerv-login | grep -c 'Configuration Loaded') -ge 2 ]", timeout=60)
+machine.sleep(6)
+machine.screenshot("login-after-log-out")
+machine.fail("pgrep -f '[t]uigreet'")
+machine.send_key("f3")
+machine.wait_until_succeeds("pgrep -f '[t]uigreet'", timeout=20)

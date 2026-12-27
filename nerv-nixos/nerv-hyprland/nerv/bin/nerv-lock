@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Lock the screen. "nerv-lock" asks systemd to run "nerv-lock run", so only one lock can exist.
+[ "$1" = run ] || exec systemctl --user start nerv-lock.service
+quickshell -p /etc/nerv/shell/lock.qml && exit 0
+# The NERV lock stopped without a correct password. Hyprland keeps the screen locked,
+# and the plain lock takes its place.
+while ! hyprlock --config "${XDG_STATE_HOME:-$HOME/.local/state}/nerv/look/hyprlock.conf"; do sleep 1; done
