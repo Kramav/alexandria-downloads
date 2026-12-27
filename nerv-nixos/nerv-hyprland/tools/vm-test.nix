@@ -37,6 +37,21 @@ let
 in
 {
   desktop = test "desktop" ./desktop.py [ (base 1920 1080) ];
+  codes = test "codes" ./codes.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; })
+  ];
+  # A slow USB drive: 8 MB a second.
+  vote = test "vote" ./vote.py [
+    (base 1920 1080)
+    {
+      virtualisation.qemu.options = [
+        "-device qemu-xhci"
+        "-drive file=stick.img,format=raw,if=none,id=stick,cache=none,aio=threads,throttling.bps-write=8000000"
+        "-device usb-storage,drive=stick,removable=on"
+      ];
+    }
+  ];
   guard = test "guard" ./guard.py [ (base 1920 1080) ];
   f3 = test "f3" ./f3.py [ (base 1920 1080) ];
   large = test "large" ./size.py [ (base 2560 1440) ];

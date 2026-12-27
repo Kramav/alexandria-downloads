@@ -26,10 +26,4 @@ Item {
             }
         }
     }
-    // A fault breathes slowly: about one time every two seconds.
-    SequentialAnimation on opacity {
-        running: c.mode === "bad" && Look.motion; loops: Animation.Infinite; alwaysRunToEnd: true
-        NumberAnimation { to: 0.5; duration: 900 }
-        NumberAnimation { to: 1; duration: 900 }
-    }
 }

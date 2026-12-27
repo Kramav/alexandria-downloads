@@ -6,19 +6,39 @@ import Quickshell.Io
 // The readings of this computer, from the nerv-sense program.
 Singleton {
     id: root
-    property var s: ({ host: "", cpu: 0, threads: [], mem: 0, gpu: 0, gpuLabel: "GRAPHICS", net: 0, disks: [], heat: null, keys: null, services: [], shield: [], battery: null, alarms: [], failed: [] })
+    property var s: ({ host: "", threads: [], magi: ["low", "low", "low"], gpuKind: "graphics", sync: null, net: 0, disks: [], heat: null, fan: null, keys: false, services: [], shield: [], battery: null, alarms: [], failed: [] })
+    property var task: null
     property var net: new Array(14).fill(0)
-    property var keys: []               // about ten minutes, also while the wall is covered; empty when nothing counts
+    property var heat: new Array(31).fill(null)
+    property var fan: new Array(31).fill(null)
+    // The last 60 seconds, five points a second. On battery there is one reading a second, and the points between are drawn straight.
+    property var pilot: new Array(301).fill(0)
+    property var unit: new Array(301).fill(0)
+    property int tick: 0
     readonly property bool onBattery: s.battery !== null && s.battery !== undefined && s.battery.draining
+    function push(list, value, points) {
+        const last = list[list.length - 1], add = [];
+        for (let i = 1; i <= points; i++) add.push(last + (value - last) * i / points);
+        return list.slice(points).concat(add);
+    }
     Process {
         id: p
         command: ["nerv-sense"]; running: true
         stdout: SplitParser {
             onRead: line => {
-                try { root.s = JSON.parse(line) } catch (e) { return }
-                root.keys = root.s.keys === null ? [] : (root.keys.length ? root.keys : new Array(300).fill(0)).slice(1).concat([root.s.keys]);
-                // This change also tells the wall that a new reading is complete.
-                root.net = root.net.slice(1).concat([root.s.net]);
+                let d; try { d = JSON.parse(line) } catch (e) { return }
+                if (d.curve) {
+                    const n = Math.max(1, Math.round(d.step * 5));
+                    root.pilot = root.push(root.pilot, d.curve[0] / 10, n);
+                    root.unit = root.push(root.unit, d.curve[1], n);
+                    root.tick++;
+                } else if (d.task !== undefined) root.task = d.task;
+                else {
+                    root.heat = root.heat.slice(1).concat([d.heat === null ? null : d.heat / 100]);
+                    root.fan = root.fan.slice(1).concat([d.fan]);
+                    root.net = root.net.slice(1).concat([d.net]);
+                    root.s = d;
+                }
             }
         }
         onExited: again.start()

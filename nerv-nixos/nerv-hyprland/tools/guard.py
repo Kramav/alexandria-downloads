@@ -18,7 +18,7 @@ with subtest("lock refuses, accepts, and stays shut when it is killed"):
     lock_ready()
     assert lock_state()["secure"]
     machine.screenshot("lock")
-    machine.send_chars("wrong\n"); machine.sleep(3)
+    machine.send_chars("wrong\n"); machine.sleep(4)
     machine.screenshot("lock-refused")
     assert lock_state()["secure"], "a wrong password opened the lock"
     # Typing again at once must not cut the picture off from the real check.

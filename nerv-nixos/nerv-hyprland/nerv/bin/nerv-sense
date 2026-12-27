@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Read this computer's state and print one JSON line every two seconds.
+"""Read this computer's state and print JSON lines: everything every two seconds,
+the typing and processor curves five times a second, and the main task when it changes.
 
 nerv-sense           for the desktop wall
 nerv-sense --bar     for Waybar
 nerv-sense --once    print one reading and stop
+nerv-sense --pids NAME   process numbers of your own program NAME
 NERV_FAKE=file.json  replaces readings with test values; the alarm rules stay real.
 """
 import glob
@@ -11,13 +13,14 @@ import json
 import math
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
 
 ETC = os.environ.get("NERV_ETC", "/etc/nerv")
 FAKE = os.environ.get("NERV_FAKE", "")
-LIMITS = {"battery": 10, "disk": 95, "heat": 95, "services": True}
+LIMITS = {"battery": 10, "disk": 95, "heat": 95, "services": True, "network": True}
 # One cell each on the wall. The last cell stands for every other service.
 UNITS = ["NetworkManager", "dbus-broker", "polkit", "systemd-logind",
          "systemd-journald", "systemd-timesyncd", "bluetooth"]
@@ -136,6 +139,214 @@ def key_presses():
     return int(n) if n.isdigit() else None
 
 
+def tidy(name):
+    """NixOS starts many programs as ".name-wrapped", and Linux keeps only 15 letters of it."""
+    return re.sub(r"^\.(.+?)-w(r(a(p(p(ed?)?)?)?)?)?$", r"\1", name)
+
+
+def loads(use, last=[]):
+    """Color of each MAGI block: green, orange from 60% (memory 75%), red from 90%. 5% slack, so it does not flicker."""
+    out = []
+    for i, (value, high) in enumerate([(use["mem"], 0.75), (use["gpu"], 0.6), (use["cpu"], 0.6)]):
+        was = last[i] if last else "low"
+        out.append("full" if value > (0.85 if was == "full" else 0.9) else "high" if value > (high - 0.05 if was != "low" else high) else "low")
+    last[:] = out
+    return out
+
+
+def processes():
+    """Every process: parent, name, processor time, terminal, group in front, priority."""
+    out = {}
+    for path in glob.glob("/proc/[0-9]*/stat"):
+        text = read(path)
+        if ")" not in text:
+            continue
+        left, right = text.split("(", 1)
+        name, rest = right.rsplit(")", 1)
+        f = rest.split()
+        if name.startswith("/"):      # cp, dd and other small tools give their path; take the last part of it
+            name = next((os.path.basename(a) for a in read(path[:-4] + "cmdline").split("\0") if a.startswith(name)), name)
+        out[int(left)] = {"name": tidy(name), "up": int(f[1]), "tty": int(f[4]), "front": int(f[5]),
+                          "ticks": int(f[11]) + int(f[12]), "priority": int(f[15]), "born": f[19]}
+    return out
+
+
+def hyprland(question):
+    where = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "hypr", os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "-"), ".socket.sock")
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(1)
+            s.connect(where)
+            s.sendall(question.encode())
+            data = b""
+            while part := s.recv(65536):
+                data += part
+        return json.loads(data)
+    except (OSError, ValueError):
+        return {}
+
+
+class Tasks:
+    """The main task: the window in use, and in a terminal the program inside it.
+
+    A program that takes over 40% of the whole processor for 6 seconds comes first,
+    until it stays below that for 4 seconds. Only program names are read, never
+    window titles or what was typed behind the name.
+    """
+    HEAVY, WAIT, LEAVE = 0.4, 6, 4
+
+    def __init__(self):
+        self.old, self.total, self.hot, self.heavy, self.low = {}, 0, {}, None, 0.0
+        self.share, self.procs, self.kids = {}, {}, {}
+
+    def look(self, total):
+        """Read all processes. Work out which share of the whole processor each one took."""
+        procs = processes()
+        span = max(1, total - self.total)
+        self.share = {p: (d["ticks"] - self.old[p][0]) / span for p, d in procs.items()
+                      if p in self.old and self.old[p][1] == d["born"]} if self.total else {}
+        self.old, self.total = {p: (d["ticks"], d["born"]) for p, d in procs.items()}, total
+        self.scan(procs)
+        now = time.monotonic()
+        by_name = self.by_name()
+        for name in set(self.hot) - {n for n, (use, _) in by_name.items() if use >= self.HEAVY}:
+            del self.hot[name]
+        for name, (use, _) in by_name.items():
+            if use >= self.HEAVY:
+                self.hot.setdefault(name, now)
+        if self.heavy in self.hot:
+            self.low = now
+        elif self.heavy and now - self.low >= self.LEAVE:
+            self.heavy = None
+        if not self.heavy:
+            ready = [n for n, since in self.hot.items() if now - since >= self.WAIT]
+            if ready:
+                self.heavy, self.low = max(ready, key=lambda n: by_name[n][0]), now
+
+    def scan(self, procs=None):
+        self.procs, self.kids = procs or processes(), {}
+        for p, d in self.procs.items():
+            self.kids.setdefault(d["up"], []).append(p)
+
+    def by_name(self):
+        """Programs that start many copies, such as compilers, count together."""
+        out = {}
+        for p, use in self.share.items():
+            if p not in self.procs:
+                continue
+            name = self.procs[p]["name"]
+            total, best = out.get(name, (0, p))
+            out[name] = (total + use, p if use > self.share.get(best, 0) else best)
+        return out
+
+    def family(self, pid):
+        todo, out = [pid], []
+        while todo:
+            p = todo.pop()
+            out.append(p)
+            todo += self.kids.get(p, [])
+        return out
+
+    def in_use(self):
+        """The process of the window in use, or of Hyprland itself."""
+        pid = hyprland("j/activewindow").get("pid")
+        if pid not in self.procs:
+            return next((p for p, d in self.procs.items() if d["name"] == "Hyprland"), os.getppid())
+        # A terminal has shells below it. The one that was used last shows its program.
+        used = []
+        for p in self.family(pid)[1:]:
+            d = self.procs[p]
+            if d["tty"] and d["front"] in self.procs and self.procs[pid]["tty"] != d["tty"]:
+                try:
+                    s = os.stat(f"/dev/pts/{d['tty'] & 0xff | d['tty'] >> 12 & 0xfff00}")
+                    used.append((max(s.st_atime, s.st_mtime), d["front"]))
+                except OSError:
+                    pass
+        return max(used)[1] if used else pid
+
+    def now(self):
+        self.scan()
+        if self.heavy:
+            use, pid = self.by_name().get(self.heavy, (0, None))
+            if pid:
+                return self.describe(pid, use, [p for p, d in self.procs.items() if d["name"] == self.heavy])
+        pid = self.in_use()
+        if pid not in self.procs:
+            return None
+        family = self.family(pid)
+        return self.describe(pid, sum(self.share.get(p, 0) for p in family), family)
+
+    def describe(self, pid, use, family):
+        own = 0
+        for p in family:
+            m = re.search(r"^RssAnon:\s+(\d+)", read(f"/proc/{p}/status"), re.M)
+            own += int(m[1]) if m else 0
+        try:
+            root = os.stat(f"/proc/{pid}").st_uid == 0
+        except OSError:
+            root = False
+        return {"code": str(pid), "file": self.procs[pid]["name"], "memory": f"{own / 1048576:.1f} GB" if own >= 1048576 else f"{own // 1024} MB",
+                "mode": "ROOT" if root else "USER", "priority": str(self.procs[pid]["priority"]),
+                "load": "full" if use > 0.8 else "high" if use > 0.4 else "low"}
+
+
+def pressure():
+    """Share of the last ten seconds in which a program had to wait for the processor."""
+    m = re.search(r"some avg10=([\d.]+)", read("/proc/pressure/cpu"))
+    return float(m[1]) if m else None
+
+
+def fan(top={}):
+    """Fan speed as a share of its top speed, or None. Without a known top speed, the fastest seen so far counts."""
+    best = None
+    for f in glob.glob("/sys/class/hwmon/hwmon*/fan*_input"):
+        speed = read(f)
+        if speed.isdigit():
+            limit = read(f.replace("_input", "_max"))
+            top[f] = int(limit) if limit.isdigit() and int(limit) > 0 else max(top.get(f, 1500), int(speed))
+            best = max(best or 0, min(1, int(speed) / top[f]))
+    return best
+
+
+def online():
+    """The network device with the way out, or an empty text."""
+    for line in read("/proc/net/route").splitlines()[1:]:
+        f = line.split()
+        if f[1] == f[7] == "00000000":
+            return f[0]
+    for line in read("/proc/net/ipv6_route").splitlines():
+        f = line.split()
+        if f[0] == "0" * 32 and f[1] == "00" and f[9] != "lo":
+            return f[9]
+    return ""
+
+
+class Network:
+    """Lost means: there was a way out, it is gone for 10 seconds, and nobody switched it off."""
+
+    def __init__(self):
+        self.last, self.since = "", 0.0
+
+    def lost(self):
+        dev = online()
+        if dev:
+            self.last, self.since = dev, time.monotonic()
+        elif self.last and time.monotonic() - self.since > 10:
+            if "disabled" not in run("nmcli", "-t", "-f", "NETWORKING,WIFI", "general"):
+                return self.last
+            self.last = ""
+        return ""
+
+
+def why_failed(unit):
+    """The real exit code or signal of a service that failed."""
+    for scope in ([], ["--user"]):
+        out = dict(l.split("=", 1) for l in run("systemctl", *scope, "show", "-p", "ActiveState,ExecMainCode,ExecMainStatus", unit).splitlines() if "=" in l)
+        if out.get("ActiveState") == "failed":
+            return out.get("ExecMainStatus", "0"), "SIGNAL" if out.get("ExecMainCode") in ("2", "3") else "EXIT CODE", bool(scope)
+    return "0", "EXIT CODE", False
+
+
 def heat():
     best = None
     for h in glob.glob("/sys/class/hwmon/hwmon*"):
@@ -186,40 +397,94 @@ class Alarms:
     """Each problem is reported once. It can return only after it clearly went away."""
 
     def __init__(self, limits):
-        self.lim, self.on = limits, set()
+        self.lim, self.on, self.why = limits, set(), {}
 
     def check(self, s):
         now, keep = {}, set()
 
-        def rule(key, value, limit, text, slack=3):
+        def rule(key, value, limit, text, slack=3, **more):
             if limit is None or value is None:
                 return
             if value > limit:
-                now[key] = text
+                now[key] = {"text": text, "kind": "band", "level": "2", **more}
             elif value > limit - slack:
                 keep.add(key)
 
         for d in s["disks"]:
             use = math.floor(d["use"] * 100)
-            rule("disk " + d["name"], use, self.lim["disk"], f"DISK {d['name']} IS {use}% FULL")
+            rule("disk " + d["name"], use, self.lim["disk"], f"DISK {d['name']} IS {use}% FULL",
+                 title="DISK FULL", code=str(use), file=d["name"], unit="PERCENT USED", advice="SHOW THE LARGEST FILES", act=["disk", d["name"]])
         if s["heat"] is not None:
-            rule("heat", s["heat"], self.lim["heat"], f"PROCESSOR IS {s['heat']:.0f} °C", 10)
+            rule("heat", s["heat"], self.lim["heat"], f"PROCESSOR IS {s['heat']:.0f} °C", 10,
+                 title="TOO HOT", code=f"{s['heat']:.0f}", file="PROCESSOR", unit="DEGREES C", **(s.get("culprit") or {}))
         b = s["battery"]
         if b and b["draining"] and self.lim["battery"] is not None:
-            rule("battery", -b["level"], -self.lim["battery"], f"BATTERY {b['level']}%")
+            rule("battery", -b["level"], -self.lim["battery"], f"BATTERY {b['level']}%",
+                 title="BATTERY LOW", code=str(b["level"]), file="BATTERY", unit="PERCENT LEFT", advice="CONNECT POWER")
         if self.lim["services"]:
             for u in s["failed"]:
-                now["service " + u] = f"SERVICE FAILED: {u}"
+                if "service " + u not in self.on:
+                    self.why[u] = why_failed(u)
+                code, unit, mine = self.why.get(u, ("0", "EXIT CODE", False))
+                now["service " + u] = {"text": f"SERVICE FAILED: {u}", "kind": "strip", "level": "3", "title": "SERVICE FAILED", "code": code,
+                                       "file": u, "unit": unit, "advice": "OPEN THE LOG", "act": ["log", u, "user" if mine else "system"]}
+        if self.lim["network"] and s.get("lost"):
+            now["network"] = {"text": "NO NETWORK", "kind": "strip", "level": "4", "title": "NO NETWORK", "code": "101", "file": s["lost"],
+                              "unit": "UNREACHABLE", "advice": "NETWORK MENU", "act": ["network"]}
         self.on = {k for k in self.on if k in now or k in keep} | set(now)
-        return [{"id": k, "text": now[k]} for k in sorted(now)]
+        return [{"id": k, **now[k]} for k in sorted(now)]
+
+
+def culprit(tasks):
+    """What to do about heat. Only when one program of this user clearly causes it."""
+    names = {n: v for n, v in tasks.by_name().items() if n not in ("Hyprland", "quickshell")}
+    if not names:
+        return None
+    name, (use, pid) = max(names.items(), key=lambda n: n[1][0])
+    try:
+        if use < Tasks.HEAVY or os.stat(f"/proc/{pid}").st_uid != os.getuid():
+            return None
+    except OSError:
+        return None
+    return {"advice": f"CLOSE {name.upper()}, IT USES {use:.0%}", "act": ["close", name]}
+
+
+def curves(tasks, step, memo={"task": None, "keys": [], "cpu": None}):
+    """Two seconds of the graph: key presses per second and processor use, and the main task once a second."""
+    end = time.monotonic() + 2
+    while time.monotonic() < end:
+        time.sleep(max(0, min(step, end - time.monotonic())))
+        now, keys, cpu = time.monotonic(), key_presses() or 0, cpu_counters()["cpu"]
+        memo["keys"] = [k for k in memo["keys"] if now - k[0] < 1.05] + [(now, keys)]
+        old = memo["cpu"] or cpu
+        memo["cpu"] = cpu
+        busy = 1 - (cpu[1] - old[1]) / (cpu[0] - old[0]) if cpu[0] > old[0] else 0.0
+        first = memo["keys"][0]
+        print(json.dumps({"curve": [max(0, keys - first[1]) / max(1.0, now - first[0]), round(max(0, busy), 3)], "step": step}), flush=True)
+        if now - memo.get("asked", 0) >= 0.9:
+            memo["asked"] = now
+            task = tasks.now()
+            if task != memo["task"]:
+                memo["task"] = task
+                print(json.dumps({"task": task}), flush=True)
 
 
 def main():
+    if sys.argv[1:2] == ["--pids"] and len(sys.argv) == 3:
+        for pid, d in processes().items():
+            try:
+                if d["name"] == sys.argv[2] and os.stat(f"/proc/{pid}").st_uid == os.getuid():
+                    print(pid)
+            except OSError:
+                pass
+        return
     try:
         LIMITS.update(json.loads(read(ETC + "/defaults.json", "{}")).get("alarms", {}))
     except ValueError:
         pass
     alarms, rates, cpu, slow, tick = Alarms(LIMITS), Rates(), cpu_counters(), {}, 0
+    tasks, network, bar, calm = Tasks(), Network(), "--bar" in sys.argv, []
+    tasks.look(cpu["cpu"][0])
     rates.update({"net": net_bytes(), "disk": disk_ticks()})
     time.sleep(0.3)
     while True:
@@ -234,21 +499,30 @@ def main():
             bad = failed_units()
             slow = {"failed": bad, "services": services(bad), "shield": shield(), "disks": disks()}
         gpu = graphics()
+        if not bar:
+            tasks.look(new["cpu"][0])
+        # The blocks answer to the last six seconds, so one short peak does not turn them red.
+        now = {"cpu": use.get("cpu", 0), "mem": memory(), "gpu": gpu if gpu is not None else min(1, r["disk"] / 1000)}
+        calm = calm[-2:] + [now]
         s = {
+            "load": {k: sum(c[k] for c in calm) / len(calm) for k in now},
+            "sync": None if pressure() is None else 100 - pressure(),
+            "fan": fan(), "lost": "" if bar else network.lost(), "culprit": None if bar else culprit(tasks),
             "host": os.uname().nodename.split(".")[0],
-            "cpu": use.get("cpu", 0), "threads": [level(t) for t in threads], "mem": memory(),
-            "gpu": gpu if gpu is not None else min(1, r["disk"] / 1000),
-            "gpuLabel": "GRAPHICS" if gpu is not None else "DISK WORK",
+            "cpu": now["cpu"], "threads": [level(t) for t in threads], "mem": now["mem"],
+            "gpu": now["gpu"],
+            "gpuKind": "graphics" if gpu is not None else "disk",
             # log scale: 1 kB/s is nearly flat, 100 MB/s is full height
             "net": min(1, max(0, math.log10(max(r["net"], 1) / 1000) / 5)),
             "heat": heat(), "battery": battery(),
-            "keys": r.get("keys"), **slow,
+            "keys": keys is not None, **slow,
         }
         if FAKE:
             try:
                 s.update(json.loads(read(FAKE, "{}")))
             except ValueError:
                 pass
+        s["magi"] = loads(s["load"])
         s["alarms"] = alarms.check(s)
         if "--bar" in sys.argv:
             cells = ["bad" if s["failed"] else "ok", level(s["cpu"]), "warn" if s["mem"] > 0.9 else "ok"]
@@ -261,7 +535,10 @@ def main():
         if "--once" in sys.argv:
             return
         tick += 1
-        time.sleep(2)
+        if bar:
+            time.sleep(2)
+        else:
+            curves(tasks, 1.0 if (s["battery"] or {}).get("draining") else 0.2)
 
 
 if __name__ == "__main__":

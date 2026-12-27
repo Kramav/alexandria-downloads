@@ -51,6 +51,16 @@ check "processor at 95 degrees gives none" alarm x '"heat":95' '[]'
 check "battery at 9% gives one alarm" alarm x '"battery":{"level":9,"draining":true}' "['battery']"
 check "battery at 9% on the charger gives none" alarm x '"battery":{"level":9,"draining":false}' '[]'
 check "failed service gives one alarm" alarm x '"failed":["demo"]' "['service demo']"
+check "lost network gives one alarm" alarm x '"lost":"wlan0"' "['network']"
+magi() { sense "{$calm,\"load\":{\"mem\":$1,\"gpu\":$2,\"cpu\":$3}}" | json "s['magi'] == $4"; }
+check "MAGI are green at a calm load" magi 0.74 0.59 0.59 "['low', 'low', 'low']"
+check "MAGI are orange above 75, 60 and 60%" magi 0.76 0.61 0.61 "['high', 'high', 'high']"
+check "MAGI are red above 90%" magi 0.91 0.91 0.91 "['full', 'full', 'full']"
+urgent() { sense "{$calm,$1}" | json "(lambda a: [a['kind'], a['code'], a.get('advice', ''), a.get('act', [])] == $2)(s['alarms'][0])"; }
+check "disk alarm: band, percent, largest files" urgent '"disks":[{"name":"/","use":0.965}]' "['band', '96', 'SHOW THE LARGEST FILES', ['disk', '/']]"
+check "battery alarm: advice without a key" urgent '"battery":{"level":9,"draining":true}' "['band', '9', 'CONNECT POWER', []]"
+check "heat alarm without a clear cause: no advice" urgent '"heat":96,"culprit":null' "['band', '96', '', []]"
+check "network alarm: strip, 101, network menu" urgent '"lost":"wlan0"' "['strip', '101', 'NETWORK MENU', ['network']]"
 
 if [ "${1:-}" != --quick ]; then
   echo "-- Live switches, no rebuild"
@@ -64,6 +74,10 @@ if [ "${1:-}" != --quick ]; then
     check "window theme changes to $v" bash -c 'dconf read /org/gnome/desktop/interface/gtk-theme | grep -q "$0"' "Nerv-$v"
     check "login screen copy says $v" grep -q "\"look\": \"$v\"" /var/lib/nerv/settings.json
   done
+  for v in off on; do nerv-ctl glass $v >/dev/null; check "glass $v reaches the wall" wall_says "s['glass'] == ('$v' == 'on')"; done
+  nerv-ctl dim 35 >/dev/null; check "dim reaches the terminal settings" grep -qx "background_opacity 0.35" "$state/glass.conf"
+  nerv-ctl behind 40 >/dev/null; check "brightness behind windows reaches the wall" wall_says "s['behind'] == 0.4"
+  check "101 percent is refused" bash -c '! nerv-ctl dim 101'
   for v in cells serif; do nerv-ctl clock $v >/dev/null; check "clock changes to $v" wall_says "s['clock'] == '$v'"; done
   nerv-ctl look orange >/dev/null; nerv-ctl lines auto >/dev/null; check "lines auto: none in orange" wall_says "s['look'] == 'orange' and not s['lines']"
   nerv-ctl lines toggle >/dev/null; check "lines toggle: orange gets them" wall_says "s['look'] == 'orange' and s['lines']"
@@ -79,7 +93,7 @@ if [ "${1:-}" != --quick ]; then
   python3 - "$tmp/keep.json" <<'P'
 import json, subprocess, sys
 for k, v in json.load(open(sys.argv[1])).items():
-    subprocess.run(["nerv-ctl", k, v], stdout=subprocess.DEVNULL)
+    subprocess.run(["nerv-ctl", k, str(v)], stdout=subprocess.DEVNULL)
 P
   check "your own choice is back" cmp "$tmp/keep.json" "$state/settings.json"
   check "the system was not rebuilt" test "$system" = "$(readlink /run/current-system)"

@@ -2,78 +2,58 @@ import QtQuick
 import QtQuick.Shapes
 import qs.kit
 import "Geo.js" as Geo
-// The three MAGI blocks. mode "wall" shows load; the other modes show the password vote.
+// The three MAGI blocks. Each entry of "blocks" says what one block shows:
+//   text, kanji (serif letters), sub (small second line), fill (a color, or nothing for an empty block), edge, ink, pulse
 Item {
     id: m
     width: 870; height: 640
-    property string mode: "wall"                  // wall, rest, think, yes, no
-    property var use: [0, 0, 0]                   // memory, graphics, processor
-    property string gpuLabel: "GRAPHICS"
-    property bool live: Look.motion             // false: jump to a new level at once
-    property int beat: 0
-    Timer { interval: 130; repeat: true; running: m.mode === "think" && Look.motion; onTriggered: m.beat++ }
+    property var blocks: [({}), ({}), ({})]
+    property bool quiet: false            // shapes only, no words
+    property bool live: Look.motion
+    property real glow: 1                 // brightness of the blocks with "pulse"
+    // The mode of a password screen as three blocks. All three show the one real answer.
+    function verdict(mode, beat) {
+        return [0, 1, 2].map(i => mode === "yes" ? { text: "承認", kanji: true, fill: Look.area }
+            : mode === "no" ? { text: "否決", kanji: true, fill: Look.alert, edge: Look.alert }
+            : mode === "think" ? { text: "審議中", kanji: true, fill: Look.motion && (beat + i * 2) % 5 >= 2 ? undefined : Look.num, ink: Look.num }
+            : { text: "OFFLINE", ink: Look.line });
+    }
     Shape {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            // The blocks are see-through, so each bar is cut to end exactly on the block outlines.
-            strokeColor: "transparent"; fillColor: Qt.alpha(Look.line, 0.8)
-            PathMultiline {
-                paths: [[309.3, 246.3, 320.7, 257.7, 237.1, 362, 216.6, 362], [560.7, 246.3, 549.3, 257.7, 632.9, 362, 653.4, 362],
-                        [345, 564, 525, 564, 525, 580, 345, 580]].map(p => Geo.close(Geo.pts(p)))
-            }
-        }
-    }
-    component Names: Item {
-        id: n
-        required property var block
-        property color color
-        width: 870; height: 640
-        Word { size: 34; font.letterSpacing: 2; color: n.color; text: n.block.modelData.name; x: n.block.modelData.x - width / 2; y: n.block.modelData.y - 62 }
-        Word {
-            size: n.block.wall ? 52 : 58; color: n.color; x: n.block.modelData.x - width / 2; y: n.block.modelData.y - (n.block.wall ? 22 : 30)
-            font.family: n.block.wall ? Look.narrow : Look.serif; font.weight: n.block.wall ? Font.Bold : Font.Black
-            text: n.block.wall ? n.block.modelData.what : n.block.vote === "rest" ? "待機" : n.block.vote === "think" ? "審議中" : n.block.against ? "否決" : "承認"
+            strokeColor: Look.line; strokeWidth: 4; fillColor: "transparent"
+            PathMultiline { paths: [[285, 222, 195, 362], [585, 222, 675, 362], [345, 562, 525, 562]].map(p => Geo.pts(p)) }
         }
     }
     Repeater {
         model: [
-            { name: "BALTHASAR 2", what: "MEMORY", x: 435, y: 118, p: [245, 2, 625, 2, 625, 182, 545, 262, 325, 262, 245, 182] },
-            { name: "CASPER 3", what: m.gpuLabel, x: 172, y: 522, p: [5, 362, 245, 362, 345, 462, 345, 632, 5, 632] },
-            { name: "MELCHIOR 1", what: "PROCESSOR", x: 698, y: 522, p: [865, 362, 625, 362, 525, 462, 525, 632, 865, 632] }
+            { name: "BALTHASAR · 2", x: 435, y: 117, p: [245, 2, 625, 2, 625, 182, 545, 262, 325, 262, 245, 182] },
+            { name: "CASPER · 3", x: 160, y: 522, p: [5, 362, 245, 362, 345, 462, 345, 632, 5, 632] },
+            { name: "MELCHIOR · 1", x: 710, y: 522, p: [865, 362, 625, 362, 525, 462, 525, 632, 865, 632] }
         ]
         Item {
             id: b
             required property int index
             required property var modelData
-            readonly property real level: m.use[index] || 0
+            readonly property var d: m.blocks[index] || ({})
             readonly property var pts: Geo.pts(modelData.p)
-            readonly property string vote: m.mode
-            readonly property bool wall: vote === "wall"
-            readonly property bool against: vote === "no"      // one real answer, so all three agree
-            readonly property bool high: wall && level > 0.9
-            readonly property bool lit: m.mode === "yes" || m.mode === "no" || (m.mode === "think" && (!Look.motion || (m.beat + index * 2) % 5 < 2))
-            readonly property color tint: against ? Look.bad : high ? Look.warn : (m.mode === "rest" || m.mode === "think") ? Look.line : Look.ok
-            readonly property color txt: wall ? Look.ink : lit ? Look.bg : tint
-            property real shown: level
-            readonly property real edge: modelData.p[1]
-            readonly property real low: index ? 632 : 262
-            readonly property real fillY: low - (low - edge) * Math.min(1, shown)
-            Behavior on shown { enabled: m.live; NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
-            Poly { points: b.pts; fill: Qt.alpha(b.tint, b.lit && !b.wall ? 1 : 0.14); stroke: b.tint; line: 5 }
+            readonly property color ink: d.fill ? Look.bg : d.ink || Look.ink
+            Poly { points: b.pts; fill: Look.bg }
             Poly {
-                visible: b.wall
-                points: Geo.below(b.pts, b.fillY)
-                fill: b.high ? "transparent" : Qt.alpha(b.tint, 0.75)
-                stripe: b.high ? b.tint : "transparent"; step: 34
+                id: body
+                points: b.pts
+                fill: b.d.fill || Qt.alpha(b.d.ink || Look.line, 0.1)
+                Behavior on fill { enabled: m.live; ColorAnimation { duration: 350 } }
+                opacity: b.d.pulse ? m.glow : 1
             }
-            Rectangle { visible: b.high; color: Look.bg; opacity: 0.85; width: 250; height: 116; x: b.modelData.x - 125; y: b.modelData.y - 66 }
-            Names { block: b; color: b.txt }
-            Item {      // the same words in black, only where the fill is behind them
-                visible: b.wall && !b.high
-                y: b.fillY; width: m.width; height: m.height - y; clip: true
-                Names { y: -b.fillY; block: b; color: Look.bg }
+            Poly { points: b.pts; stroke: b.d.edge || Look.line; line: 5 }
+            Word { visible: !m.quiet; size: 34; font.letterSpacing: 2; color: b.ink; text: b.modelData.name; mid: b.modelData.x; base: b.modelData.y - 28 }
+            Word {
+                visible: !m.quiet; color: b.ink; text: b.d.text || ""; mid: b.modelData.x; base: b.modelData.y + 34
+                size: b.d.kanji ? 56 : 50; font.family: b.d.kanji ? Look.serif : Look.narrow; font.weight: b.d.kanji ? Font.Black : Font.Bold
             }
+            Word { visible: !m.quiet; size: 27; color: b.ink; text: b.d.sub || ""; mid: b.modelData.x; base: b.modelData.y + 72 }
         }
     }
-    Fit { x: 350; y: 304; width: 170; height: 56; text: "MAGI"; color: Look.line }
+    Title { visible: !m.quiet; text: "MAGI"; size: 60; mid: 435; base: 372 }
 }

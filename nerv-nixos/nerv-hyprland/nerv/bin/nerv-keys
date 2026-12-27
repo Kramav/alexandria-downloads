@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count key presses for the wall. Writes one number, the total since start, at most once a second.
+"""Count key presses for the wall. Writes one number, the total since start, at most five times a second.
 
 It never stores, prints or sends which key was pressed. It runs as its own locked-down
 service (see nerv.nix), so the desktop user gets the number but no access to the keyboard.
@@ -11,6 +11,7 @@ import struct
 import sys
 import time
 
+PAUSE = "/var/lib/nerv/locked"     # exists while the screen is locked: passwords are not counted
 EVENT = struct.Struct("llHHi")      # time (two numbers), type, code, value
 OUT = sys.argv[1]
 
@@ -49,15 +50,16 @@ def main():
                         boards[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
                     except OSError:
                         pass
-        for fd in select.select(list(boards), [], [], 1 if total != written else 5)[0]:
+        for fd in select.select(list(boards), [], [], 0.2 if total != written else 5)[0]:
             try:
-                total += presses(os.read(fd, EVENT.size * 64))
+                new = presses(os.read(fd, EVENT.size * 64))
+                total += 0 if os.path.exists(PAUSE) else new
             except BlockingIOError:
                 pass
             except OSError:           # unplugged
                 os.close(fd)
                 del boards[fd]
-        if total != written and time.monotonic() - saved >= 1:
+        if total != written and time.monotonic() - saved >= 0.2:
             write(total)
             written, saved = total, time.monotonic()
 

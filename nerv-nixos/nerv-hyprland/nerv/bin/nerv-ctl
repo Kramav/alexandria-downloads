@@ -7,6 +7,9 @@ nerv-ctl clock  serif  | cells | toggle
 nerv-ctl lines  on     | off   | auto | toggle     old-screen lines; auto: only in amber
 nerv-ctl motion on     | off   | toggle
 nerv-ctl sound  on     | off   | toggle
+nerv-ctl glass  on     | off   | toggle            see-through terminals
+nerv-ctl dim    0 to 100     how dark a see-through terminal is
+nerv-ctl behind 0 to 100     brightness of the wall behind windows
 nerv-ctl reset           go back to the values in nerv.nix
 """
 import json
@@ -15,7 +18,8 @@ import subprocess
 import sys
 
 CHOICES = {"look": ["orange", "amber"], "clock": ["serif", "cells"],
-           "lines": ["auto", "on", "off"], "motion": ["on", "off"], "sound": ["off", "on"]}
+           "lines": ["auto", "on", "off"], "motion": ["on", "off"], "sound": ["off", "on"], "glass": ["on", "off"]}
+NUMBERS = {"dim": 50, "behind": 70}
 ETC = os.environ.get("NERV_ETC", "/etc/nerv")
 HOME = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
 DIR = os.path.join(HOME, "nerv")
@@ -28,13 +32,14 @@ def load(path):
     try:
         with open(path) as f:
             data = json.load(f)
-        return {k: data[k] for k in CHOICES if data.get(k) in CHOICES[k]}
+        good = {k: data[k] for k in CHOICES if data.get(k) in CHOICES[k]}
+        return good | {k: data[k] for k in NUMBERS if type(data.get(k)) is int and 0 <= data[k] <= 100}
     except (OSError, ValueError, AttributeError, TypeError):
         return {}
 
 
 def defaults():
-    return {**{k: v[0] for k, v in CHOICES.items()}, **load(ETC + "/defaults.json")}
+    return {**{k: v[0] for k, v in CHOICES.items()}, **NUMBERS, **load(ETC + "/defaults.json")}
 
 
 def lines_shown(data):
@@ -61,8 +66,14 @@ def quiet(*cmd):
         pass
 
 
+def terminals():
+    quiet("pkill", "-USR1", "-u", str(os.getuid()), "-x", r"\.?kitty(-wrapped)?")
+
+
 def apply(data, reload):
     os.makedirs(DIR, exist_ok=True)
+    with open(os.path.join(DIR, "glass.conf"), "w") as f:
+        f.write(f"background_opacity {data['dim'] / 100 if data['glass'] == 'on' else 1}\n")
     save(MINE, data)
     try:
         save(SHARED, data)
@@ -75,7 +86,7 @@ def apply(data, reload):
     os.replace(link + ".new", link)
     if not reload:
         return
-    quiet("pkill", "-USR1", "-u", str(os.getuid()), "-x", r"\.?kitty(-wrapped)?")
+    terminals()
     quiet("pkill", "-USR2", "-u", str(os.getuid()), "waybar")
     quiet("swaync-client", "--reload-css")
     quiet("systemctl", "--user", "try-restart", "nerv-osd")
@@ -107,7 +118,14 @@ def main():
         apply(data, key == "look")
         if key == "motion":
             quiet("hyprctl", "reload")
+        if key == "glass":
+            terminals()
         print(f"{key} is now {value}")
+    elif len(args) == 2 and args[0] in NUMBERS and args[1].isascii() and args[1].isdigit() and int(args[1]) <= 100:
+        data[args[0]] = int(args[1])
+        apply(data, False)
+        terminals()
+        print(f"{args[0]} is now {args[1]}")
     else:
         sys.exit(__doc__)
 

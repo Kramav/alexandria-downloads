@@ -58,11 +58,11 @@ net = "".join(hexa(x * 104 + (y % 2) * 52, y * 90, 58, f'fill="none" stroke="{c[
 magi = "".join(f'<polygon points="{p}" fill="{c["line"]}" fill-opacity="0.12" stroke="{c["line"]}" stroke-width="5"/>'
                f'<text x="{x}" y="{y}" text-anchor="middle" font-size="34" letter-spacing="2" {NARROW} fill="{c["line"]}">{n}</text>'
                f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-size="60" {SERIF} fill="{c["line"]}">待機</text>'
-               for p, x, y, n in [("245,2 625,2 625,182 545,262 325,262 245,182", 435, 90, "BALTHASAR 2"),
-                                  ("5,362 245,362 345,462 345,632 5,632", 172, 495, "CASPER 3"),
-                                  ("865,362 625,362 525,462 525,632 865,632", 698, 495, "MELCHIOR 1")])
-# Cut to end exactly on the block outlines, as in shell/kit/Magi.qml: the blocks are see-through.
-wires = f'<path d="M309.3 246.3L320.7 257.7L237.1 362H216.6ZM560.7 246.3L549.3 257.7L632.9 362H653.4ZM345 564H525V580H345Z" fill="{c["line"]}"/>'
+               for p, x, y, n in [("245,2 625,2 625,182 545,262 325,262 245,182", 435, 90, "BALTHASAR · 2"),
+                                  ("5,362 245,362 345,462 345,632 5,632", 172, 495, "CASPER · 3"),
+                                  ("865,362 625,362 525,462 525,632 865,632", 698, 495, "MELCHIOR · 1")])
+# Thin links that end on the block outlines, as in shell/kit/Magi.qml.
+wires = f'<path d="M285 222L195 362M585 222L675 362M345 562H525" stroke="{c["line"]}" stroke-width="4"/>'
 save("grub/background.svg", 1920, 1080,
      f'<rect width="1920" height="1080" fill="{c["bg"]}"/>{net}{stripes(1920, 26, c["line"])}'
      f'<g transform="translate(0 1054)">{stripes(1920, 26, c["line"])}</g>'

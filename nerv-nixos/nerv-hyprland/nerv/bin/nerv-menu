@@ -5,7 +5,7 @@ menu() { rofi -theme "$look/rofi.rasi" "$@"; }
 
 case "$1" in
   apps) menu -show drun -show-icons -display-drun ">" ;;
-  keys) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv keys ;;
+  keys | act) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$1" ;;
   clipboard)
     pick="$(cliphist list | menu -dmenu -display-columns 2 -p "CLIPBOARD")" || exit 0
     printf '%s' "$pick" | cliphist decode | wl-copy ;;
@@ -21,11 +21,11 @@ case "$1" in
   power)
     case "$(printf '%s\n' Lock Sleep "Log out" Restart "Power off" "Update NERV" | menu -dmenu -p "POWER" -l 6)" in
       Lock) nerv-lock ;;
-      Sleep) systemctl suspend ;;
+      Sleep) nerv-power sleep ;;
       "Log out") hyprctl dispatch 'hl.dsp.exit()' ;;
-      Restart) systemctl reboot ;;
-      "Power off") systemctl poweroff ;;
-      "Update NERV") kitty --class nerv-float --hold nerv-update ;;
+      Restart) nerv-power restart ;;
+      "Power off") nerv-power off ;;
+      "Update NERV") kitty --class nerv-float -o background_opacity=0.95 --hold nerv-update ;;
     esac ;;
-  *) echo "nerv-menu apps | clipboard | keys | night | power | shot area|screen" >&2; exit 2 ;;
+  *) echo "nerv-menu act | apps | clipboard | keys | night | power | shot area|screen" >&2; exit 2 ;;
 esac

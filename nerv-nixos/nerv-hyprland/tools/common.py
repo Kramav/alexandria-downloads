@@ -46,3 +46,16 @@ def going_down(verb):
         except Exception:
             break   # the computer is off
     machine.wait_for_shutdown()
+
+def wall_state():
+    return json.loads(machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state")))
+
+def wait_state(test, what, timeout=30):
+    """Wait until test(state) is true, and give that state back."""
+    end = time.time() + timeout
+    while True:
+        s = wall_state()
+        if test(s):
+            return s
+        assert time.time() < end, f"{what}: {s}"
+        time.sleep(0.2)

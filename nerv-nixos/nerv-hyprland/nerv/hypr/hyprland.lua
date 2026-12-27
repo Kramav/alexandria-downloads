@@ -40,7 +40,7 @@ hl.config({
     decoration = {
         rounding = 14, rounding_power = 1,         -- power 1 cuts the corners straight
         shadow = { enabled = false },
-        blur = { enabled = true, size = 6, passes = 2 },
+        blur = { enabled = false },
     },
     animations = { enabled = motion },
     dwindle = { preserve_split = true },
@@ -66,8 +66,7 @@ hl.window_rule({ name = "small-tools", float = true, center = true, match = {
     class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|hyprpolkitagent)$" } })
 hl.window_rule({ name = "small-tools-size", size = "1100 700", match = { class = "^nerv-float$" } })
 hl.window_rule({ name = "video-corner", float = true, pin = true, match = { title = "^Picture-in-Picture$" } })
-hl.layer_rule({ name = "blur-menus", match = { namespace = "^(rofi|swayosd)$" }, blur = true, ignore_alpha = 0.3 })
-hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-wall$" }, no_anim = true })
+hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|strip)$" }, no_anim = true })
 
 -- A window that starts to float gets two thirds of the screen, in the middle. Hyprland alone would keep it full size.
 local function float_toggle()
@@ -93,10 +92,12 @@ key("SUPER + V",              "Clipboard history",     "nerv-menu clipboard")
 key("SUPER + N",              "Messages",              "swaync-client -t -sw")
 key("SUPER + L",              "Lock the screen",       "nerv-lock")
 key("SUPER + Escape",         "Power menu",            "nerv-menu power")
+key("SUPER + A",              "Do what the alert advises", "nerv-menu act")
 key("SUPER + F1",             "This key sheet",        "nerv-menu keys")
 key("SUPER + SHIFT + T",      "Change the look",       "nerv-ctl look toggle")
 key("SUPER + SHIFT + C",      "Change the clock",      "nerv-ctl clock toggle")
 key("SUPER + SHIFT + L",      "Old-screen lines",      "nerv-ctl lines toggle")
+key("SUPER + SHIFT + G",      "See-through terminals", "nerv-ctl glass toggle")
 key("SUPER + SHIFT + N",      "Night light on or off", "nerv-menu night")
 key("SUPER + SHIFT + S",      "Picture of an area",    "nerv-menu shot area")
 key("Print",                  "Picture of the screen", "nerv-menu shot screen")

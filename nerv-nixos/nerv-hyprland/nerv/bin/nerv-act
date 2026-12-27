@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The advised action of an alert. The wall calls this when you press Super + A. It never runs by itself.
+#   network | log SERVICE user|system | disk FOLDER | close PROGRAM
+# Nearly solid, because it floats over other text.
+window() { exec kitty --class nerv-float -o background_opacity=0.95 "$@"; }
+wait_key() { printf '\nPress any key to close.'; read -rsn1; }
+case "$1" in
+  network) window nmtui connect ;;
+  log) window "$0" show-log "$2" "$3" ;;
+  show-log)
+    scope=(); [ "$3" = user ] && scope=(--user)
+    systemctl "${scope[@]}" status --no-pager --full --lines 60 -- "$2"
+    wait_key ;;
+  disk) window "$0" largest "$2" ;;
+  largest)
+    printf 'The 30 largest files on %s that you may read. This can take a minute.\n\n' "$2"
+    find "$2" -xdev -type f -size +20M -printf '%s\t%p\n' 2>/dev/null | sort -rn | head -n 30 | numfmt --field 1 --to iec --suffix B
+    printf '\nOld versions of NixOS also take space. To remove those older than 14 days:\n  sudo nix-collect-garbage --delete-older-than 14d\n'
+    wait_key ;;
+  close)
+    # A window is asked to close, so that it can offer to save. A program without a window gets the usual stop signal.
+    for pid in $(nerv-sense --pids "$2"); do
+      if hyprctl clients | grep -qxE "[[:space:]]*pid: $pid"; then hyprctl dispatch "hl.dsp.window.close({ window = \"pid:$pid\" })"
+      else kill -TERM "$pid"; fi
+    done >/dev/null ;;
+  *) exit 2 ;;
+esac

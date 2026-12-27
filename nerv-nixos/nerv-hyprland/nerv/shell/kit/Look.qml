@@ -7,8 +7,9 @@ import Quickshell.Io
 Singleton {
     id: root
     readonly property string etc: Quickshell.env("NERV_ETC") || "/etc/nerv"
-    readonly property var allowed: ({ look: ["orange", "amber"], clock: ["serif", "cells"], lines: ["auto", "on", "off"], motion: ["on", "off"], sound: ["on", "off"] })
-    property var base: ({ look: "orange", clock: "serif", lines: "auto", motion: "on", sound: "off" })
+    readonly property var allowed: ({ look: ["orange", "amber"], clock: ["serif", "cells"], lines: ["auto", "on", "off"], motion: ["on", "off"], sound: ["on", "off"], glass: ["on", "off"] })
+    readonly property var numbers: ["dim", "behind"]       // 0 to 100
+    property var base: ({ look: "orange", clock: "serif", lines: "auto", motion: "on", sound: "off", glass: "on", dim: 50, behind: 70 })
     property var mine: ({})
 
     function choice(k) { return mine[k] !== undefined ? mine[k] : base[k] }
@@ -16,6 +17,8 @@ Singleton {
     readonly property string clock: choice("clock")
     readonly property bool motion: choice("motion") === "on"
     readonly property bool sound: choice("sound") === "on"
+    readonly property bool glass: choice("glass") === "on"
+    readonly property real behind: choice("behind") / 100     // brightness of the wall behind windows
 
     // Known words only, so a damaged file can never break a screen.
     function clean(text) {
@@ -23,6 +26,7 @@ Singleton {
         try {
             const d = JSON.parse(text);
             for (const k in allowed) if (allowed[k].indexOf(d[k]) >= 0) out[k] = d[k];
+            for (const k of numbers) if (Number.isInteger(d[k]) && d[k] >= 0 && d[k] <= 100) out[k] = d[k];
         } catch (e) { return null }
         return out;
     }
@@ -49,9 +53,12 @@ Singleton {
     readonly property color bg: c.bg
     readonly property color line: c.line
     readonly property color num: c.num
-    readonly property color ok: c.ok
+    readonly property color ok: c.ok              // lines and letters
+    readonly property color area: c.area          // large calm areas
     readonly property color warn: c.warn
     readonly property color bad: c.bad
+    readonly property color alert: c.alert        // alerts are red in every look
+    readonly property color soft: c.soft          // the same for the slim strip
     readonly property color info: c.info
     readonly property color ink: c.ink
 

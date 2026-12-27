@@ -140,7 +140,7 @@ bash ~/nerv-nixos/nixos-kali-workstation/tools/test-system.sh
 
 It must end with **All checks passed** when all groups are installed. With `top10` only, exactly **five** checks fail, because they need other groups: the tool list, `hashcat`, `mimikatz`, `trufflehog` and `mat2`.
 
-**Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off.
+**Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off. **Super+A** does what an alert advises, and **Super+Shift+G** turns see-through terminals on or off.
 
 ## 5. Undo
 

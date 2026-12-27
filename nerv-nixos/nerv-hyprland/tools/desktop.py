@@ -28,16 +28,20 @@ with subtest("pictures of both looks and both clocks"):
     machine.screenshot("wall-orange-lines")
     assert '"lines":true' in machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state"))
     machine.send_key("meta_l-shift-l"); machine.sleep(2)
-with subtest("the wall is still behind a window"):
+with subtest("the wall draws less behind a terminal, and stops behind a full screen"):
     def wall_cpu():
         used = lambda: int(machine.succeed("systemctl --user -M alice@ show -P CPUUsageNSec nerv-wall"))
         a = used(); machine.sleep(8); return (used() - a) / 8e7
-    moving = wall_cpu()
+    view = wall_cpu()
     machine.send_key("meta_l-ret")
     machine.wait_until_succeeds(user("hyprctl clients | grep -q 'class: kitty'"), timeout=40); machine.sleep(4)
-    still = wall_cpu()
-    print(f"WALL: {moving:.1f}% of one core in view, {still:.1f}% behind a window")
-    assert still < 5 and still < moving, "the wall did not stop"
+    glass = wall_cpu()
+    machine.send_key("meta_l-f"); machine.sleep(3); hidden = wall_cpu()
+    machine.send_key("meta_l-f"); machine.succeed(user("nerv-ctl glass off")); machine.sleep(3); solid = wall_cpu()
+    machine.succeed(user("nerv-ctl glass on"))
+    print(f"WALL: {view:.1f}% of one core in view, {glass:.1f}% behind glass, {hidden:.1f}% behind a full screen, {solid:.1f}% with glass off")
+    # Compared with its own work in view, so that a slow host does not count as a fault.
+    assert max(hidden, solid) < view / 4 and glass < view * 0.8, "the wall did not stop"
     machine.send_key("meta_l-shift-spc"); machine.sleep(2)
     machine.screenshot("wall-behind-window")
     size = json.loads(machine.succeed(user("hyprctl activewindow -j")))["size"]
@@ -70,7 +74,7 @@ with subtest("keys work"):
     machine.send_key("meta_l-shift-n"); machine.sleep(2)
     machine.fail("systemctl --user -M alice@ is-active nerv-night")
     machine.send_key("meta_l-ret"); machine.sleep(5)
-    machine.send_chars("fastfetch\n"); machine.sleep(4)
+    machine.send_chars("fastfetch -s title:separator:os:kernel:shell:wm:theme:font:terminal:terminalfont:colors\n"); machine.sleep(5)   # no hardware names in a public picture
     machine.screenshot("terminal")
     machine.succeed("pgrep -f '[k]itty'")
     machine.send_key("meta_l-shift-t"); machine.sleep(4)

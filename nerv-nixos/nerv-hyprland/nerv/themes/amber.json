@@ -1,6 +1,7 @@
 {
-  "bg": "#0a0500", "line": "#e88a12", "num": "#ffb640", "ok": "#ffb640",
-  "warn": "#ffb640", "bad": "#fff0cc", "info": "#ffcf80", "ink": "#ffd9a0", "dim": "#5c3508",
+  "bg": "#0a0500", "line": "#e88a12", "num": "#ffb640", "ok": "#ffb640", "area": "#b8741a",
+  "warn": "#ffb640", "bad": "#fff0cc", "info": "#fff0cc", "ink": "#ffd9a0", "dim": "#5c3508",
+  "alert": "#ff2a1a", "soft": "#d84a38",
   "crt": true,
   "term": ["#1f1200", "#fff0cc", "#d98a20", "#ffc45c", "#b87416", "#e8a84a", "#ffd890", "#ffd9a0",
            "#a87020", "#fffaf0", "#f0a030", "#ffd680", "#cf8820", "#ffc070", "#ffe6b8", "#fff4dc"]

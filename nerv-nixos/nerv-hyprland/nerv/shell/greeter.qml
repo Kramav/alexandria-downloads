@@ -12,6 +12,7 @@ ShellRoot {
     property string mode: "rest"
     property string note: ""
     property bool good: false
+    property int tries: 0
     property bool refused: false
 
     Connections {
@@ -27,25 +28,26 @@ ShellRoot {
     }
     Timer {
         id: vote; interval: Look.motion ? 700 : 1
-        onTriggered: { root.mode = root.good ? "yes" : "no"; if (root.good) go.start(); else { page.text = ""; rest.restart() } }
+        onTriggered: { root.mode = root.good ? "yes" : "no"; if (root.good) go.start(); else { root.tries++; page.text = ""; rest.restart() } }
     }
     Timer { id: rest; interval: 2500; onTriggered: if (root.mode === "no") { root.mode = "rest"; root.note = "" } }
-    Timer { id: go; interval: Look.motion ? 900 : 1; onTriggered: Greetd.launch(["nerv-session"]) }
+    Timer { id: go; interval: Look.motion ? 700 : 1; onTriggered: { page.leave(); glide.start() } }
+    Timer { id: glide; interval: Look.motion ? 720 : 1; onTriggered: Greetd.launch(["nerv-session"]) }
 
     FloatingWindow {
         color: Look.bg
         Auth {
             id: page
             anchors.fill: parent
-            title: "NERV"
+            title: "NERV"; file: "LOGIN_SYS"
             who: root.users[root.pick] || ""
-            mode: root.mode; note: root.note
+            mode: root.mode; note: root.note; tries: root.tries
             hint: (root.users.length > 1 ? "Tab: next person     " : "") + "F3: text login     F10: restart     F12: power off"
             onRetype: { rest.stop(); root.mode = "rest"; root.note = "" }
             onSubmit: s => { root.refused = false; root.note = ""; root.secret = s; root.mode = "think"; Greetd.createSession(root.users[root.pick]) }
             onKey: code => {
                 if (root.mode === "think" || root.mode === "yes") return;
-                if (code === Qt.Key_Tab && root.users.length) { root.pick = (root.pick + 1) % root.users.length; page.text = "" }
+                if (code === Qt.Key_Tab && root.users.length) { root.pick = (root.pick + 1) % root.users.length; root.tries = 0; page.text = "" }
                 if (code === Qt.Key_F3) Qt.exit(3);
                 if (code === Qt.Key_F10) Quickshell.execDetached(["systemctl", "reboot"]);
                 if (code === Qt.Key_F12) Quickshell.execDetached(["systemctl", "poweroff"]);

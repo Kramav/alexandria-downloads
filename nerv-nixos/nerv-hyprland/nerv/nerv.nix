@@ -61,9 +61,10 @@ let
     cp ${siteLua} $out/site.lua
     cp ${idleConf} $out/hypridle.conf
     cp ${json "defaults.json" {
-      inherit (cfg) look clock lines alarms;
+      inherit (cfg) look clock lines alarms dim behind;
       motion = onOff cfg.motion;
       sound = onOff cfg.sound;
+      glass = onOff cfg.glass;
     }} $out/defaults.json
   '';
 
@@ -120,6 +121,21 @@ let
       Slice = "session.slice";
     };
   };
+  # For bash and zsh: a code in each new terminal window, and an alert when git fails.
+  shellStart = ''
+    if [ -n "$KITTY_PID" ] && [ "$KITTY_WINDOW_ID" = 1 ] && [ "$PPID" = "$KITTY_PID" ]; then nerv-code $$; fi
+  '' + lib.optionalString cfg.alarms.git ''
+    function git {
+      command git "$@"
+      local code=$? what="git $1"
+      case "$1" in -*) what=git ;; esac
+      # 128 and 129 are faults of git itself. For the commands below, 1 also means that it did not work.
+      case "$code:$1" in
+        128:* | 129:* | 1:push | 1:pull | 1:fetch | 1:merge | 1:rebase | 1:clone) (nerv-alert "$code" "$what failed" git "exit code" 4 &) ;;
+      esac
+      return $code
+    }
+  '';
   bin = "/run/current-system/sw/bin";
   look = "%h/.local/state/nerv/look";
 in
@@ -138,6 +154,9 @@ in
     lines = mkOption { type = types.enum [ "auto" "on" "off" ]; default = "auto"; description = "Old-screen lines at the start. auto = only in the amber look. Change it live with nerv-ctl."; };
     motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };
     sound = mkOption { type = types.bool; default = false; description = "A sound with each alarm. Change it live with nerv-ctl."; };
+    glass = mkOption { type = types.bool; default = true; description = "See-through terminals at the start. Change it live with nerv-ctl."; };
+    dim = mkOption { type = types.ints.between 0 100; default = 50; description = "How dark a see-through terminal is, in percent. Change it live with nerv-ctl."; };
+    behind = mkOption { type = types.ints.between 0 100; default = 70; description = "Brightness of the wall behind windows, in percent. Change it live with nerv-ctl."; };
     keyPresses = mkOption { type = types.bool; default = true; description = "Show how much you typed on the wall. Counts key presses, never which key."; };
     lockAfter = mkOption { type = types.ints.positive; default = 10; description = "Minutes without input before the screen locks."; };
     startupTheme = mkOption { type = types.bool; default = true; description = "Animated start-up picture (Plymouth)."; };
@@ -147,6 +166,8 @@ in
       disk = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this disk use in percent. null = never."; };
       heat = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this processor temperature in degrees Celsius. null = never."; };
       services = mkOption { type = types.bool; default = true; description = "Alarm when a service fails."; };
+      network = mkOption { type = types.bool; default = true; description = "Alarm when the network is lost. Not when you switch it off."; };
+      git = mkOption { type = types.bool; default = true; description = "Alarm when a git command in a terminal fails."; };
     };
   };
 
@@ -233,8 +254,19 @@ in
         confirm_os_window_close 0
         shell_integration enabled
         include ''${HOME}/.local/state/nerv/look/kitty.conf
+        dynamic_background_opacity yes
+        include ''${HOME}/.local/state/nerv/glass.conf
       '';
     };
+    programs.bash.interactiveShellInit = shellStart;
+    programs.zsh.interactiveShellInit = shellStart;
+    # After you say "power off anyway" in the vote, the owner is not asked for a password again.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function(action, subject) {
+        if (/^org\.freedesktop\.login1\.(power-off|reboot|suspend)-ignore-inhibit$/.test(action.id) &&
+            subject.user == ${builtins.toJSON cfg.user} && subject.local && subject.active) return polkit.Result.YES;
+      });
+    '';
     fonts.packages = fonts;
     environment.systemPackages = [ commands gtkThemes ] ++ (with pkgs; [
       quickshell waybar kitty rofi swaynotificationcenter swayosd hyprlock hypridle hyprsunset hyprpolkitagent

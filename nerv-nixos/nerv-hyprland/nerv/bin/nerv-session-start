@@ -3,5 +3,6 @@
 dbus-update-activation-environment --systemd PATH WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE \
   XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID XCURSOR_THEME XCURSOR_SIZE \
   QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME NIXOS_OZONE_WL MOZ_ENABLE_WAYLAND
+rm -f /var/lib/nerv/locked
 systemctl --user reset-failed
 systemctl --user start nerv-session.target

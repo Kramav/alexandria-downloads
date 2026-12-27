@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Power off, restart or sleep: nerv-power off | restart | sleep
+# The wall holds the vote and then calls "nerv-power now ...". Without the wall, it happens directly.
+if [ "$1" != now ]; then
+  case "$1" in off | restart | sleep) ;; *) sed -n '2,3s/^# //p' "$0" >&2; exit 2 ;; esac
+  [ "$(timeout 3 quickshell ipc -p /etc/nerv/shell/wall.qml call nerv power "$1" 2>/dev/null)" = voting ] && exit 0
+  set -- now "$1"
+fi
+# The vote already asked the programs that wanted to wait, so systemd does not ask again.
+case "$2" in
+  off) systemctl poweroff --check-inhibitors=no ;;
+  restart) systemctl reboot --check-inhibitors=no ;;
+  sleep) systemctl suspend --check-inhibitors=no ;;
+  *) exit 2 ;;
+esac || { code=$?; nerv-alert "$code" "Power failed" systemctl "exit code" 3; exit "$code"; }

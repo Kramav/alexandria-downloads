@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""The real checks behind the power vote. Prints JSON lines for the wall.
+
+nerv-vote check off|restart|sleep   ask the three questions and wait until everything is written
+nerv-vote release                   unmount the USB drives and print their names
+"""
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+import threading
+import time
+
+sys.dont_write_bytecode = True
+_loader = importlib.machinery.SourceFileLoader("sense", os.path.join(os.path.dirname(os.path.realpath(__file__)), "nerv-sense"))
+sense = importlib.util.module_from_spec(importlib.util.spec_from_loader("sense", _loader))
+_loader.exec_module(sense)
+
+# These programs must not stop in the middle, also when they use little of the processor.
+CAREFUL = {"nixos-rebuild", "nixos-install", "nerv-update", "nix-build", "dd", "rsync", "ffmpeg", "cryptsetup", "resize2fs", "e2fsck"}
+OURS = {"Hyprland", "quickshell", "nerv-vote", "nerv-sense", "waybar"}
+SMALL = 8                # MB: Linux always keeps a little to write later
+say_lock = threading.Lock()
+
+
+def say(**what):
+    with say_lock:
+        print(json.dumps(what), flush=True)
+
+
+# --- MELCHIOR: is heavy work running? ---
+def heavy():
+    tasks = sense.Tasks()
+    tasks.look(sense.cpu_counters()["cpu"][0])
+    time.sleep(1.2)
+    tasks.look(sense.cpu_counters()["cpu"][0])
+    for pid, d in tasks.procs.items():
+        if d["name"] in CAREFUL:
+            return f"{d['name']} is still working"
+        try:
+            if pwd.getpwuid(os.stat(f"/proc/{pid}").st_uid).pw_name.startswith("nixbld"):
+                return "a NixOS build is still working"
+        except (OSError, KeyError):
+            pass
+    for name, (use, pid) in sorted(tasks.by_name().items(), key=lambda n: -n[1][0]):
+        if use >= sense.Tasks.HEAVY and name not in OURS and tasks.procs[pid]["up"] != 2:      # 2: the kernel itself
+            return f"{name} is still working"
+    return ""
+
+
+# --- CASPER: did a program ask not to stop? ---
+def asked(kind):
+    out = sense.run("busctl", "--json=short", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                    "org.freedesktop.login1.Manager", "ListInhibitors")
+    try:
+        rows = json.loads(out)["data"][0]
+    except (ValueError, KeyError, IndexError):
+        return ""
+    for what, who, _why, mode, _uid, _pid in rows:
+        if mode.startswith("block") and ("sleep" if kind == "sleep" else "shutdown") in what.split(":"):
+            return f"{who[:30]} asks to wait"
+    return ""
+
+
+# --- BALTHASAR: is data still being written? ---
+def drive_of(block):
+    """The real drive below a partition or an encrypted volume."""
+    path = os.path.realpath(f"/sys/class/block/{block}")
+    while under := sorted(glob.glob(path + "/slaves/*")):
+        path = os.path.realpath(under[0])
+    return os.path.basename(os.path.dirname(path) if os.path.exists(path + "/partition") else path)
+
+
+def nice(drive):
+    usb = "/usb" in os.path.realpath(f"/sys/class/block/{drive}")
+    return ("USB drive " if usb else "drive ") + drive
+
+
+def root_drive():
+    for where in ("/", "/nix", "/nix/store", "/home"):
+        for line in sense.read("/proc/mounts").splitlines():
+            dev, at = line.split()[:2]
+            if at == where and dev.startswith("/dev/"):
+                return drive_of(os.path.basename(os.path.realpath(dev)))
+    return "drive"
+
+
+def waiting():
+    """MB that programs have written but that are not on a drive yet."""
+    m = dict(re.findall(r"^(\w+):\s+(\d+)", sense.read("/proc/meminfo"), re.M))
+    return (int(m.get("Dirty", 0)) + int(m.get("Writeback", 0))) / 1024
+
+
+def written():
+    """For each drive: sectors written so far, and requests that it has not answered yet."""
+    out = {}
+    for path in glob.glob("/sys/block/*/stat"):
+        name = path.split("/")[3]
+        if not re.match(r"(loop|ram|zram|dm-|md)", name):
+            n = sense.read(path).split()
+            out[name] = (int(n[6]), int(n[8]))
+    return out
+
+
+def write_all():
+    """Start writing at once, and report until nothing is left."""
+    old, drive, total, seen, moved = written(), "", waiting(), [], time.monotonic()
+    first = moved
+    while True:
+        job = subprocess.Popen(["sync"])
+        while job.poll() is None:
+            time.sleep(0.25)
+            now, left, new = time.monotonic(), waiting(), written()
+            grown = {k: v[0] - old.get(k, v)[0] for k, v in new.items()}
+            open_now = {k: v[1] for k, v in new.items()}
+            if grown and max(grown.values()) > 0:
+                drive, moved = max(grown, key=grown.get), now
+            elif open_now and max(open_now.values()) > 0:        # nothing moves: name the drive that does not answer
+                drive = max(open_now, key=open_now.get)
+            old, total = new, max(total, left)
+            seen = [s for s in seen if now - s[0] < 4] + [(now, left)]
+            speed = (seen[0][1] - left) / max(0.1, now - seen[0][0])
+            about = left / speed if now - first >= 3 and speed > 0.05 else None
+            say(write={"left": round(left), "total": round(total), "about": about and max(1, round(about)),
+                       "stuck": round(now - moved) if now - moved > 5 else 0, "drive": nice(drive or root_drive())})
+        # A copy that is still running makes new data. Wait for that too.
+        time.sleep(0.2)
+        if waiting() < SMALL:
+            break
+    say(written=round(total))
+
+
+def check(kind):
+    states = re.search(r"\[(\w+)\]", sense.read("/sys/power/mem_sleep"))
+    number = {"off": "0", "restart": "6", "sleep": "S3" if states and states[1] == "deep" else "S0"}[kind]
+    say(code=number, file={"off": "power off", "restart": "restart", "sleep": "sleep"}[kind], drive=nice(root_drive()))
+
+    def melchior():
+        say(block=2, why=heavy())
+
+    threading.Thread(target=melchior).start()
+    say(block=1, why=asked(kind))
+    write_all()
+
+
+def release():
+    """Unmount drives on USB. A drive that a program still uses stays, and is not called safe."""
+    done, stay = set(), set()
+    for line in sense.read("/proc/mounts").splitlines():
+        dev = line.split()[0]
+        if not dev.startswith("/dev/"):
+            continue
+        drive = drive_of(os.path.basename(os.path.realpath(dev)))
+        if "/usb" not in os.path.realpath(f"/sys/class/block/{drive}") or drive == root_drive():
+            continue
+        ok = subprocess.run(["udisksctl", "unmount", "--no-user-interaction", "-b", dev], capture_output=True, timeout=60).returncode == 0
+        (done if ok else stay).add(nice(drive))
+    say(safe=sorted(done - stay), busy=sorted(stay))
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] == ["release"]:
+            release()
+        elif sys.argv[1:2] == ["check"] and sys.argv[2:] in (["off"], ["restart"], ["sleep"]):
+            check(sys.argv[2])
+        else:
+            sys.exit(__doc__)
+    except (KeyboardInterrupt, BrokenPipeError):
+        os._exit(0)

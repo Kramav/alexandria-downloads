@@ -56,7 +56,7 @@
   "custom/magi": {
     "exec": "nerv-sense --bar",
     "return-type": "json",
-    "on-click": "kitty --class nerv-float btop"
+    "on-click": "kitty --class nerv-float -o background_opacity=0.95 btop"
   },
   "tray": {
     "spacing": 10,

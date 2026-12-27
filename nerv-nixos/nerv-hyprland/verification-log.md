@@ -105,3 +105,52 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **Readability.** Words on filled blocks are black below the fill line; cream on the green fill had a contrast of 1.94 to 1, black has 8.55 to 1. The clock without seconds is no longer stretched. The wall shows the computer's own name, disk names and the names of failed services.
 - **Test fault, not a desktop fault:** `boot` typed the disk password after a fixed time, and failed while five machines ran at once. It now waits until the disk is open and types again if needed.
 - **Test fault, not a desktop fault:** `desktop` measured the wall before the new window was open (**5.3%**, limit 5%). It now waits for the window: **71.0%** of one core in view, **0.8%** behind a window.
+
+## 10. Pass 5, 2026-12-27: round 3, release 1 (codes, graphs, glass, alerts, power vote)
+
+**Numbers against their official sources** (all fetched and read on 2026-12-27)
+
+- **Verified:** 200, 401 — RFC 9110 §15.3.1 and §15.5.2. 423 — RFC 4918 §11.3.
+- **Verified:** 101 `ENETUNREACH`, "Network is unreachable" — Linux `include/uapi/asm-generic/errno.h`.
+- **Verified:** 203 `EXIT_EXEC` — systemd `man/systemd.exec.xml`. 128 and 129 — Git `api-error-handling.adoc`.
+- **Verified:** log levels 2, 3, 4 and 6 — RFC 5424, table 2. Run levels 0 and 6 — systemd v257, `man/runlevel.xml`.
+- **Verified:** "some" pressure is the share of time in which at least one task waits — Linux `accounting/psi.rst`. Sleep state `deep` is S3 — Linux `sleep-states.rst`.
+- **Verified:** 記録 means "record, recording" — jisho.org. The other words were checked there on the same day, before this pass.
+
+**The wall against the system** (machine `codes`)
+
+- **Verified:** CODE, FILE, EX_MODE and PRIORITY equal the process list for Hyprland, `bash`, and `tail` started with `nice -n 5` (25).
+- **Verified:** a secret word in the window title and behind a program name is in no output of `nerv-sense` or the wall. Control: the word was in the process list.
+- **Verified:** heavy work takes over the code after about 10 seconds, MELCHIOR turns red and SYNC falls below 80; all three go back when it ends.
+- **Verified:** a service with a missing program gives 203, the same number that systemd reports. `git` outside a repository gives 128; a good `git` command gives nothing.
+- **Verified:** a lost network gives one alert; a network that the user switched off gives none.
+- **Verified:** each advised action: log, network menu, list of large files, close a program with and without a window. None starts without the key.
+- **Verified:** a password typed on the lock screen does not change the key count; three keys after it count as three.
+
+**The power vote** (machine `vote`)
+
+- **Verified:** each of the three objections with its planted cause; the page waits for an answer; Esc goes back; Enter skips the show (off after 3.4 s).
+- **Verified:** 200 MB to a USB drive limited to 8 MB a second. The MB left were equal to the kernel's `Dirty` + `Writeback` at each sample. The time left was close: 27 s shown with 23.2 s to go, 14 with 11.6, 8 with 8.9, 3 with 3.4. After the restart the file had the same SHA-256.
+- **Verified:** a drive that stops answering is named, with NO PROGRESS and a way out.
+- **Verified:** with the wall stopped, *Power off* in the menu works directly.
+
+**Measurements**
+
+- Wall in the test machine, share of one core: **32.7%** in view, **11.8%** behind a see-through terminal, **3.2%** behind a full screen, **3.3%** with glass off (final files, machine alone). No graphics card there. One run beside other machines gave 89.8%, 54.5%, 12.7% and 14.0%: all four rose together, because the host was slow. It failed a fixed limit of 9%. The test now compares with the wall's own work in view: a full screen or glass off must need less than a quarter of it.
+- Contrast, computed with the WCAG formula: black on every fill is at least **4.79** to 1; terminal text over the brightest wall parts at least **5.3** to 1.
+
+**Final run**
+
+- **Verified:** all eleven test machines and the `update` machine pass on the released files. `test-desktop.sh` gives 98 passed, 0 failed.
+
+**Faults found and fixed**
+
+- **A loop:** the pulse of a red block drew the wall 60 times a second, which made load, which kept the block red (**193.7%** of a core). The pulse now moves in the steps of the graph. Found by the measurement in `desktop`.
+- **Wrong program names:** on NixOS, `cp`, `dd` and other small tools report a cut-off path (`/run/current-sy`). The code now shows the real name. Found by `vote`.
+- **A stuck drive was named wrongly,** because it had not written yet. Found by `vote`.
+- **By eye in the pictures:** a message covered the vote; the log window let other text shine through; words blurred while the lock was checking. All repaired.
+- **Test faults, not desktop faults:** the load program filled the system log; a planted program was not found by its short name; a power-off command came from outside the desktop, where it has no right to do so.
+
+- **A picture named real hardware:** `fastfetch` prints the processor of the host. It showed through faintly in the key-sheet picture of the earlier public versions. The test now prints no hardware names, and the pictures are new.
+
+**Not tested:** a real fan or heat sensor (the test machine has none; the rules were tested with planted values), sleep, and two screens during the vote.
