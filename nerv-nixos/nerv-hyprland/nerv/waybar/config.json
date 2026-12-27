@@ -56,7 +56,7 @@
   "custom/magi": {
     "exec": "nerv-sense --bar",
     "return-type": "json",
-    "on-click": "kitty --class nerv-float -o background_opacity=0.95 btop"
+    "on-click": "nerv-menu tool nerv-btop kitty --class nerv-btop -o background_opacity=0.95 btop"
   },
   "tray": {
     "spacing": 10,
@@ -77,18 +77,18 @@
     "format-disconnected": "\uf127",
     "tooltip-format": "{ifname} {ipaddr}",
     "tooltip-format-wifi": "{essid} {signalStrength}%\n{ipaddr}",
-    "on-click": "nm-connection-editor"
+    "on-click": "nerv-menu tool nm-connection-editor nm-connection-editor"
   },
   "bluetooth": {
     "format": "\uf293",
     "format-disabled": "",
     "format-no-controller": "",
-    "on-click": "blueman-manager"
+    "on-click": "nerv-menu tool '.*blueman-manager.*' blueman-manager"
   },
   "pulseaudio": {
     "format": "\uf028 {volume}",
     "format-muted": "\uf026",
-    "on-click": "pavucontrol",
+    "on-click": "nerv-menu tool org.pulseaudio.pavucontrol pavucontrol",
     "on-click-right": "swayosd-client --output-volume mute-toggle"
   },
   "battery": {

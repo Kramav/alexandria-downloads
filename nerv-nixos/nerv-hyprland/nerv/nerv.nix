@@ -45,6 +45,24 @@ let
   themes = lib.genAttrs [ "orange" "amber" ] (name:
     json "${name}.json" (lib.importJSON (./themes + "/${name}.json") // cfg.colors.${name}));
 
+  # The logo as a square PNG. "screen": only its shape counts, and each screen gives it the color.
+  logoFile = pkgs.runCommand "nerv-logo.png" {
+    nativeBuildInputs = [ pkgs.imagemagick pkgs.librsvg ];
+    src = if builtins.isPath cfg.logo then builtins.path { path = cfg.logo; name = "nerv-logo-source"; } else cfg.logo;
+  } ''
+    if grep -aqi '<svg' $src; then rsvg-convert -a -w 1200 -h 1200 $src -o in.png; else cp $src in.png; fi
+    size="-background none -alpha set -trim +repage -resize 600x600 -gravity center -extent 600x600"
+    ${lib.optionalString (cfg.logoColor == "screen") ''
+      if [ "$(magick 'in.png[0]' -format '%[opaque]' info:)" = True ]; then
+        echo "nerv.logo has no clear background, so it would become a solid square."
+        echo "Use a picture with a clear background, or set nerv.logoColor = \"own\";"
+        exit 1
+      fi
+      size="$size -channel RGB -evaluate set 100% +channel"
+    ''}
+    magick 'in.png[0]' $size PNG32:$out
+  '';
+
   # Everything that ends up in /etc/nerv. Both looks are always installed, so a switch needs no rebuild.
   files = pkgs.runCommand "nerv-files" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     mkdir -p $out/look
@@ -59,9 +77,10 @@ let
       python3 ${./themes}/make-look.py $out/themes/$look.json ${./templates} $out/look/$look
     done
     cp ${siteLua} $out/site.lua
+    ${lib.optionalString (cfg.logo != null) "cp ${logoFile} $out/logo.png"}
     cp ${idleConf} $out/hypridle.conf
     cp ${json "defaults.json" {
-      inherit (cfg) look clock lines alarms dim behind;
+      inherit (cfg) look clock lines alarms dim behind logoColor;
       motion = onOff cfg.motion;
       sound = onOff cfg.sound;
       glass = onOff cfg.glass;
@@ -93,7 +112,7 @@ let
     FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow ]; };
   } ''
     export HOME=$TMPDIR
-    python3 -X utf8 ${./boot}/make-boot.py ${themes.${cfg.look}} art ${if cfg.motion then "1" else "0"}
+    python3 -X utf8 ${./boot}/make-boot.py ${themes.${cfg.look}} art ${if cfg.motion then "1" else "0"} ${lib.optionalString (cfg.logo != null) "${logoFile} ${cfg.logoColor}"}
     for f in art/*/*.svg; do rsvg-convert "$f" -o "''${f%.svg}.png"; rm "$f"; done
     mkdir -p $out/share/plymouth/themes
     cp -r art/grub $out/grub
@@ -150,6 +169,8 @@ in
       example = { line = "#ff5500"; };
       description = "Your own colors for the ${name} look. The names are in themes/${name}.json. An update keeps them.";
     });
+    logo = mkOption { type = types.nullOr types.path; default = ./logo.svg; example = lib.literalExpression "./my-logo.svg"; description = "Picture on the boot menu, start-up, login and lock screens: SVG or PNG. Keep yours outside the nerv folder, because an update replaces that folder. null = no logo."; };
+    logoColor = mkOption { type = types.enum [ "screen" "own" ]; default = "screen"; description = "screen = the logo takes the color of the screen; it needs a clear background. own = it keeps its own colors."; };
     clock = mkOption { type = types.enum [ "serif" "cells" ]; default = "serif"; description = "Starting clock style. Change it live with nerv-ctl."; };
     lines = mkOption { type = types.enum [ "auto" "on" "off" ]; default = "auto"; description = "Old-screen lines at the start. auto = only in the amber look. Change it live with nerv-ctl."; };
     motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };

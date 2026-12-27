@@ -63,8 +63,8 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 hl.window_rule({ name = "no-maximize", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({ name = "small-tools", float = true, center = true, match = {
-    class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|hyprpolkitagent)$" } })
-hl.window_rule({ name = "small-tools-size", size = "1100 700", match = { class = "^nerv-float$" } })
+    class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|nerv-btop|hyprpolkitagent)$" } })
+hl.window_rule({ name = "small-tools-size", size = "1100 700", match = { class = "^nerv-(float|btop)$" } })
 hl.window_rule({ name = "video-corner", float = true, pin = true, match = { title = "^Picture-in-Picture$" } })
 hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|strip)$" }, no_anim = true })
 
@@ -109,6 +109,15 @@ key("SUPER + T",              "Turn the split",        hl.dsp.layout("togglespli
 key("ALT + Tab",              "Next window",           hl.dsp.window.cycle_next())
 key("SUPER + minus",          "Show the side space",   hl.dsp.workspace.toggle_special("side"))
 key("SUPER + SHIFT + minus",  "Send to the side space", hl.dsp.window.move({ workspace = "special:side" }))
+
+-- Small tools have no title bar. Escape closes them; every other window gets the key as usual.
+hl.bind("Escape", function()
+    local w = hl.get_active_window()
+    local c = w and w.class or ""
+    if c == "org.pulseaudio.pavucontrol" or c == "nm-connection-editor" or c:find("blueman-manager", 1, true) then
+        hl.dispatch(hl.dsp.window.close())
+    end
+end, { non_consuming = true })
 
 for i, d in ipairs({ "left", "right", "up", "down" }) do
     local first = i == 1

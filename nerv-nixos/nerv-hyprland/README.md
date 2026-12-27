@@ -87,7 +87,7 @@ The login screen accepts only known words from that copy. A damaged file gives t
 
 **The power vote is a real check, not a picture.** `nerv-vote` asks three questions before power off, restart and sleep. Section 9 lists them. If the wall is not running, `nerv-power` acts directly, so a broken drawing can never keep the computer on.
 
-**The wall draws only when something changed.** That is five times a second for the graph in view, two times a second behind a see-through terminal, and once a second on battery. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **33%** of one core in view, **12%** behind a see-through terminal, **3%** behind a full-screen window. That machine has no graphics card, so the processor draws everything; a real computer needs less.
+**The wall draws only when something changed.** That is five times a second for the graph in view, two times a second behind a see-through terminal, and once a second on battery. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **37%** of one core in view, **19%** behind a see-through terminal, **4%** behind a full-screen window. That machine has no graphics card, so the processor draws everything; a real computer needs less.
 
 ## 6. Build
 
@@ -150,16 +150,21 @@ nerv = {
   lines = "auto";         # old-screen lines: only in amber. Or "on", "off"
   motion = true;
   sound = false;          # a sound with each alarm
+  glass = true;           # see-through terminals
+  dim = 50;               # how dark a see-through terminal is, 0 to 100
+  behind = 70;            # brightness of the wall behind windows, 0 to 100
   keyPresses = true;      # the typing history on the wall; see section 8
   lockAfter = 10;         # minutes
   startupTheme = true;    # the animated start-up picture
   bootTheme = false;      # section 6.3
   colors.orange = { };    # your own colors; see section 9
-  alarms = { battery = 10; disk = 95; heat = 95; services = true; };   # null = never
+  # logo = ./my-logo.svg;   # your own picture; see section 9
+  alarms = { battery = 10; disk = 95; heat = 95; };                # null = never
+  # alarms.services, alarms.network and alarms.git are on; false = never
 };
 ```
 
-`look`, `clock`, `lines`, `motion` and `sound` are only **starting values**, used at your first login. After that, `nerv-ctl` and its three keys decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`.
+`look`, `clock`, `lines`, `motion`, `sound`, `glass`, `dim` and `behind` are only **starting values**, used at your first login. After that, `nerv-ctl` and its four keys decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`.
 
 The keyboard layout comes from `services.xserver.xkb.layout`, the usual NixOS setting.
 
@@ -238,7 +243,7 @@ Then do five tests by hand:
 
 **What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts eleven virtual machines and drives them with real key presses:
 
-- **desktop:** login, all **98** script checks, both looks, both clocks, old-screen lines, the key press count, keys, screenshot, clipboard, night light, and the wall stopping behind a window.
+- **desktop:** login, all **98** script checks, both looks, both clocks, old-screen lines, the key press count, keys, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
 - **codes:** each number on the wall compared with the system; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; see-through terminals; no counting while locked.
 - **vote:** each of the three objections, Esc and Enter, 200 MB to a slow USB drive with the numbers compared with the kernel, the complete file after the restart, a drive that does not answer, and power off without the wall.
 - **guard:** one alarm for one fault, lock refuses and accepts, a killed lock stays shut, a second refusal right after the first shows too, choices survive a restart.
@@ -328,6 +333,8 @@ Try `dim` and `behind` until you like them; the change is instant. To keep your 
 
 Every block turns red above **90%**. The color uses the average of the last six seconds.
 
+**Behind windows** the numbers stay: the code, the clock and SYNC. Only the small names go. The code moves beside BALTHASAR, away from the first lines of a terminal.
+
 **The task code, top left,** is the program that your computer works on now. That is the window in use; in a terminal, it is the program inside. A program that takes more than **40%** of the whole processor for **6 seconds** comes first, until it stays below that for 4 seconds.
 
 - **CODE:** the process number. `ps` and `btop` show the same number.
@@ -388,6 +395,8 @@ To switch an alert off: `nerv.alarms.network = false;`, and the same for `git` a
 - **Writing** starts at once. You see the drive, the MB left and the time left. The first three seconds say MEASURING. If a drive stops, the block says NO PROGRESS, and Enter goes on without it.
 - **USB drives** are unmounted, and the screen names those that are safe to remove. A drive that a program still uses is not named.
 
+**Small tools have no title bar.** Volume, network, Bluetooth and `btop` open from the bar. **Click the same icon again** to close one, or press **Super+Shift+Q**. **Esc** also closes volume, network and Bluetooth; in `btop`, press **q**.
+
 **Included comforts:** messages (SwayNotificationCenter), volume and brightness display (SwayOSD), clipboard history (`cliphist`), screenshots with drawing (`grimblast`, `satty`), color picker (`hyprpicker`), night light (`hyprsunset`), files with thumbnails and archives (Thunar), USB drives (`udiskie`), network and Bluetooth menus, sound mixer (`pavucontrol`), permission questions (`hyprpolkitagent`), screen arrangement (`nwg-displays`), `btop`, `fastfetch` and Firefox.
 
 **Your own changes** go in `~/.config/nerv/user.lua`. It is read last, so it wins. For example:
@@ -403,6 +412,29 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify"), { description = "Music" })
 nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num = "#ffcc00"; }; };
 ```
 
+**Your own logo.** The boot menu, start-up, login and lock screens show our own emblem, a cell with a cut letter N. To use another picture:
+
+1. Put an SVG or PNG file **beside** the folder `nerv`, not inside it, because an update replaces that folder. For example:
+
+   ```bash
+   sudo cp ~/Downloads/my-logo.svg /etc/nixos/my-logo.svg
+   ls /etc/nixos
+   ```
+
+   The list must show `my-logo.svg`. If your configuration is a flake in Git, also run `sudo git -C /etc/nixos add my-logo.svg`.
+
+2. Open the configuration with `sudo nano /etc/nixos/configuration.nix` and name the file there. `./` means "in the same folder as this file":
+
+   ```nix
+   nerv = { enable = true; user = "alice"; logo = ./my-logo.svg; };
+   ```
+
+3. Run `sudo nixos-rebuild switch`. The lock screen changes at once, the other three at the next restart.
+
+- **`logoColor = "screen";`** is the normal setting. Only the shape counts, and it takes the color of the screen: orange, amber, or red after a wrong password. The picture needs a **clear background**; the build stops and says so if it has none.
+- **`logoColor = "own";`** keeps the colors of the picture.
+- **`logo = null;`** shows no logo.
+
 ## 10. Troubleshooting
 
 - **The login is plain text.** The drawn login failed. Read why: `journalctl -b -t nerv-login`. You can log in and work as normal.
@@ -410,7 +442,7 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 - **The wall or bar is missing.** `systemctl --user status nerv-wall nerv-bar`. Each restarts by itself after a crash.
 - **"NERV has its own login screen" stops the build.** Another login program is on; see §6.2, steps 3 and 4.
 - **Hyprland shows a settings error at the top of the screen.** The mistake is almost always in `~/.config/nerv/user.lua`.
-- **The wall uses too much power.** `nerv-ctl motion off`. It already stops behind windows and on battery.
+- **The wall uses too much power.** `nerv-ctl motion off`. It already slows down behind a see-through terminal and on battery, and stops behind a full-screen window. `nerv-ctl glass off` makes it stop as soon as any window is open on the workspace.
 - **Some newer programs keep their own colors.** GNOME programs made with libadwaita accept dark mode but not other themes.
 - **`nerv-update` says that you changed files by hand.** See [6.4](#64-update).
 - **`kitty` ignores the colors.** Your own `~/.config/kitty/kitty.conf` is read after ours. Remove its color lines.
@@ -426,4 +458,4 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 - Hyprland wiki — `https://wiki.hypr.land`
 - Quickshell documentation — `https://quickshell.org`
 - The example projects that gave ideas, and what we took from each: PLAN.md §3 (not in this download)
-- *Neon Genesis Evangelion*, NERV and MAGI belong to their owners. This is an unofficial fan work. The official NERV logo and pictures from the series are not included.
+- *Neon Genesis Evangelion*, NERV, SEELE and MAGI belong to their owners. This is an unofficial fan work. The official NERV logo and pictures from the series are not included.

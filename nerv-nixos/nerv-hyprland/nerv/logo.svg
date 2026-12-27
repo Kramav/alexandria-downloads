@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 200 200">
+<!-- Our own emblem, not the official NERV logo. One color: the screens tint it. To use your own picture, set nerv.logo. -->
+<mask id="cut"><rect width="200" height="200" fill="#fff"/><path d="M53.8 145.4V141.3L66.6 139.3H70.4L87.6 141.3V145.4ZM65.8 145.4V57.8H70.4L72.1 117.4V145.4ZM112.3 58.5V54.3H146.2V58.5L133.4 60.3H129.7ZM123.4 145.7 69 67.1 68.6 66.6 63.8 59.4 54.6 58.5V54.3H84.6L131.7 122.4L129.2 123.2L128.7 87.1V54.3H134.1V145.7Z"/><path d="M0 172L200 58" stroke="#000" stroke-width="6"/></mask>
+<polygon points="184.9,149.0 100.0,198.0 15.1,149.0 15.1,51.0 100.0,2.0 184.9,51.0" fill="#fff" mask="url(#cut)"/>
+</svg>

@@ -1,8 +1,10 @@
 """Draw the boot menu (GRUB) and start-up (Plymouth) pictures for one look.
 
-make-boot.py theme.json out/      writes SVG files, theme.txt and nerv.script
+make-boot.py theme.json out/ motion logo.png screen|own      writes SVG files, theme.txt and nerv.script
+Without the last two, no logo is drawn.
 The build turns every SVG into a PNG.
 """
+import base64
 import json
 import math
 import pathlib
@@ -30,6 +32,21 @@ def stripes(w, h, color):
     return "".join(f'<polygon points="{x},{h} {x + h},0 {x + h + 30},0 {x + 30},{h}" fill="{color}"/>' for x in range(-h, w + 60, 60))
 
 
+LOGO = len(sys.argv) > 5
+if LOGO:
+    data = base64.b64encode(pathlib.Path(sys.argv[4]).read_bytes()).decode()
+
+
+def logo(x, y, size):
+    """The logo, in the color of the lines or in its own colors."""
+    if not LOGO:
+        return ""
+    tint = (f'<filter id="tint" color-interpolation-filters="sRGB"><feFlood flood-color="{c["line"]}"/>'
+            '<feComposite in2="SourceAlpha" operator="in"/></filter>') if sys.argv[5] == "screen" else ""
+    return (f'{tint}<image x="{x}" y="{y}" width="{size}" height="{size}" '
+            f'{"filter='url(#tint)' " if tint else ""}href="data:image/png;base64,{data}"/>')
+
+
 # --- Plymouth -------------------------------------------------------------
 for name, style in {
     "cell-off": f'fill="none" stroke="{c["line"]}" stroke-opacity="0.35" stroke-width="3"',
@@ -38,18 +55,25 @@ for name, style in {
 }.items():
     save(f"plymouth/{name}.svg", 76, 86, hexa(38, 43, 38, style))
 save("plymouth/stripe.svg", 2620, 28, stripes(2620, 28, c["line"]))
+
+
+def title(name, big, small, color):
+    size, base = (140, 459) if LOGO else (170, 170)
+    save(f"plymouth/{name}.svg", 900, base + 130,
+         logo(310, 9, 280)
+         + f'<text x="450" y="{base}" text-anchor="middle" font-size="{size}" {SERIF} fill="{color}">{big}</text>'
+         f'<text x="450" y="{base + size // 2 + 5}" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">{small}</text>')
+
+
 for name, big, small in [("title", "起動", "MAGI SYSTEM START"), ("stop", "停止", "MAGI SYSTEM STOP"), ("again", "再起動", "MAGI SYSTEM RESTART")]:
-    save(f"plymouth/{name}.svg", 900, 300,
-         f'<text x="450" y="170" text-anchor="middle" font-size="170" {SERIF} fill="{c["line"]}">{big}</text>'
-         f'<text x="450" y="260" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">{small}</text>')
-save("plymouth/locked.svg", 900, 300,
-     f'<text x="450" y="170" text-anchor="middle" font-size="170" {SERIF} fill="{c["num"]}">封印</text>'
-     f'<text x="450" y="260" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">DISK PASSWORD</text>')
+    title(name, big, small, c["line"])
+title("locked", "封印", "DISK PASSWORD", c["num"])
 save("plymouth/box.svg", 760, 100,
      f'<polygon points="3,3 735,3 757,25 757,97 25,97 3,75" fill="{c["bg"]}" stroke="{c["line"]}" stroke-width="5"/>')
 rgb = [str(round(int(c["bg"][i:i + 2], 16) / 255, 4)) for i in (1, 3, 5)]
 script = (here / "nerv.script").read_text(encoding="utf-8")
 script = script.replace("@BG@", ", ".join(rgb)).replace("@MOTION@", sys.argv[3])
+script = script.replace("@TITLE@", "0.08" if LOGO else "0.2").replace("@CELLS@", "0.64" if LOGO else "0.58").replace("@BOX@", "0.66" if LOGO else "0.6")
 ink = [str(round(int(c["ink"][i:i + 2], 16) / 255, 4)) for i in (1, 3, 5)]
 (out / "plymouth/nerv.script").write_text(script.replace("@INK@", ", ".join(ink)), encoding="utf-8")
 
@@ -66,8 +90,8 @@ wires = f'<path d="M285 222L195 362M585 222L675 362M345 562H525" stroke="{c["lin
 save("grub/background.svg", 1920, 1080,
      f'<rect width="1920" height="1080" fill="{c["bg"]}"/>{net}{stripes(1920, 26, c["line"])}'
      f'<g transform="translate(0 1054)">{stripes(1920, 26, c["line"])}</g>'
-     f'<text x="120" y="190" font-size="110" {SERIF} fill="{c["line"]}">NERV</text>'
-     f'<text x="124" y="250" font-size="40" letter-spacing="4" {NARROW} fill="{c["ink"]}">CHOOSE A SYSTEM</text>'
+     f'{logo(116, 82, 200)}<text x="{345 if LOGO else 120}" y="190" font-size="110" {SERIF} fill="{c["line"]}">NERV</text>'
+     f'<text x="{349 if LOGO else 124}" y="250" font-size="40" letter-spacing="4" {NARROW} fill="{c["ink"]}">CHOOSE A SYSTEM</text>'
      f'<g transform="translate(960 210)">{wires}{magi}</g>')
 save("grub/select_c.svg", 8, 60, f'<rect width="8" height="60" fill="{c["line"]}"/>')
 save("grub/select_w.svg", 12, 60, f'<rect width="12" height="60" fill="{c["line"]}"/>')

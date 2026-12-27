@@ -5,7 +5,7 @@ import "Geo.js" as Geo
 // The desktop wall. Every shape and every number is a real reading from Sense.
 Item {
     id: w
-    property bool covered: false          // windows are on top: shapes and curves stay, words go
+    property bool covered: false          // windows are on top: shapes, curves and numbers stay, the small names go
     property bool hidden: false           // nothing of the wall can be seen: nothing is drawn again
     property bool full: true              // false on second monitors: the name and the clock only
     readonly property bool move: Look.motion && !covered && !hidden && !Sense.onBattery
@@ -67,8 +67,10 @@ Item {
                     })
                 }
                 Item {      // the main task
-                    visible: !w.covered && w.task !== null
-                    x: 70; y: w.tall ? 90 : 120
+                    visible: w.task !== null
+                    // Behind windows it moves away from the first lines of a terminal, to the free place beside BALTHASAR.
+                    x: w.covered && !w.tall ? 1190 : 70; y: w.tall ? (w.covered ? 250 : 90) : (w.covered ? 110 : 120)
+                    scale: w.covered ? 0.8 : 1; transformOrigin: Item.TopLeft
                     Code {
                         number: w.task ? w.task.code : ""; tint: w.mark; type: w.move
                         rows: w.task ? [["FILE", w.task.file], ["EXTENSION", w.task.memory], ["EX_MODE", w.task.mode], ["PRIORITY", w.task.priority]] : []
@@ -135,7 +137,7 @@ Item {
                             Word { text: "UNIT"; size: 19; font.letterSpacing: 2; color: Look.ink }
                         }
                     }
-                    Label { visible: !w.covered && w.s.sync !== null && w.s.sync !== undefined; size: 19; opacity: 0.75; text: visible ? "SYNC " + w.s.sync.toFixed(1) : ""; x: parent.wide - width; base: -8 }
+                    Label { visible: w.s.sync !== null && w.s.sync !== undefined; size: 19; opacity: 0.75; text: visible ? "SYNC " + w.s.sync.toFixed(1) : ""; x: parent.wide - width; base: -8 }
                     Plot {
                         width: parent.wide; height: w.tall ? 130 : 150
                         frame: !w.covered
@@ -144,10 +146,9 @@ Item {
                 }
             }
             Item {
-                visible: !w.covered
                 x: w.full ? (w.tall ? 706 : 1540) : page.width / 2 - 152; y: w.full ? (w.tall ? 100 : 590) : page.height / 2 - 75
                 Title { text: w.s.host.toUpperCase(); size: 52; color: Look.ink; width: 304; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; elide: Text.ElideRight; base: 50 }
-                Clock { y: 74; width: 304; height: Look.clock === "cells" ? 118 : 76; seconds: w.move }
+                Clock { y: 74; width: 304; height: Look.clock === "cells" ? 118 : 76; seconds: Look.motion && !w.hidden && !Sense.onBattery }
             }
         }
     }

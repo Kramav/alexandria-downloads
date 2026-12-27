@@ -142,6 +142,7 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 **Final run**
 
 - **Verified:** all eleven test machines and the `update` machine pass on the released files. `test-desktop.sh` gives 98 passed, 0 failed.
+- **Verified:** the public download was refreshed from commit `0913cd6` and downloaded again. Its 97 files match the commit; only links in the four guides and logs are rewritten, as planned.
 
 **Faults found and fixed**
 
@@ -154,3 +155,15 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **A picture named real hardware:** `fastfetch` prints the processor of the host. It showed through faintly in the key-sheet picture of the earlier public versions. The test now prints no hardware names, and the pictures are new.
 
 **Not tested:** a real fan or heat sensor (the test machine has none; the rules were tested with planted values), sleep, and two screens during the vote.
+
+## 11. Pass 6, 2026-12-27: logo, numbers behind windows, small tools that close
+
+- **Verified:** the emblem shows on the boot menu, the disk password page, start-up, login and lock, and turns red after a wrong password (pictures of `boot` and `guard`). `uefi` uses a picture with two colors and `logoColor = "own"`; `tall` uses `logo = null`.
+- **Verified:** a photo without a clear background stops the build with a message that names `nerv.logoColor`. Control: the same photo builds with `"own"`. A PNG with spaces and brackets in its name builds too.
+- **Verified:** volume, network and `btop`, started with the exact command of the bar: the same command closes them, and so does Super+Shift+Q. Esc closes volume and network. Control: Esc leaves a terminal open. **Not tested:** the Bluetooth window (the test machine has no radio).
+- **Fault found by the user:** these windows have no title bar, and a second click on the icon only started the program again.
+- **Fault found by eye:** with the numbers kept behind windows, the wall's code lay under the code of a new terminal. It now moves beside BALTHASAR.
+- **Cost:** the wall in the test machine needs **18.9%** of one core behind a see-through terminal, before 11.8%, because the clock shows seconds there. In view 37.2%, behind a full screen 3.5%, glass off 3.8% (several machines at once).
+- **Contrast, computed:** the normal terminal text keeps at least **5.3** to 1 over every part of the wall. Orange terminal text over the computer's name falls to **2.9** to 1 (amber look: **2.7** over red-alert parts). `nerv-ctl behind 40` or a higher `dim` helps.
+- **SEELE facts** for the mockups: a council of 12 numbered members, of which only 01, Keel Lorenz, has a name; seven in the later films. **Search-confirmed only** (wiki.evageeks.org), fan sources.
+- **Final run:** all eleven machines and `update` pass on the released files. In one run, `guard`, `large` and `tall` ran out of time while `update` built a system beside them; `guard` also read the lock's answer too early once. They pass alone. `guard` now waits for the answer instead of three fixed seconds.

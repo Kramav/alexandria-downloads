@@ -84,6 +84,31 @@ with subtest("keys work"):
     machine.send_key("meta_l-spc"); machine.sleep(3); machine.screenshot("launcher")
     machine.send_key("esc")
     machine.send_key("meta_l-esc"); machine.sleep(2); machine.screenshot("power-menu")
+    machine.send_key("esc"); machine.sleep(1)
+    for command in json.loads(machine.succeed("cat /etc/nerv/waybar/config.json")).values():
+        if not (isinstance(command, dict) and " tool " in command.get("on-click", "")): continue
+        click = command["on-click"]
+        if "blueman" in click: continue          # needs a Bluetooth radio; the test machine has none
+        size = lambda: len(json.loads(machine.succeed(user("hyprctl clients -j"))))
+        def tool(cmd, want):
+            machine.succeed(user(f"systemd-run --user -q --collect -- bash -lc {shlex.quote(cmd)}"))
+            for i in range(40):
+                if size() == want: return
+                machine.sleep(0.5)
+            raise Exception(f"{cmd}: {size()} windows, not {want}")
+        rest = size()
+        tool(click, rest + 1); machine.sleep(1); machine.screenshot("tool-" + click.split()[2].split(".")[-1])
+        tool(click, rest)                        # the same click closes it
+        for way in ("esc", "meta_l-shift-q"):
+            if way == "esc" and "btop" in click: continue      # btop uses Esc for its own menu
+            tool(click, rest + 1); machine.sleep(1); machine.send_key(way)
+            for i in range(20):
+                if size() == rest: break
+                machine.sleep(0.5)
+            assert size() == rest, f"{way} does not close {click}"
+    machine.send_key("meta_l-ret"); machine.sleep(3); rest = size(); machine.send_key("esc"); machine.sleep(2)
+    assert size() == rest, "Esc closed a terminal"
+    machine.send_key("meta_l-shift-q"); machine.sleep(2)
     machine.send_key("esc")
     machine.send_key("meta_l-f1"); machine.sleep(3); machine.screenshot("key-sheet")
     machine.send_key("esc"); machine.sleep(1)

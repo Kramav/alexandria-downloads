@@ -12,7 +12,7 @@ if (Plymouth.GetMode() == "shutdown") which = "stop.png";
 if (Plymouth.GetMode() == "reboot") which = "again.png";
 titleImg = pic(which); lockedImg = pic("locked.png");
 title = Sprite(titleImg);
-title.SetPosition(W / 2 - titleImg.GetWidth() / 2, H * 0.2, 10);
+title.SetPosition(W / 2 - titleImg.GetWidth() / 2, H * @TITLE@, 10);
 stripe = pic("stripe.png");
 top = Sprite(stripe); bottom = Sprite(stripe);
 
@@ -20,7 +20,7 @@ n = 24;
 for (i = 0; i < n; i++) {
   row = Math.Int(i / 12);
   cell[i] = Sprite(off);
-  cell[i].SetPosition(W / 2 + ((i % 12) - 6.25 + (row % 2) * 0.5) * 82 * k, H * 0.58 + row * 72 * k, 10);
+  cell[i].SetPosition(W / 2 + ((i % 12) - 6.25 + (row % 2) * 0.5) * 82 * k, H * @CELLS@ + row * 72 * k, 10);
 }
 global.progress = 0; global.t = 0; global.asking = 0;
 fun on_progress(time, p) { global.progress = p; }
@@ -44,11 +44,11 @@ fun refresh() {
 Plymouth.SetRefreshFunction(refresh);
 
 boxImg = pic("box.png"); box = Sprite(boxImg);
-box.SetPosition(W / 2 - boxImg.GetWidth() / 2, H * 0.6, 10); box.SetOpacity(0);
+box.SetPosition(W / 2 - boxImg.GetWidth() / 2, H * @BOX@, 10); box.SetOpacity(0);
 small = on.Scale(Math.Int(38 * k), Math.Int(43 * k));
 for (i = 0; i < 14; i++) {
   dot[i] = Sprite(small); dot[i].SetOpacity(0);
-  dot[i].SetPosition(W / 2 - boxImg.GetWidth() / 2 + (30 + i * 50) * k, H * 0.6 + 28 * k, 11);
+  dot[i].SetPosition(W / 2 - boxImg.GetWidth() / 2 + (30 + i * 50) * k, H * @BOX@ + 28 * k, 11);
 }
 fun ask(prompt, bullets) {
   global.asking = 1; title.SetImage(lockedImg); box.SetOpacity(1);

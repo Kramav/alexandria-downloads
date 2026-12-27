@@ -5,6 +5,11 @@ menu() { rofi -theme "$look/rofi.rasi" "$@"; }
 
 case "$1" in
   apps) menu -show drun -show-icons -display-drun ">" ;;
+  tool)      # tool CLASS command...: open a small window, or close it when it is open
+    open="$(hyprctl clients -j | python3 -c 'import json, re, sys
+print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], w["class"])])' "$2")"
+    if [ -z "$open" ]; then exec "${@:3}"; fi
+    for w in $open; do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$w\" })" >/dev/null; done ;;
   keys | act) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$1" ;;
   clipboard)
     pick="$(cliphist list | menu -dmenu -display-columns 2 -p "CLIPBOARD")" || exit 0
@@ -27,5 +32,5 @@ case "$1" in
       "Power off") nerv-power off ;;
       "Update NERV") kitty --class nerv-float -o background_opacity=0.95 --hold nerv-update ;;
     esac ;;
-  *) echo "nerv-menu act | apps | clipboard | keys | night | power | shot area|screen" >&2; exit 2 ;;
+  *) echo "nerv-menu act | apps | clipboard | keys | night | power | shot area|screen | tool CLASS COMMAND" >&2; exit 2 ;;
 esac

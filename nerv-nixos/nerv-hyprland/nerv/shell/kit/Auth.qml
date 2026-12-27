@@ -55,6 +55,7 @@ FocusScope {
         Item {
             opacity: 1 - a.glide
             Title { x: 110; base: 130; size: 64; text: a.title; color: a.tint }
+            Logo { x: 690; y: 76; width: 250; height: 250; color: a.tint }
             Clock { x: 110; y: 166; width: 560; height: 190; exact: true; color: a.mode === "no" ? Look.bad : Look.num }
             Code {
                 x: 110; y: 392; tint: a.tint; type: false; number: a.codes[a.mode][0]

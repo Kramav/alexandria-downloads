@@ -55,7 +55,7 @@ in
   guard = test "guard" ./guard.py [ (base 1920 1080) ];
   f3 = test "f3" ./f3.py [ (base 1920 1080) ];
   large = test "large" ./size.py [ (base 2560 1440) ];
-  tall = test "tall" ./size.py [ (base 1080 1920) ];
+  tall = test "tall" ./size.py [ (base 1080 1920) { nerv.logo = null; } ];
   # nerv.nix and kali.nix on one computer. One tool group only, to keep the download small.
   together = test "together" ./together.py [
     (base 1920 1080)
@@ -88,7 +88,15 @@ in
   uefi = test "uefi" ./uefi.py [
     (screen "virtio-vga" 1920 1080)
     ({ lib, ... }: {
-      nerv = { bootTheme = true; look = "amber"; };
+      # An own picture with two colors, a clear background and no square shape.
+      nerv = {
+        bootTheme = true;
+        look = "amber";
+        logoColor = "own";
+        logo = pkgs.writeText "picture.svg" ''
+          <svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><circle cx="75" cy="75" r="70" fill="blue"/><rect x="160" y="10" width="130" height="130" fill="lime"/></svg>
+        '';
+      };
       boot.loader.grub = { enable = true; efiSupport = true; device = lib.mkForce "nodev"; };
       boot.loader.efi.canTouchEfiVariables = true;
       boot.loader.timeout = 6;
