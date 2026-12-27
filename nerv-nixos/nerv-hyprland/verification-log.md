@@ -70,3 +70,11 @@ All eight machines finished with exit code 0 in one final run on 2026-12-26, on 
 - **Python without its libraries:** NERV installed a plain `python3`, and it replaced the one from `kali.nix` that has `scapy` and `pwntools`. NERV's now has lower priority. Found by "python can import exploit libraries".
 - **Questionnaire in the first terminal:** with `kali.nix`, a new user's first terminal showed the Z Shell setup questions. Found by looking at the screenshot. `kali.nix` now turns them off, and `together` checks it.
 - **Test faults, not desktop faults:** the test computer ran on battery power, and programs started up to 12 seconds later. Fixed waits then failed (wall, bar, clipboard menu). The tests now wait until the wall, bar and menu are really there. The first run had no hardware virtualization and does not count.
+
+**Public download** (package `nerv-nixos`, built by Alexandria's `publish.py`)
+
+- **Verified:** the public `curl` line works in a container with no sign-in. All **74** files match the local build in content and in "can run" marks. The `.zip` opens with no errors.
+- **Verified:** `curl`, `tar` and `gzip` are in the default NixOS system (`nixos/modules/config/system-path.nix`), so the line needs nothing extra.
+- **Verified:** `nix run .#vm`, with the command from the start page and flakes turned off, starts from the downloaded copy. Login and wall appeared. It ran without a window; the picture was read from the machine.
+- **Verified:** **all nine machines** finished with exit code 0 from the downloaded copy. Boot, start-up, large and tall pictures were looked at again.
+- **Verified (positive control):** the publishing check finds all seven planted faults and accepts a clean file.
