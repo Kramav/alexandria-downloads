@@ -77,7 +77,7 @@ Hyprland **0.57.2**, Quickshell **0.3.2**, `kitty` **0.51.1**, Waybar **0.16.0**
 
 The login screen accepts only known words from that copy. A damaged file gives the default look, not a broken login.
 
-**The password is checked by the system, not by the drawing.** On the login and lock screens, the MAGI vote is only a picture. PAM (Pluggable Authentication Modules, the normal Linux password check) decides. The lock screen shows the vote after PAM answers.
+**The password is checked by the system, not by the drawing.** On the login and lock screens, the MAGI vote is only a picture. PAM (Pluggable Authentication Modules, the normal Linux password check) decides. PAM answers in the background. The answer waits until the MAGI finish their debate (section 9.2). The part that keeps the time draws nothing, so a fault in the drawing can never keep you out. The test **guard** proves it with a planted fault.
 
 **Three safety nets stand behind the drawings:**
 
@@ -235,7 +235,7 @@ It takes less than a minute and changes the look a few times. The last line must
 
 Then do five tests by hand:
 
-1. **Lock.** Press **Super+L** and type a wrong password. It must say ACCESS DENIED and stay locked.
+1. **Lock.** Press **Super+L** and type a wrong password. After about 6 seconds it must say ACCESS DENIED and stay locked. Type a wrong password again: now the debate must take 2 seconds longer, and MELCHIOR must read out TRY 1.
 2. **Fault.** Run `sudo systemd-run --unit=demo-fault false`. Within about 12 seconds, one red strip appears below the bar, and one SERVICES cell turns red with a cross. **Super+A** opens the log of that service. Clear it with `sudo systemctl reset-failed`.
 3. **Text login.** Log out and press **F3** on the login screen. The plain login must appear.
 4. **Vote.** Run `systemd-inhibit --what=shutdown --who="Demo" sleep 60` in a terminal. Then choose *Power off* in the power menu (**Super+Escape**). CASPER must refuse with "DEMO ASKS TO WAIT". Press **Esc**.
@@ -246,7 +246,7 @@ Then do five tests by hand:
 - **desktop:** login, all **98** script checks, both looks, both clocks, old-screen lines, the key press count, keys, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
 - **codes:** each number on the wall compared with the system; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; see-through terminals; no counting while locked.
 - **vote:** each of the three objections, Esc and Enter, 200 MB to a slow USB drive with the numbers compared with the kernel, the complete file after the restart, a drive that does not answer, and power off without the wall.
-- **guard:** one alarm for one fault, lock refuses and accepts, a killed lock stays shut, a second refusal right after the first shows too, choices survive a restart.
+- **guard:** one alarm for one fault, lock refuses and accepts, the debate gets longer with each wrong try, a planted fault in the drawing does not keep the person out, `motion off` skips the wait, a killed lock stays shut, choices survive a restart.
 - **boot** and **uefi:** the boot menu on old and new computers, the start-up picture, and the disk password.
 - **fallback** and **f3:** the text login appears when the login file is damaged, and on F3 after a log out.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
@@ -311,7 +311,7 @@ nerv-ctl lines on          # auto, on, off, toggle
 nerv-ctl glass on          # see-through terminals: on, off, toggle
 nerv-ctl dim 50            # how dark the terminal is, 0 to 100
 nerv-ctl behind 70         # brightness of the wall behind windows, 0 to 100
-nerv-ctl motion off
+nerv-ctl motion off        # no animation, and no debate at login and lock
 nerv-ctl sound on
 nerv-ctl reset
 ```
@@ -359,6 +359,15 @@ Every block turns red above **90%**. The color uses the average of the last six 
 **A new terminal window** shows its shell: process number, name, terminal line (`PTS/3`), USER or ROOT, and priority. New splits and tabs in the same window stay clean.
 
 **Login and lock** use the known numbers of the web: **423** Locked, **401** Unauthorized, **200** OK. While the system checks, there is no number. EXTENSION counts wrong tries. PRIORITY is the level of the system log: 6 is information, 4 is a warning.
+
+![The MAGI deliberate after one wrong password](pictures/lock-debate.png)
+
+**The MAGI deliberate before they answer.** They sleep until your first letter. After Enter, they read out facts in turn, and the block that speaks glows. Then MELCHIOR, BALTHASAR and CASPER answer **one after the other**, green or red. All three give the one real answer.
+
+- **Length:** **4 seconds**, and **2 more for each wrong password** since the screen was locked, **12 at most**. The three votes and the way to the desktop take 3.5 seconds more. A right password sets the count back to zero.
+- **The extra time has content:** the MAGI read out each earlier wrong try, with its time and how long ago it was. If you see tries that you did not make, somebody else typed at your computer.
+- **Nothing gives the answer away** before MELCHIOR votes. After a refusal, you can type again at once.
+- **No patience today?** `nerv-ctl motion off` answers at once.
 
 **Alerts** are always red, in both looks. A **strip** (注意, attention) can wait. A **band** (警報, alarm) cannot.
 
@@ -458,4 +467,4 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 - Hyprland wiki — `https://wiki.hypr.land`
 - Quickshell documentation — `https://quickshell.org`
 - The example projects that gave ideas, and what we took from each: PLAN.md §3 (not in this download)
-- *Neon Genesis Evangelion*, NERV, SEELE and MAGI belong to their owners. This is an unofficial fan work. The official NERV logo and pictures from the series are not included.
+- *Neon Genesis Evangelion*, NERV and MAGI belong to their owners. This is an unofficial fan work. The official NERV logo and pictures from the series are not included.

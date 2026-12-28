@@ -10,32 +10,24 @@ import qs.kit
 ShellRoot {
     id: root
     property string typed: ""
-    property string mode: "rest"
     property string secret: ""
     property string note: ""
-    property bool good: false
-    property int tries: 0
-    signal leave()
     property string shown: ""          // what the page really draws; the tests compare it with mode
+    readonly property double since: Date.now()
 
     PamContext {
         id: pam
         config: "nerv-lock"
         onPamMessage: { if (responseRequired) { respond(root.secret); root.secret = "" } else if (messageIsError) root.note = message }
-        onCompleted: result => { root.good = result === PamResult.Success; vote.restart() }
-        onError: { root.good = false; vote.restart() }
+        onCompleted: result => trial.answer(result === PamResult.Success)
+        onError: trial.answer(false)
     }
-    // A short vote, also when PAM answers at once.
-    Timer {
-        id: vote; interval: Look.motion ? 700 : 1
-        onTriggered: {
-            root.mode = root.good ? "yes" : "no";
-            if (root.good) open.start(); else { root.tries++; root.typed = ""; rest.restart() }
-        }
+    Trial {
+        id: trial
+        onRefused: root.typed = ""
+        onOpened: { lock.locked = false; quit.start() }
+        onModeChanged: if (mode === "rest") root.note = ""
     }
-    Timer { id: rest; interval: 2500; onTriggered: if (root.mode === "no") { root.mode = "rest"; root.note = "" } }
-    Timer { id: open; interval: Look.motion ? 700 : 1; onTriggered: { root.leave(); glide.start() } }
-    Timer { id: glide; interval: Look.motion ? 720 : 1; onTriggered: { lock.locked = false; quit.start() } }
     Timer { id: quit; interval: 200; onTriggered: Qt.quit() }
 
     WlSessionLock {
@@ -46,18 +38,24 @@ ShellRoot {
             Auth {
                 id: page
                 anchors.fill: parent
-                title: root.mode === "yes" ? "UNLOCKED" : "LOCKED"
+                title: mode === "yes" && settled ? "UNLOCKED" : "LOCKED"
                 who: Quickshell.env("USER") || "user"
                 hint: "Enter: check     Esc: clear"
-                mode: root.mode; note: root.note; tries: root.tries
+                mode: trial.mode; note: root.note; tries: trial.tries; reel: trial.reel; need: trial.need; verdict: trial.verdict; whole: trial.whole
                 onModeChanged: root.shown = mode
                 Component.onCompleted: root.shown = mode
                 onTextChanged: root.typed = text
-                onRetype: { rest.stop(); root.mode = "rest"; root.note = "" }
-                onSubmit: s => { root.note = ""; root.secret = s; root.mode = "think"; pam.start() }
-                Connections { target: root; function onLeave() { page.leave() } function onTypedChanged() { if (page.text !== root.typed) page.text = root.typed } }
+                onRetype: trial.retype()
+                onSubmit: s => {
+                    if (trial.mode !== "rest" && trial.mode !== "no") return;
+                    root.note = ""; root.secret = s;
+                    trial.ask(["PASSWORD SENT", "WRONG TRIES: " + trial.tries, lock.secure ? "SCREEN HELD" : "SCREEN NOT HELD YET",
+                               "RULES: NERV-LOCK", "LOCKED FOR " + trial.ago(Date.now() - root.since), "SCREENS: " + Quickshell.screens.length]);
+                    pam.start();
+                }
+                Connections { target: root; function onTypedChanged() { if (page.text !== root.typed) page.text = root.typed } }
             }
         }
     }
-    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: root.mode, shown: root.shown, look: Look.look, clock: Look.clock }) } }
+    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: trial.mode, shown: root.shown, tries: trial.tries, need: trial.need, reel: trial.reel, look: Look.look, clock: Look.clock }) } }
 }

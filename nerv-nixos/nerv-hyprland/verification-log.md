@@ -167,3 +167,21 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **Contrast, computed:** the normal terminal text keeps at least **5.3** to 1 over every part of the wall. Orange terminal text over the computer's name falls to **2.9** to 1 (amber look: **2.7** over red-alert parts). `nerv-ctl behind 40` or a higher `dim` helps.
 - **SEELE facts** for the mockups: a council of 12 numbered members, of which only 01, Keel Lorenz, has a name; seven in the later films. **Search-confirmed only** (wiki.evageeks.org), fan sources.
 - **Final run:** all eleven machines and `update` pass on the released files. In one run, `guard`, `large` and `tall` ran out of time while `update` built a system beside them; `guard` also read the lock's answer too early once. They pass alone. `guard` now waits for the answer instead of three fixed seconds.
+
+## 12. Pass 7, 2026-12-27: the MAGI deliberate at login and lock
+
+- **Verified in `guard`:** the first answer came **4.7 s** after Enter (wanted 4), the second **6.9 s** (wanted 6), the third waits 8 s. The times include the test's own delay. The number of lines grows with each wrong try, and the lock stays shut after both.
+- **Verified by eye** in the pictures: the MAGI are dark at rest, the speaking block glows, earlier tries are read out with their time, the three votes come one after the other (red and green), and after a right password the MAGI move to their place on the wall. Also the debate and a refusal at login.
+- **Positive control:** a planted fault in the copied drawing code (`Error: planted` in the journal) makes the blocks disappear. A wrong password is still refused, and the right one still opens the screen.
+- **Verified:** with `nerv-ctl motion off` the lock opens without the wait. A killed lock stays shut.
+- **Not tested:** the 12-second limit by a clock (it is one line in `kit/Trial.qml`), and real hardware.
+
+**Faults found and fixed**
+
+- A property named `top` stopped the new login drawing. The login fell back to the text login, as designed. Renamed.
+- **Test faults:** the first planted fault was a grammar error, so nothing started at all; one check measured its own picture time as part of the wait.
+- `desktop` failed once with **97.3%** of a core for the wall in view, while `guard` was started beside two other machines. Alone, on the same files: **38.1%** in view, **18.9%** behind glass, **4.4%** behind a full screen, **4.2%** with glass off. The likely cause is the busy host; it was not examined further.
+
+**Final run:** all eleven machines and `update` pass on the released files (`desktop` and `update` alone).
+
+**SEELE:** declined by the user; no code was written.

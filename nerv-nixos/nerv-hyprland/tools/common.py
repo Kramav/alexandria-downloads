@@ -17,6 +17,16 @@ def lock_ready():
     machine.wait_until_succeeds(user("quickshell ipc -p /etc/nerv/shell/lock.qml call lock state") + " | grep -q '\"secure\":true'", timeout=30)
     machine.sleep(2)
 
+def lock_says(mode, timeout=40):
+    """Wait until the lock shows this mode. Gives back the state and the seconds that it took."""
+    start = time.time()
+    while True:
+        s = lock_state()
+        if s["mode"] == mode:
+            return s, time.time() - start
+        assert time.time() - start < timeout, f"the lock does not come to {mode}: {s}"
+        time.sleep(0.2)
+
 def session_locked():
     return "true" in machine.succeed(user("hyprctl -j locked"))
 
