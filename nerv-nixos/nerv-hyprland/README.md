@@ -87,7 +87,7 @@ The login screen accepts only known words from that copy. A damaged file gives t
 
 **The power vote is a real check, not a picture.** `nerv-vote` asks three questions before power off, restart and sleep. Section 9 lists them. If the wall is not running, `nerv-power` acts directly, so a broken drawing can never keep the computer on.
 
-**The wall draws only when something changed.** That is five times a second for the graph in view, two times a second behind a see-through terminal, and once a second on battery. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **37%** of one core in view, **19%** behind a see-through terminal, **4%** behind a full-screen window. That machine has no graphics card, so the processor draws everything; a real computer needs less.
+**The wall draws only when something changed.** That is five times a second for the graph in view, two times a second behind a see-through terminal, and once a second on battery. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **40%** of one core in view, **23%** behind a see-through terminal, **4%** behind a full-screen window. That machine has no graphics card, so the processor draws everything; a real computer needs less.
 
 ## 6. Build
 
@@ -334,7 +334,7 @@ Try `dim` and `behind` until you like them; the change is instant. To keep your 
 
 Every block turns red above **90%**. The color uses the average of the last six seconds.
 
-**Behind windows** the numbers stay: the code, the clock and SYNC. Only the small names go. The code moves beside BALTHASAR, away from the first lines of a terminal.
+**Behind a see-through terminal** the whole wall stays, with every name and number, only darker. The code moves beside BALTHASAR, away from the first lines of the terminal. Are the names too faint? Run `nerv-ctl behind 85`. Does the wall disturb your reading? Run `nerv-ctl behind 50`, or a higher `nerv-ctl dim`.
 
 **The task code, top left,** is the program that your computer works on now. That is the window in use; in a terminal, it is the program inside. A program that takes more than **40%** of the whole processor for **6 seconds** comes first, until it stays below that for 4 seconds.
 

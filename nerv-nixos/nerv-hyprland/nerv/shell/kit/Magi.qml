@@ -10,7 +10,6 @@ Item {
     id: m
     width: 870; height: 640
     property var blocks: [({}), ({}), ({})]
-    property bool quiet: false            // shapes only, no words
     property bool live: Look.motion
     property real glow: 1                 // brightness of the blocks with "pulse"
     property var link: [0, 0, 0]          // how far a green line has run: MELCHIOR to BALTHASAR, to CASPER, to MELCHIOR
@@ -60,12 +59,12 @@ Item {
                 Behavior on fill { enabled: m.live; ColorAnimation { duration: 350 } }
                 opacity: b.d.pulse ? m.glow : 1
             }
-            Word { visible: !m.quiet; size: 34; font.letterSpacing: 2; color: b.ink; text: b.modelData.name; mid: b.modelData.x; base: b.modelData.y - 28 }
+            Word { size: 34; font.letterSpacing: 2; color: b.ink; text: b.modelData.name; mid: b.modelData.x; base: b.modelData.y - 28 }
             Word {
-                visible: !m.quiet; color: b.ink; text: (b.rising ? b.d.under : b.d.text) || ""; mid: b.modelData.x; base: b.modelData.y + 34
+                color: b.ink; text: (b.rising ? b.d.under : b.d.text) || ""; mid: b.modelData.x; base: b.modelData.y + 34
                 size: b.d.kanji ? 56 : 50; font.family: b.d.kanji ? Look.serif : Look.narrow; font.weight: b.d.kanji ? Font.Black : Font.Bold
             }
-            Word { visible: !m.quiet; size: 27; color: b.ink; text: b.d.sub || ""; mid: b.modelData.x; base: b.modelData.y + 72 }
+            Word { size: 27; color: b.ink; text: b.d.sub || ""; mid: b.modelData.x; base: b.modelData.y + 72 }
             Repeater {
                 model: b.d.lines ? b.d.lines.length : 0
                 Word {
@@ -88,5 +87,5 @@ Item {
             Poly { points: b.pts; stroke: b.d.edge || Look.line; line: 5 }
         }
     }
-    Title { visible: !m.quiet; text: "MAGI"; size: 60; mid: 435; base: 372 }
+    Title { text: "MAGI"; size: 60; mid: 435; base: 372 }
 }

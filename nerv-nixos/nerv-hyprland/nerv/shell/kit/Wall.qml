@@ -5,7 +5,7 @@ import "Geo.js" as Geo
 // The desktop wall. Every shape and every number is a real reading from Sense.
 Item {
     id: w
-    property bool covered: false          // windows are on top: shapes, curves and numbers stay, the small names go
+    property bool covered: false          // windows are on top: everything stays, but darker (nerv-ctl behind) and drawn less often
     property bool hidden: false           // nothing of the wall can be seen: nothing is drawn again
     property bool full: true              // false on second monitors: the name and the clock only
     readonly property bool move: Look.motion && !covered && !hidden && !Sense.onBattery
@@ -43,7 +43,7 @@ Item {
     readonly property var paint: ({ low: Look.area, high: Look.line, full: Look.bad })
     readonly property string own: task ? task.load : "low"
     readonly property color mark: own === "low" ? Look.ok : own === "high" ? Look.line : Look.bad
-    component Label: Word { visible: !w.covered; size: 24; font.letterSpacing: 2 }
+    component Label: Word { size: 24; font.letterSpacing: 2 }
 
     Rectangle { anchors.fill: parent; color: Look.bg }
     Item {
@@ -60,7 +60,7 @@ Item {
                 visible: w.full
                 Magi {
                     x: w.cx - 435 * scale; y: w.cy - 332 * scale; scale: 0.95; transformOrigin: Item.TopLeft
-                    quiet: w.covered; live: w.move; glow: w.glow
+                    live: w.move; glow: w.glow
                     blocks: ["記憶", w.s.gpuKind === "graphics" ? "描画" : "記録", "演算"].map((t, i) => {
                         const l = w.s.magi[i];
                         return { text: t, kanji: true, fill: w.paint[l], edge: l === "full" ? Look.bad : Look.line, pulse: l === "full" };
@@ -73,6 +73,7 @@ Item {
                     scale: w.covered ? 0.8 : 1; transformOrigin: Item.TopLeft
                     Code {
                         number: w.task ? w.task.code : ""; tint: w.mark; type: w.move
+                        wide: w.covered && !w.tall ? 370 : 460      // beside BALTHASAR it must end before NETWORK
                         rows: w.task ? [["FILE", w.task.file], ["EXTENSION", w.task.memory], ["EX_MODE", w.task.mode], ["PRIORITY", w.task.priority]] : []
                     }
                     Tag { x: 4; y: 232; tint: w.mark; text: ({ low: "待機中", high: "稼働中", full: "限界" })[w.own] }
@@ -109,7 +110,7 @@ Item {
                             y: 316 + index * 34
                             Poly { points: Geo.pts([0, 0, 304, 0, 304, 20, 0, 20]); stroke: Qt.alpha(d.high ? Look.warn : Look.line, 0.6) }
                             Poly { points: Geo.pts([0, 0, 304 * d.disk.use, 0, 304 * d.disk.use, 20, 0, 20]); fill: d.high ? "transparent" : Look.line; stripe: d.high ? Look.warn : "transparent" }
-                            Label { visible: d.high && !w.covered; size: 20; color: Look.warn; text: d.disk.name; x: -8 - width; base: 17 }
+                            Label { visible: d.high; size: 20; color: Look.warn; text: d.disk.name; x: -8 - width; base: 17 }
                         }
                     }
                     Item {
@@ -118,7 +119,7 @@ Item {
                         readonly property bool blows: w.s.fan !== null && w.s.fan !== undefined
                         readonly property color tint: w.s.heat > 90 ? Look.bad : w.s.heat > 78 ? Look.warn : Look.num
                         Label { text: "HEAT"; base: 440; color: hot.tint }
-                        Label { visible: hot.blows && !w.covered; text: "FAN"; base: 440; x: 304 - width; color: Look.info }
+                        Label { visible: hot.blows; text: "FAN"; base: 440; x: 304 - width; color: Look.info }
                         Plot {
                             y: 452; width: 304; height: 112; columns: 6; rows: 1
                             curves: (hot.blows ? [{ data: w.fan, color: Look.info, dashed: Look.look === "amber" }] : []).concat([{ data: w.heat, color: hot.tint }])
@@ -129,7 +130,7 @@ Item {
                     x: 70; y: w.tall ? 1700 : 880
                     readonly property real wide: w.tall ? 940 : 1774
                     Row {
-                        y: -30; spacing: 30; visible: !w.covered
+                        y: -30; spacing: 30
                         Row { visible: w.s.keys; spacing: 10; Rectangle { width: 34; height: 4; color: Look.num; anchors.verticalCenter: parent.verticalCenter } Word { text: "PILOT"; size: 19; font.letterSpacing: 2; color: Look.ink } }
                         Row {
                             spacing: 10
@@ -140,7 +141,6 @@ Item {
                     Label { visible: w.s.sync !== null && w.s.sync !== undefined; size: 19; opacity: 0.75; text: visible ? "SYNC " + w.s.sync.toFixed(1) : ""; x: parent.wide - width; base: -8 }
                     Plot {
                         width: parent.wide; height: w.tall ? 130 : 150
-                        frame: !w.covered
                         curves: (w.s.keys ? [{ data: w.pilot, color: Look.num }] : []).concat([{ data: w.unit, color: Look.info, dashed: Look.look === "amber" }])
                     }
                 }

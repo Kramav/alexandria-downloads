@@ -30,9 +30,10 @@ let
     name = "nerv-${name}";
     skipTypeCheck = true;
     node.pkgsReadOnly = false;   # kali.nix sets which non-free programs are allowed
+    extraPythonPackages = p: [ p.pillow ];   # names.py measures pictures
     skipLint = true;             # the helper file has parts that some tests do not use
     nodes.machine = { imports = modules; };
-    testScript = builtins.readFile ./common.py + builtins.readFile script;
+    testScript = builtins.readFile ./common.py + builtins.readFile ./names.py + builtins.readFile script;
   };
 in
 {

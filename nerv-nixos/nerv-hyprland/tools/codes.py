@@ -73,6 +73,12 @@ with subtest("the full band"):
     machine.fail("systemctl is-active victim")
 with subtest("glass on and off, and the wall behind"):
     machine.send_chars("clear\n"); machine.sleep(2); machine.screenshot("glass-on")
+    seen = magi_words(machine.out_dir / "glass-on.png"); print("MAGI WORDS:", seen)
+    assert min(seen) > 0.05, f"a MAGI block has no words behind the terminal: {seen}"
+    machine.send_chars("cp $(readlink -f $(which bash)) a-program-with-a-very-long-name; ./a-program*\n"); machine.sleep(2)
+    machine.send_chars("ls -l /etc /run/current-system/sw/bin | head -150 | cut -c1-150\n"); machine.sleep(3); machine.screenshot("glass-long-name-full-of-text")
+    machine.send_chars("exit\n"); machine.sleep(1); machine.send_chars("clear\n"); machine.sleep(2)
+    machine.succeed(user("nerv-ctl behind 85")); machine.sleep(3); machine.screenshot("glass-85")
     machine.send_key("meta_l-shift-g"); machine.sleep(3); machine.screenshot("glass-off")
     assert "opacity 1" in machine.succeed("cat /home/alice/.local/state/nerv/glass.conf")
     machine.succeed(user("nerv-ctl glass on; nerv-ctl dim 80; nerv-ctl behind 100")); machine.sleep(3); machine.screenshot("glass-80-100")

@@ -6,6 +6,7 @@ Item {
     property string number: ""
     property var rows: []                 // [["FILE", "FIREFOX"], ...]
     property color tint: Look.line
+    property real wide: 460               // a longer line is cut
     property bool type: Look.motion       // letters appear one after the other
     property real q: 1
     onNumberChanged: if (type) typing.restart()
@@ -19,7 +20,7 @@ Item {
             required property int index
             readonly property var row: c.rows[index] || ["", ""]
             x: 52; base: 98 + index * 34; size: 26; font.letterSpacing: 4; color: c.tint
-            width: 460; elide: Text.ElideRight
+            width: c.wide; elide: Text.ElideRight
             text: c.part(row[0] + " : " + String(row[1]).toUpperCase(), c.q * 3 - index * 0.5)
         }
     }

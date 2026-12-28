@@ -202,3 +202,13 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **Changed:** `nerv-lock` starts `nerv-unlocked.target` after a correct password, also after the plain lock.
 - **Verified:** SEELE's machines `daily` and `never` unlock nine times. The call comes when it should, so the signal works. After the plain lock it is **not tested**. `guard`, `together`, `update` and `desktop` ran again without a fault.
 - **`update` tests more now:** a SEELE folder from before the call becomes the new one, and its key works at once.
+
+## 15. Pass 10, 2026-12-28: every name stays behind a see-through terminal
+
+- **Changed:** `kit/Wall.qml` and `kit/Magi.qml` hide nothing behind a window any more. `kit/Code.qml` cuts a long name earlier beside BALTHASAR, so that it ends before NETWORK.
+- **Verified in `codes`, by measurement** ([tools/names.py](tools/names.py)): behind a terminal, dark letters fill **63%, 62% and 61%** of the word area of the three blocks. **Positive control:** on the old picture, without words, the same check gives **0%** three times and fails.
+- **Verified by eye:** both looks, `behind` at 70 and 85, heavy work, a long program name, a terminal full of text. **Not pictured:** the name of a nearly full disk, HEAT and FAN (the test machine has no such readings).
+- **Cost:** `desktop`, alone: **23.4%** of one core behind a terminal, before 18.9%. In view 39.7%, full screen 4.2%, glass off 3.7%.
+- **Contrast, computed (orange look, `dim` 50):** the MAGI words on green reach **1.7** to 1 at `behind` 70, **2.1** at 85 and **2.5** at 100. Normal terminal text on green: 9.6, 8.0 and 6.7. Orange terminal text on green: 4.5, 3.8 and 3.2.
+- **Test fault:** the first runs of `codes`, `guard` and `desktop` failed before the wall appeared. After a restart of Docker the module `kvm_intel` was not loaded, so the machines ran without `/dev/kvm`, far too slowly.
+- **Run on this change:** `codes`, `guard`, `desktop`. The other machines were not repeated, because their parts did not change.
