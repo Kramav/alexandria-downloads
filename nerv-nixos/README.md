@@ -170,6 +170,6 @@ bash ~/nerv-nixos/nerv-hyprland/nerv/bin/nerv-update
 ## 7. More
 
 - [NERV guide](nerv-hyprland/README.md): all settings, the optional boot menu, NVIDIA and other open points, troubleshooting.
-- [SEELE guide](seele/README.md): an optional third part. Super+S then tells you what happened since you last asked. From this download, copy it with `sudo cp -r ~/nerv-nixos/seele/seele /etc/nixos/` and go on with step 3 of its guide.
+- [SEELE guide](seele/README.md): an optional third part. Super+S then opens a staged call from SEELE, which tells you what happened since you last asked. Install it once; after that, `nerv-update` renews it too. From this download, copy it with `sudo cp -r ~/nerv-nixos/seele/seele /etc/nixos/` and go on with step 3 of its guide.
 - [Kali guide](nixos-kali-workstation/README.md): all tool groups, graphics card settings, **the legal limits**, practice targets.
 - **Warning:** use the security tools only on systems that you own or have written permission to test.

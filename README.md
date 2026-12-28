@@ -16,7 +16,7 @@ Run it from any folder. It makes the folder `~/nerv-nixos` in your home folder. 
 
 ## SEELE: what happened on this computer since you last asked?
 
-One command for NixOS that names crashed programs, failed services, disks that fill up, new things that start by themselves, and your own updates. It also keeps appointments. Works on every NixOS desktop.
+One command for NixOS that names crashed programs, failed services, disks that fill up, new things that start by themselves, and your own updates. It also keeps appointments. Beside the NERV desktop it is a staged call on the screen; as text it works on every NixOS desktop.
 
 ```bash
 curl -L https://github.com/Kramav/alexandria-downloads/releases/download/seele/seele.tar.gz | tar xz -C ~

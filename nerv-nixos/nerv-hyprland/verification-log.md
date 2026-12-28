@@ -196,3 +196,9 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **Test fault:** the disk of the machine `update` was too small for the extra updates. The script went back to the old system correctly.
 - **`desktop` must run alone.** It measures the wall. Beside other machines it failed with **12.0%** of a core behind a full screen. Alone, on the same files: **3.5%**, and 34.3% in view.
 - **Run on this change:** `desktop`, `guard`, `together`, `update`. The other machines were not repeated, because their parts did not change.
+
+## 14. Pass 9, 2026-12-28: a signal at each unlock, for modules
+
+- **Changed:** `nerv-lock` starts `nerv-unlocked.target` after a correct password, also after the plain lock.
+- **Verified:** SEELE's machines `daily` and `never` unlock nine times. The call comes when it should, so the signal works. After the plain lock it is **not tested**. `guard`, `together`, `update` and `desktop` ran again without a fault.
+- **`update` tests more now:** a SEELE folder from before the call becomes the new one, and its key works at once.

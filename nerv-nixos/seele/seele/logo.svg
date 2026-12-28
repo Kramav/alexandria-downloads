@@ -1,4 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 200 200">
-<!-- Our own emblem "Seven stones", not the official SEELE emblem. One color: the slabs tint it. To use your own picture, set seele.logo. -->
-<g fill="#fff"><path d="M12 28H32V62.6L12 28Z" transform="translate(0 0)"/><path d="M40 28H60V111.1L40 76.5Z"/><path d="M68 28H88V159.6L68 125Z"/><path d="M96 28H104V187.3L100 194.2L96 187.3Z"/><path d="M112 28H132V125L112 159.6Z"/><path d="M140 28H160V76.5L140 111.1Z"/><path d="M168 28H188L168 62.6Z"/></g>
-</svg>
+<!-- Our own emblem "Seven eyes", not the official SEELE emblem. One color: the screen tints it. To use your own picture, set seele.logo. -->
+<g fill="none" stroke="#fff" stroke-width="2.6"><path d="M100 197L2 22H198Z"/><path d="M100 181L16 31H184Z"/>
+<path d="M32 49Q48 35.24 64 49Q48 62.76 32 49Z"/><circle cx="48" cy="49" r="5.76"/><circle cx="48" cy="49" r="1.6"/>
+<path d="M67 49Q83 35.24 99 49Q83 62.76 67 49Z"/><circle cx="83" cy="49" r="5.76"/><circle cx="83" cy="49" r="1.6"/>
+<path d="M101 49Q117 35.24 133 49Q117 62.76 101 49Z"/><circle cx="117" cy="49" r="5.76"/><circle cx="117" cy="49" r="1.6"/>
+<path d="M136 49Q152 35.24 168 49Q152 62.76 136 49Z"/><circle cx="152" cy="49" r="5.76"/><circle cx="152" cy="49" r="1.6"/>
+<path d="M56 83Q77 64.94 98 83Q77 101.06 56 83Z"/><circle cx="77" cy="83" r="7.56"/><circle cx="77" cy="83" r="2.1"/>
+<path d="M102 83Q123 64.94 144 83Q123 101.06 102 83Z"/><circle cx="123" cy="83" r="7.56"/><circle cx="123" cy="83" r="2.1"/>
+<path d="M77 125Q100 105.22 123 125Q100 144.78 77 125Z"/><circle cx="100" cy="125" r="8.28"/><circle cx="100" cy="125" r="2.3"/>
+</g></svg>

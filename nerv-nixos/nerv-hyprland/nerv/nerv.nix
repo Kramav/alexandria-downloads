@@ -333,6 +333,8 @@ in
       wants = [ "graphical-session-pre.target" ];
       after = [ "graphical-session-pre.target" ];
     };
+    # nerv-lock starts this again at each unlock, for other modules.
+    systemd.user.targets.nerv-unlocked.description = "The screen was unlocked";
     systemd.user.services = {
       nerv-wall = helper "NERV wall, alarms and key sheet" "${bin}/quickshell -p /etc/nerv/shell/wall.qml";
       nerv-bar = helper "Bar" "${bin}/waybar -c /etc/nerv/waybar/config.json -s ${look}/waybar.css";

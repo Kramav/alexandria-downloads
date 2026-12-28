@@ -2,13 +2,15 @@
 """SEELE: what happened on this computer since you last asked?
 
   seele                      show the report. Saves nothing.
+  seele call                 the same report as a call on your screen. Enter marks it as read.
   seele done                 show the report again and mark it as read
   seele --json               the report for programs. Saves nothing.
   seele at TIME "WORDS"      an appointment. TIME: 23:00, +20m, +2h or "2027-01-15 09:30"
   seele list                 your appointments
   seele cancel NUMBER        remove one
 
-Saved files, all yours to read: ~/.local/state/seele/last.json and appointments.json
+Saved files, all yours to read, in ~/.local/state/seele: last.json (the last hearing),
+appointments.json, and rung.json (when SEELE last called by itself, and why)
 """
 import datetime
 import fcntl
@@ -16,15 +18,20 @@ import html
 import json
 import os
 import re
+import select
+import shutil
 import subprocess
 import sys
 import time
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "seele")
-LAST, DATES = STATE + "/last.json", STATE + "/appointments.json"
+LAST, DATES, RUNG = STATE + "/last.json", STATE + "/appointments.json", STATE + "/rung.json"
+SETTINGS = "/etc/seele/settings.json"
+PAGES = os.environ.get("SEELE_PAGES") or "/etc/seele/shell"
 DAY, GB = 86400, 1e9
-GROWTH = 1 * GB            # a disk that grows less than this is not worth a slab
+GROWTH = 1 * GB            # a disk that grows less than this is not worth a stone
+STONES = 6                 # more do not fit on the screen
 MISSED = 300               # the computer was off at the time, and came back more than this many seconds later
 CRASH, FAILED = "fc2e22bc6ee647b6b90729ab34a250b1", "d9b373ed55a64feb8242e02dbe79a49c"     # from systemd's own list
 
@@ -81,9 +88,15 @@ def some(names, most=6):
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
-def finding(title, detail, who, when=0):
-    """who: "without you", "by you", or "by you or a program" when the computer cannot know."""
-    return {"title": title, "detail": detail, "who": who, "time": when}
+def finding(title, detail, who, when=0, stone=("", ""), look="", say=None):
+    """who: "without you", "by you", or "by you or a program" when the computer cannot know.
+    stone: the two lines on the stone. say: the spoken detail, when it is shorter. look: a command to look further."""
+    return {"title": title, "detail": detail + (f" Look: {look}" if look else ""), "who": who, "time": when,
+            "stone": [t.upper() for t in stone], "say": detail if say is None else say, "look": look}
+
+
+def many(n):
+    return f" ×{n}" if n > 1 else ""
 
 
 # ---------- the journal: crashes and failed services ----------
@@ -150,7 +163,7 @@ def crashes(since, last):
         if not exe or re.match(r"(python|perl|ruby|node|java|bash|sh$|coreutils|busybox|electron)", exe):
             exe = str(r.get("COREDUMP_COMM") or exe or "a program")
         return clean(re.sub(r"^\.(.+?)-wrapped_*$", r"\1", exe), 30)
-    found = [finding(f"{n} crashed {times(len(t))}", f"Last time: {day(max(t))}. Look: coredumpctl list", "without you", max(t))
+    found = [finding(f"{n} crashed {times(len(t))}", f"Last time: {day(max(t))}.", "without you", max(t), (n, "crashed" + many(len(t))), "coredumpctl list")
              for n, t in group(rows, name)]
     return result("Did a program crash?", found, start, since, "No program crashed.", "crash")
 
@@ -165,7 +178,7 @@ def failures(since, last):
         # A crashed window has a new number each time: app-firefox@1234abcd.service
         unit = re.sub(r"@[0-9a-f]{8,}(?=\.)", "", unit)
         return "--user " if r.get("USER_UNIT") else "", clean(re.sub(r"\.service$", "", unit), 40)
-    found = [finding(f"{n} failed {times(len(t))}", f"Last time: {day(max(t))}. Look: systemctl {scope}status {n}", "without you", max(t))
+    found = [finding(f"{n} failed {times(len(t))}", f"Last time: {day(max(t))}.", "without you", max(t), (n, "failed" + many(len(t))), f"systemctl {scope}status {n}")
              for (scope, n), t in group(rows, name)]
     return result("Did a service fail?", found, start, since, "No service failed.", "failed service")
 
@@ -198,7 +211,8 @@ def growth(since, last):
     if not old:
         return {"question": question, "state": "first", "text": "Disks are measured from now on."}, []
     more = {w: now[w] - old[w] for w in now if w in old and now[w] - old[w] >= GROWTH}
-    found = [finding(f"Disk {clean(w, 30)} grew by {n / GB:.0f} GB", f"{now[w] / GB:.0f} GB are in use now.", "by you or a program")
+    found = [finding(f"Disk {clean(w, 30)} grew by {n / GB:.0f} GB", f"{now[w] / GB:.0f} GB are in use now.", "by you or a program",
+                     stone=(f"disk {clean(w, 30)}", f"+{n / GB:.0f} GB"))
              for w, n in sorted(more.items(), key=lambda x: -x[1])]
     return {"question": question, "state": "found" if found else "clear", "text": "No disk grew by 1 GB or more."}, found
 
@@ -240,7 +254,9 @@ def starts(since, last):
         if new:
             one = len(new) == 1
             found.append(finding(f"{new[0]} starts by itself now" if one else f"{len(new)} new things start by themselves",
-                                 f"{place}." if one else f"{place}: {some(new)}.", by))
+                                 f"{place}." if one else f"{place}: {some(new)}.", by,
+                                 stone=(new[0], "self-start") if one else (f"{len(new)} new", "self-starts"),
+                                 say=f"{place}." if one else f"{place}: {some(new, 2)}."))
     return {"question": question, "state": "found" if found else "clear", "text": "Nothing new starts by itself."}, found
 
 
@@ -300,12 +316,13 @@ def changes(since, last):
             continue
         if old is None or not os.path.exists(old):
             state, text = "partly", ("The older version was deleted" if old else "There is no older version") + ", so nothing can be compared."
-            detail = "The difference is not known."
+            detail = say = "The difference is not known."
         else:
             fresh, changed, gone = compare(old, now[name])
-            parts = [f"{word}: {some(names)}." for word, names in (("New", fresh), ("Updated", changed), ("Removed", gone)) if names]
-            detail = " ".join(parts) or "The same packages, other settings."
-        found.append(finding(f"{title} changed" + (f" {times(len(recent))}" if recent else ""), detail, "by you", max(recent, default=0)))
+            groups = [(word, names) for word, names in (("New", fresh), ("Updated", changed), ("Removed", gone)) if names]
+            detail, say = (" ".join(f"{word}: {some(names, most)}." for word, names in groups) or "The same packages, other settings." for most in (6, 2))
+        found.append(finding(f"{title} changed" + (f" {times(len(recent))}" if recent else ""), detail, "by you", max(recent, default=0),
+                             ({"system": "system", "profile": "packages"}.get(name, "home"), "changed" + many(len(recent))), say=say))
     return {"question": question, "state": "partly" if state == "partly" else "found" if found else "clear", "text": text}, found
 
 
@@ -342,11 +359,68 @@ def report():
             state["text"] = ""             # the findings say it
         checks.append({"id": ident, **state})
         found += more
-    missed = [finding(clean(a["text"], 120), f"Appointment for {day(a['when'])}. The computer was off.", "by you", a["when"])
-              for a in load(DATES, []) if a.get("missed")]
+    missed = [finding(clean(a["text"], 120), f"Appointment for {day(a['when'])}. " + ("You did not answer." if a.get("rang") else "The computer was off."),
+                      "by you", a["when"], ("appointment", "missed")) for a in load(DATES, []) if a.get("missed")]
     found.sort(key=lambda f: (ORDER.get(f["who"], 0), -f["time"]))
     return {"since": since, "now": now, "first": first, "findings": missed + found, "checks": checks, "baseline": baseline,
             "clear": not missed and not found and all(c["state"] == "clear" for c in checks)}
+
+
+# ---------- the call: the same report in SEELE's words ----------
+
+ORDERS = {"without you": "Not by your order.", "by you": "By your order.",
+          "by you or a program": "By your order, or by a program. We do not know which."}
+GAPS = {"crashes": "crashes", "services": "services", "disks": "disks", "starts": "self-starts", "changes": "changes"}
+WORDS = "no one two three four five six seven eight nine ten eleven twelve".split()
+
+
+def word(n):
+    return WORDS[n] if n < len(WORDS) else str(n)
+
+
+def full(text):
+    """A sentence of its own: with a full stop at the end."""
+    return text if text.endswith((".", "!", "?", "…")) else text + "."
+
+
+def speech(rep):
+    """What the screen shows. Every sentence is made here from the report, so that the drawing invents nothing."""
+    stones = []
+    for f in rep["findings"]:
+        gone = f["stone"][0] == "APPOINTMENT"        # "by your order" would sound false for a missed one
+        stones.append({"lines": f["stone"], "say": " ".join([full(f["title"]), f["say"]] + ([] if gone else [ORDERS[f["who"]]])),
+                       "look": f["look"], "dark": False})
+    gaps = []
+    for c in rep["checks"]:
+        if c["state"] in ("partly", "unreadable", "first"):
+            line, tail = {"partly": ("partly known", f"{full(c['text'])} We do not know all."),
+                          "unreadable": ("not readable", f"We do not know. {full(c['text'])}"),
+                          "first": ("unknown yet", f"We cannot know yet. {full(c['text'])}")}[c["state"]]
+            gaps.append({"lines": [GAPS[c["id"]].upper(), line.upper()], "say": f"{c['question']} {tail}", "look": "", "dark": True})
+    n, missing, more = len(stones), len(gaps), 0
+    if n + missing > STONES:
+        if missing > 1:
+            names = ", ".join(g["lines"][0].lower() for g in gaps)
+            gaps = [{"lines": [f"{missing} CHECKS", "INCOMPLETE"], "say": f"We do not know everything about: {names}.", "look": "", "dark": True}]
+        room = STONES - len(gaps)
+        more = max(0, n - room)
+        stones = stones[:room]
+    since = day(rep["since"])
+    say = ["This is the first hearing. We look back seven days."] if rep["first"] else []
+    start = "" if rep["first"] else f"Since {since}, "
+    if n:
+        say.append(f"{start}{'one thing has' if n == 1 else word(n) + ' things have'} happened. You will hear {'it' if n == 1 else 'them'}.")
+    elif gaps:
+        say.append(f"{start}we found nothing.")
+    if missing:
+        say.append(f"{'But one' if not n and missing == 1 else 'But ' + word(missing) if not n else word(missing)} "
+                   f"{'answer is' if missing == 1 else 'answers are'} missing.")
+    if more:
+        say.append(f"{word(more)} more {'stands' if more == 1 else 'stand'} in the written report.")
+    if rep["clear"]:
+        say = ["All is well. Five questions, five answers."]
+    return {"count": n, "since": since, "opening": " ".join(t[0].upper() + t[1:] for t in say), "stones": stones + gaps, "more": more,
+            "facts": " ".join(c["text"] for c in rep["checks"]) if rep["clear"] else ""}
 
 
 LOOK = {"r": "\033[1;38;2;255;64;48m", "d": "\033[38;2;200;60;50m", "w": "\033[0m"} if sys.stdout.isatty() else dict.fromkeys("rdw", "")
@@ -359,7 +433,7 @@ def show(rep):
     if rep["first"]:
         print("First hearing: it looks back 7 days.")
     print()
-    for i, f in enumerate(rep["findings"], 1):
+    for i, f in enumerate(rep["findings"], 2):        # 01 is the chairman, as on the screen
         print(f"{r}{i:02}  {f['title']}{w}\n    {f['detail']}\n    {d}{f['who'].capitalize()}{w}\n")
     if rep["clear"]:
         print(f"{r}ALL CLEAR{w}\n")
@@ -371,12 +445,25 @@ def show(rep):
     print()
 
 
-def mark(rep):
+def mark(baseline):
     """Everything up to this report is read. What happened while you were reading is not lost."""
-    save(LAST, rep["baseline"])
+    save(LAST, baseline)
     with appointments() as a:
-        a.rows = [x for x in a.rows if not x.get("missed")]
+        a.rows = [x for x in a.rows if not x.get("missed") or x["missed"] > baseline["time"]]
     print(f"Marked as read. Saved: {LAST}")
+
+
+def from_page():
+    """What the call page hands back: the exact data that it received."""
+    try:
+        data = json.loads(sys.stdin.readline())
+        if isinstance(data, dict) and data.get("rang"):
+            return data
+        if isinstance(data, dict) and isinstance(data.get("time"), (int, float)) and data["time"] <= time.time():
+            return data
+    except ValueError:
+        pass
+    sys.exit("The call page sent damaged data.")
 
 
 def window():
@@ -395,7 +482,7 @@ def window():
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
     print()
     if key in (b"\r", b"\n"):
-        mark(rep)
+        mark(rep["baseline"])
 
 
 # ---------- appointments ----------
@@ -437,7 +524,7 @@ def moment(text):
 
 def arm(again=0):
     """One timer for the next appointment. `again`: try once more after this many seconds."""
-    rows = [a["when"] for a in load(DATES, []) if not a.get("missed")]
+    rows = [a["when"] for a in load(DATES, []) if not a.get("missed") and not a.get("rang")]
     subprocess.run(["systemctl", "--user", "stop", "seele-next.timer"], capture_output=True)
     if not rows:
         return True
@@ -454,8 +541,8 @@ def login():
     """Runs when your desktop starts. What came due while the computer was off goes to the next hearing."""
     with appointments() as a:
         for row in a.rows:
-            if row["when"] < time.time() - MISSED:
-                row["missed"] = True
+            if row.get("rang") or row["when"] < time.time() - MISSED:
+                row["missed"] = row.get("missed") or time.time()
     arm()
 
 
@@ -484,11 +571,32 @@ def busy():
     return ""
 
 
+def strips():
+    """Can this desktop show a strip that takes no keyboard and no click?"""
+    return any(os.environ.get(v) for v in ("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIRI_SOCKET")) and os.path.exists(PAGES + "/ring.qml")
+
+
+def ringing():
+    return next((a for a in load(DATES, []) if a.get("rang") and not a.get("missed")), None)
+
+
+def service(verb, name):
+    return subprocess.run(["systemctl", "--user", verb, name], capture_output=True).returncode == 0
+
+
 def due():
-    if not any(a["when"] <= time.time() for a in load(DATES, []) if not a.get("missed")):
+    new = [a for a in load(DATES, []) if a["when"] <= time.time() and not a.get("missed") and not a.get("rang")]
+    if not new:
         return arm()
     if busy():
         return arm(again=20)
+    if strips():
+        with appointments() as a:
+            for row in a.rows:
+                if row["when"] <= time.time() and not row.get("missed"):
+                    row["rang"] = True
+        service("restart", "seele-ring.service")
+        return arm(again=60)
     with appointments() as a:
         for row in [x for x in a.rows if x["when"] <= time.time() and not x.get("missed")]:
             body = f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}   {html.escape(clean(row['text'], 200))}"
@@ -500,18 +608,116 @@ def due():
     return arm(again=60)
 
 
+# ---------- the pages ----------
+
+def page(name, **env):
+    """Start a page. Gives back the program, or None when it does not come to the screen."""
+    if not (os.environ.get("WAYLAND_DISPLAY") and shutil.which("quickshell") and os.path.exists(f"{PAGES}/{name}.qml")):
+        return None
+    try:
+        for m in json.loads(run("hyprctl", "-j", "monitors")) if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else []:
+            if m.get("focused"):
+                env["SEELE_SCREEN"] = m["name"]
+    except (Unreadable, ValueError):
+        pass
+    p = subprocess.Popen(["quickshell", "-p", f"{PAGES}/{name}.qml"], env={**os.environ, **env},
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
+    end, seen = time.time() + 20, []
+    while time.time() < end:
+        if select.select([p.stdout], [], [], 0.5)[0]:
+            line = p.stdout.readline()
+            seen.append(line)
+            if "SEELE ready" in line:
+                return p
+            if not line:
+                break
+    p.kill()
+    p.wait()
+    print(f"The page {name} did not start:\n{''.join(seen[-15:])}", file=sys.stderr)
+    return None
+
+
+def finish(p):
+    for line in p.stdout:              # an unread pipe would stop the page
+        if "SEELE" in line or "rror" in line:
+            print(line, end="", file=sys.stderr)
+    return p.wait()
+
+
+def call():
+    """For the key: the call on the screen. When it cannot be drawn, the same report as text."""
+    run_dir = os.environ.get("XDG_RUNTIME_DIR") or STATE
+    lock = open(run_dir + "/seele-call.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return                         # a call is on the screen already
+    row = ringing()
+    service("stop", "seele-ring.service")
+    p = page("call", **({"SEELE_DATE": json.dumps({"text": clean(row["text"], 200), "time": f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}",
+                                                  "row": row})} if row else {}))
+    if p:
+        finish(p)
+    elif sys.stdin.isatty():
+        window()
+    elif shutil.which("kitty"):
+        subprocess.run(["kitty", "--class", "nerv-float", "-o", "background_opacity=0.95", "seele", "window"])
+    if ringing():                      # another one waits, or you did not close this one
+        service("start", "seele-ring.service")
+
+
+def ring():
+    """The strip: an appointment stays, a call of SEELE leaves after 12 seconds."""
+    row = ringing()
+    p = page("ring", **({"SEELE_DATE": json.dumps({"text": clean(row["text"], 200), "time": f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}"})} if row else {}))
+    if p:
+        finish(p)
+
+
+def answered():
+    """You closed an appointment on the call page. Only now it is done."""
+    gone = from_page()
+    with appointments() as a:
+        a.rows = [x for x in a.rows if not (x["when"] == gone.get("when") and x["text"] == gone.get("text"))]
+
+
+def check():
+    """After you log in or unlock: may SEELE call? At most once a day, and only for something new that you did not do."""
+    if not load(SETTINGS, {}).get("calls", True) or not strips():
+        return
+    old, today = load(RUNG, {}), datetime.date.today().isoformat()
+    if old.get("day") == today:
+        return
+    time.sleep(6)                      # your desktop first
+    if busy() or ringing():
+        return
+    rep = report()
+    known, since = old.get("known") or [], old.get("time") or 0
+    # A thing with a time is new when it happened after the last call. A thing without a time is new when its name is.
+    new = [f for f in rep["findings"] if f["who"] != "by you" and (f["time"] > since if f["time"] else f["stone"][0] not in known)]
+    if not new or busy():
+        return
+    save(RUNG, {"day": today, "time": rep["now"], "known": [f["stone"][0] for f in rep["findings"] if not f["time"]]})
+    service("restart", "seele-ring.service")
+
+
 def main(argv):
     what, rest = (argv[0] if argv else "report"), argv[1:]
     if what == "report" and not rest:
         show(report())
     elif what == "--json" and not rest:
-        print(json.dumps(report(), indent=1))
+        rep = report()
+        print(json.dumps({**rep, "speech": speech(rep)}, indent=1))
     elif what == "done" and not rest:
         rep = report()
         show(rep)
-        mark(rep)
+        mark(rep["baseline"])
     elif what == "window" and not rest:
         window()
+    elif what == "call" and not rest:
+        call()
+    elif what == "read" and not rest:                    # for the call page
+        mark(from_page())
     elif what == "at" and len(rest) >= 2:
         t, words = moment(rest[0]), clean(" ".join(rest[1:]).strip(), 200)
         if not words:
@@ -523,7 +729,7 @@ def main(argv):
     elif what == "list" and not rest:
         rows = load(DATES, [])
         for i, a in enumerate(rows, 1):
-            print(f"{i}   {day(a['when'])}   {clean(a['text'], 200)}" + ("   (missed)" if a.get("missed") else ""))
+            print(f"{i}   {day(a['when'])}   {clean(a['text'], 200)}" + ("   (missed)" if a.get("missed") else "   (ringing)" if a.get("rang") else ""))
         if not rows:
             print("No appointments.")
     elif what == "cancel" and len(rest) == 1 and rest[0].isdigit():
@@ -533,8 +739,8 @@ def main(argv):
             gone = a.rows.pop(int(rest[0]) - 1)
         print(f"Removed: {day(gone['when'])}   {clean(gone['text'], 200)}")
         arm()
-    elif what in ("login", "due") and not rest:          # for the services in seele.nix
-        login() if what == "login" else due()
+    elif what in ("login", "due", "ring", "check", "answered") and not rest:      # for the services in seele.nix and the call page
+        {"login": login, "due": due, "ring": ring, "check": check, "answered": answered}[what]()
     else:
         print(__doc__.strip())
         return 0 if what in ("-h", "--help", "help") else 2
@@ -542,4 +748,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as e:               # a full disk, a folder without the right to write
+        sys.exit(f"{e.strerror}: {(e.filename or '').replace(HOME, '~')}")

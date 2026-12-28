@@ -459,7 +459,7 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 
 ## 11. What it unlocks
 
-- **A council that remembers:** the separate module [SEELE](../seele/README.md) adds **Super+S**, which tells you what happened since you last asked. Any module can add a key like this: NERV reads each file in `/etc/nerv-add/` that ends in `.lua`.
+- **A council that remembers:** the separate module [SEELE](../seele/README.md) adds **Super+S**, a staged call that tells you what happened since you last asked. Any module can add a key like this: NERV reads each file in `/etc/nerv-add/` that ends in `.lua`. A service of a module can also wait for `nerv-unlocked.target`, which starts at each unlock.
 - **A security workstation with this face:** add [kali.nix](../nixos-kali-workstation/README.md). The Shield cells then show its firewall and Tor.
 - **Your own panels:** each shape is a small file in `nerv/shell/kit/`. Add a reading to `nerv/bin/nerv-sense`, then draw it with `Cluster` or `Cell` in `Wall.qml`.
 - **A third look:** add a JSON file in `nerv/themes/`, and its name in `nerv.nix`, `nerv-ctl` and `Look.qml`.

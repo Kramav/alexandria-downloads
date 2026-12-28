@@ -5,7 +5,10 @@
 stop=/var/lib/nerv/locked
 : > "$stop"
 trap 'rm -f "$stop"' EXIT
-quickshell -p /etc/nerv/shell/lock.qml && exit 0
+# Other modules can wait for this, for example SEELE.
+opened() { systemctl --user --no-block restart nerv-unlocked.target; exit 0; }
+quickshell -p /etc/nerv/shell/lock.qml && opened
 # The NERV lock stopped without a correct password. Hyprland keeps the screen locked,
 # and the plain lock takes its place.
 while ! hyprlock --config "${XDG_STATE_HOME:-$HOME/.local/state}/nerv/look/hyprlock.conf"; do sleep 1; done
+opened

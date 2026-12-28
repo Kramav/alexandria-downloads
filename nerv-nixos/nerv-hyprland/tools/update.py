@@ -78,7 +78,7 @@ with subtest("files changed by hand are found, and --force replaces them"):
     assert update("v3", "--force")[0] == 0
     machine.succeed("grep -q 'marker three' /etc/nerv/hypr/hyprland.lua; grep -q -- '-- mine' /home/alice/.local/state/nerv/backup/nerv/hypr/hyprland.lua")
 with subtest("SEELE is renewed when you have it, and the end names what changed"):
-    machine.succeed(f"cp -r /tmp/v3/nerv-nixos/seele/seele {C}/seele; sed -i 's|./nerv/nerv.nix|./nerv/nerv.nix ./seele/seele.nix|; s|nerv = {{|seele.enable = true; nerv = {{|' {C}/configuration.nix")
+    machine.succeed(f"cp -r /tmp/v3/nerv-nixos/seele/seele {C}/seele; rm -r {C}/seele/shell {C}/seele/font; sed -i 's|./nerv/nerv.nix|./nerv/nerv.nix ./seele/seele.nix|; s|nerv = {{|seele.enable = true; nerv = {{|' {C}/configuration.nix")
     pack("s1")
     machine.succeed("cp -r /tmp/v3/nerv-nixos/nerv-hyprland/nerv/. /tmp/s1/nerv-nixos/nerv-hyprland/nerv/; tar czf /tmp/s1.tar.gz -C /tmp/s1 nerv-nixos")
     status, out = update("s1")                    # only seele/ and kali.nix are different
@@ -86,6 +86,10 @@ with subtest("SEELE is renewed when you have it, and the end names what changed"
     listed = out.split("Changed programs")[1]
     assert "unit-" not in listed and "etc-" not in listed and not re.search(r"^  [0-9a-z]{32}", listed, re.M), listed
     machine.succeed(f"tail -n 1 {C}/seele/seele.nix | grep -q s1; tail -n 1 /home/alice/.local/state/nerv/backup/seele/seele.nix | grep -q v3; ls /etc/nerv-add/seele.lua")
+    # The old folder had no pages and no font. The update brings them, and the key works without a new login.
+    machine.succeed(f"ls {C}/seele/shell/call.qml {C}/seele/font/Archivo.ttf /etc/seele/shell/call.qml")
+    machine.send_key("meta_l-s"); machine.wait_until_succeeds(user("quickshell ipc -p /etc/seele/shell/call.qml call seele state") + " | grep -q read", timeout=60)
+    machine.sleep(1); machine.screenshot("seele-after-update"); machine.send_key("esc")
     pack("sbad"); machine.succeed("echo 'not Nix {' >> /tmp/sbad/nerv-nixos/seele/seele/seele.nix; tar czf /tmp/sbad.tar.gz -C /tmp/sbad nerv-nixos")
     before = files()
     assert update("sbad", "--force")[0] == 1 and files() == before
