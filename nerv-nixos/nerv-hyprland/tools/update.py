@@ -3,15 +3,17 @@ start_all()
 sign_in()
 C = "/etc/nixos"
 # An update replaces /etc, so the test files move out of it first.
-machine.succeed("mkdir -p /root/src && cp -rL /etc/nerv-new /etc/nerv-manifest.py /etc/nerv-config.nix /root/src/")
+machine.succeed("mkdir -p /root/src && cp -rL /etc/nerv-new /etc/nerv-manifest.py /etc/nerv-config.nix /root/src/; mkdir -p /root/src/seele; cp -rL /etc/seele-new /root/src/seele/seele; chmod -R u+w /root/src/seele")
 
-def pack(name, change="true", manifest=True):
+def pack(name, change="true", manifest=True, seele=True):
     """Make a download like the public one, with one change inside nerv/."""
     d = f"/tmp/{name}"
     n = f"{d}/nerv-nixos/nerv-hyprland"
     machine.succeed(f"rm -rf {d}; mkdir -p {n}/tools {d}/nerv-nixos/nixos-kali-workstation/config")
     machine.succeed(f"cp -rL /root/src/nerv-new {n}/nerv; chmod -R u+w {n}/nerv; cp -L /root/src/nerv-manifest.py {n}/tools/manifest.py")
     machine.succeed(f"echo '{{ }} # kali {name}' > {d}/nerv-nixos/nixos-kali-workstation/config/kali.nix")
+    if seele:
+        machine.succeed(f"cp -rL /root/src/seele {d}/nerv-nixos/; echo '# {name}' >> {d}/nerv-nixos/seele/seele/seele.nix")
     machine.succeed(f"cd {n}/nerv && {change}")
     if manifest:
         machine.succeed(f"python3 {n}/tools/manifest.py")
@@ -64,6 +66,8 @@ with subtest("a good update"):
     desktop_ready()
     assert machine.succeed("systemctl --user -M alice@ show -P MainPID nerv-wall") != wall, "the wall still shows the old files"
     machine.screenshot("after-update"); clean()
+    machine.fail(f"ls {C}/seele")            # never added by itself
+    assert "No program changed" in out or "Changed programs" in out, out
     assert "newest version" in update("v2")[1]
 with subtest("files changed by hand are found, and --force replaces them"):
     pack("v3", mark.format("three"))
@@ -73,6 +77,21 @@ with subtest("files changed by hand are found, and --force replaces them"):
     assert status == 1 and "hypr/hyprland.lua" in out and files() == before, out
     assert update("v3", "--force")[0] == 0
     machine.succeed("grep -q 'marker three' /etc/nerv/hypr/hyprland.lua; grep -q -- '-- mine' /home/alice/.local/state/nerv/backup/nerv/hypr/hyprland.lua")
+with subtest("SEELE is renewed when you have it, and the end names what changed"):
+    machine.succeed(f"cp -r /tmp/v3/nerv-nixos/seele/seele {C}/seele; sed -i 's|./nerv/nerv.nix|./nerv/nerv.nix ./seele/seele.nix|; s|nerv = {{|seele.enable = true; nerv = {{|' {C}/configuration.nix")
+    pack("s1")
+    machine.succeed("cp -r /tmp/v3/nerv-nixos/nerv-hyprland/nerv/. /tmp/s1/nerv-nixos/nerv-hyprland/nerv/; tar czf /tmp/s1.tar.gz -C /tmp/s1 nerv-nixos")
+    status, out = update("s1")                    # only seele/ and kali.nix are different
+    assert status == 0 and "Changed programs" in out and "  seele: " in out, out
+    listed = out.split("Changed programs")[1]
+    assert "unit-" not in listed and "etc-" not in listed and not re.search(r"^  [0-9a-z]{32}", listed, re.M), listed
+    machine.succeed(f"tail -n 1 {C}/seele/seele.nix | grep -q s1; tail -n 1 /home/alice/.local/state/nerv/backup/seele/seele.nix | grep -q v3; ls /etc/nerv-add/seele.lua")
+    pack("sbad"); machine.succeed("echo 'not Nix {' >> /tmp/sbad/nerv-nixos/seele/seele/seele.nix; tar czf /tmp/sbad.tar.gz -C /tmp/sbad nerv-nixos")
+    before = files()
+    assert update("sbad", "--force")[0] == 1 and files() == before
+    pack("old", seele=False)                       # a download without SEELE leaves yours alone
+    assert update("old", "--force")[0] == 0
+    machine.succeed(f"tail -n 1 {C}/seele/seele.nix | grep -q s1")
 def add(nix):
     """A change that puts one more line into the settings of nerv.nix."""
     return f"python3 -c {shlex.quote(f'p="nerv.nix"; s=open(p).read(); a="  config = mkIf cfg.enable {{"; assert s.count(a) == 1; open(p, "w").write(s.replace(a, a + {nix!r}))')}"

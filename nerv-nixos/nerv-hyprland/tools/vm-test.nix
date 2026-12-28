@@ -110,7 +110,7 @@ in
     ({ lib, ... }: {
       virtualisation = {
         memorySize = lib.mkForce 6144;
-        diskSize = lib.mkForce 12288;
+        diskSize = lib.mkForce 24576;
         writableStore = true;
         writableStoreUseTmpfs = false;
       };
@@ -120,6 +120,7 @@ in
       nix.settings.substituters = lib.mkForce [ "https://cache.nixos.org" ];
       environment.systemPackages = [ pkgs.git ];
       environment.etc."nerv-new".source = ../nerv;
+      environment.etc."seele-new".source = ../../seele/seele;
       environment.etc."nerv-manifest.py".source = ./manifest.py;
       environment.etc."nerv-config.nix".source = ./update-config.nix;
     })

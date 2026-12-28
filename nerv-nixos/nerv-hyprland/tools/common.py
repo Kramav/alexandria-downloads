@@ -1,5 +1,6 @@
 # Helpers for every test. vm-test.nix puts this file in front of the others.
 import json
+import re
 import shlex
 import time
 

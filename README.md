@@ -14,6 +14,18 @@ Run it from any folder. It makes the folder `~/nerv-nixos` in your home folder. 
 
 [Start page and files](nerv-nixos/README.md) · [.zip for Windows](https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.zip)
 
+## SEELE: what happened on this computer since you last asked?
+
+One command for NixOS that names crashed programs, failed services, disks that fill up, new things that start by themselves, and your own updates. It also keeps appointments. Works on every NixOS desktop.
+
+```bash
+curl -L https://github.com/Kramav/alexandria-downloads/releases/download/seele/seele.tar.gz | tar xz -C ~
+```
+
+Run it from any folder. It makes the folder `~/seele` in your home folder. Then follow the start page.
+
+[Start page and files](seele/README.md) · [.zip for Windows](https://github.com/Kramav/alexandria-downloads/releases/download/seele/seele.zip)
+
 ---
 
 These files are generated. Changes made here are overwritten by the next update.

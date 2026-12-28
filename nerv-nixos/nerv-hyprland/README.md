@@ -204,7 +204,8 @@ nerv-update
 
 It downloads the newest files, builds them in a copy, and switches only if the build works. Then the wall and the bar start again with the new files. Your open windows stay.
 
-- **Never changed:** `/etc/nixos/configuration.nix` and `~/.config/nerv/user.lua`. If you use `kali.nix`, it is updated too.
+- **Never changed:** `/etc/nixos/configuration.nix` and `~/.config/nerv/user.lua`. If you use `kali.nix` or [SEELE](../seele/README.md), they are updated too.
+- **At the end** you see which programs changed, with the old and the new version. ∅ means "not there", ε means "no version number".
 - **If something fails,** nothing changes, and the last line says why. The replaced files are kept in `~/.local/state/nerv/backup`.
 - **You changed a file inside `/etc/nixos/nerv` by hand?** The command stops and names it. Your own colors belong in `configuration.nix` (section 9), where an update keeps them. `nerv-update --force` replaces the files anyway.
 - `nerv-update --check` only tells you whether there is something new.
@@ -458,6 +459,7 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 
 ## 11. What it unlocks
 
+- **A council that remembers:** the separate module [SEELE](../seele/README.md) adds **Super+S**, which tells you what happened since you last asked. Any module can add a key like this: NERV reads each file in `/etc/nerv-add/` that ends in `.lua`.
 - **A security workstation with this face:** add [kali.nix](../nixos-kali-workstation/README.md). The Shield cells then show its firewall and Tor.
 - **Your own panels:** each shape is a small file in `nerv/shell/kit/`. Add a reading to `nerv/bin/nerv-sense`, then draw it with `Cluster` or `Cell` in `Wall.qml`.
 - **A third look:** add a JSON file in `nerv/themes/`, and its name in `nerv.nix`, `nerv-ctl` and `Look.qml`.

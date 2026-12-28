@@ -185,3 +185,14 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 **Final run:** all eleven machines and `update` pass on the released files (`desktop` and `update` alone).
 
 **SEELE:** declined by the user; no code was written.
+
+**Public download:** refreshed from commit `41c0c1f` and downloaded again. All files match the commit; only links in the four guides and logs are rewritten. The checksum list has no failure.
+
+## 13. Pass 8, 2026-12-27: a hook for separate modules, and what an update changed
+
+- **Verified:** NERV loads every `/etc/nerv-add/*.lua`. A broken file there is left out, and the file after it still works. The tests are in the log of [SEELE](../seele/verification-log.md).
+- **Verified in `update`:** SEELE is renewed only if you have it. A SEELE that does not build changes nothing. A download without SEELE leaves yours alone. The end of an update names the changed programs.
+- **Faults found and fixed:** the change list held store numbers and service files; it names programs only now. By reading: a list of more than 40 lines could have ended the command with an error after a good update.
+- **Test fault:** the disk of the machine `update` was too small for the extra updates. The script went back to the old system correctly.
+- **`desktop` must run alone.** It measures the wall. Beside other machines it failed with **12.0%** of a core behind a full screen. Alone, on the same files: **3.5%**, and 34.3% in view.
+- **Run on this change:** `desktop`, `guard`, `together`, `update`. The other machines were not repeated, because their parts did not change.

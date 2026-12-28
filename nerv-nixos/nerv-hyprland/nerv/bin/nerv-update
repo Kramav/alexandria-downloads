@@ -38,12 +38,16 @@ mkdir "$tmp/new"
 tar xzf "$tmp/new.tar.gz" -C "$tmp/new" 2>/dev/null || stop "The download is damaged. Nothing was changed."
 new=$tmp/new/nerv-nixos/nerv-hyprland/nerv
 newkali=$tmp/new/nerv-nixos/nixos-kali-workstation/config/kali.nix
+newseele=$tmp/new/nerv-nixos/seele/seele
 (cd "$new" 2>/dev/null && sha256sum -c --quiet files.sha256 >/dev/null 2>&1) || stop "The download is not complete. Nothing was changed."
 
 # --- 2. What is different? ---
 kali=
 if [ -e "$conf/kali.nix" ] && ! cmp -s "$conf/kali.nix" "$newkali"; then kali=yes; fi
-if [ -z "$kali" ] && diff -r "$conf/nerv" "$new" >/dev/null 2>&1; then say "You have the newest version."; exit 0; fi
+# SEELE is a separate module. It is renewed only if you have it.
+seele=
+if [ -e "$conf/seele/seele.nix" ] && [ -e "$newseele/seele.nix" ] && ! diff -r "$conf/seele" "$newseele" >/dev/null 2>&1; then seele=yes; fi
+if [ -z "$kali$seele" ] && diff -r "$conf/nerv" "$new" >/dev/null 2>&1; then say "You have the newest version."; exit 0; fi
 if [ "$mode" = --check ]; then say "There is an update. Run: nerv-update"; exit 0; fi
 
 if [ -e "$conf/nerv/files.sha256" ]; then
@@ -64,10 +68,12 @@ put_in() {    # put the new files into a configuration folder
   sudo rm -rf "$1/nerv"
   sudo cp -r "$new" "$1/nerv"
   if [ -n "$kali" ]; then sudo cp "$newkali" "$1/kali.nix"; fi
+  if [ -n "$seele" ]; then sudo rm -rf "$1/seele"; sudo cp -r "$newseele" "$1/seele"; fi
   if [ -e "$1/.git" ] && command -v git >/dev/null; then
     # Flakes in Git see only files that Git knows.
     sudo git -c safe.directory="$1" -C "$1" add -A nerv
     if [ -n "$kali" ]; then sudo git -c safe.directory="$1" -C "$1" add kali.nix; fi
+    if [ -n "$seele" ]; then sudo git -c safe.directory="$1" -C "$1" add -A seele; fi
   fi
 }
 say "Building. Your running system does not change yet"
@@ -83,6 +89,7 @@ rm -rf "$backup"
 mkdir -p "$backup"
 cp -r "$conf/nerv" "$backup/nerv"
 if [ -n "$kali" ]; then cp "$conf/kali.nix" "$backup/kali.nix"; fi
+if [ -n "$seele" ]; then cp -r "$conf/seele" "$backup/seele"; fi
 put_in "$conf"
 say "Switching"
 running() { readlink -f /run/current-system; }
@@ -97,6 +104,7 @@ if ! rebuild switch "$conf"; then
     sudo rm -rf "$conf/nerv"
     sudo cp -r "$backup/nerv" "$conf/nerv"
     if [ -n "$kali" ]; then sudo cp "$backup/kali.nix" "$conf/kali.nix"; fi
+    if [ -n "$seele" ]; then sudo rm -rf "$conf/seele"; sudo cp -r "$backup/seele" "$conf/seele"; fi
     if [ "$(chosen)" != "$listed" ]; then sudo nix-env --profile /nix/var/nix/profiles/system --rollback; fi
     stop "The switch failed. You still have the old system, and the old files are back in $conf."
   fi
@@ -108,5 +116,14 @@ if systemctl --user is-active -q nerv-session.target 2>/dev/null; then
   systemctl --user try-restart nerv-wall nerv-bar swaync nerv-osd || true
   hyprctl reload >/dev/null 2>&1 || true
 fi
+# Programs only: no service files, no settings, no names that are only a store number.
+changed=$(nix --extra-experimental-features nix-command store diff-closures "$before" "$(running)" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' |
+  grep -vE '^((unit|etc)-|[0-9a-z]{32}[-:]|[^ ]+\.(service|socket|timer|mount|target|conf|json|rules|sh): )') || true
+if [ -n "$changed" ]; then
+  say "Changed programs (∅ = not there, ε = no version number):"
+  printf '%s\n' "$changed" | sed -n '1,40s/^/  /p'
+  more=$(($(printf '%s\n' "$changed" | wc -l) - 40))
+  if [ "$more" -gt 0 ]; then echo "  and $more more"; fi
+else say "No program changed, only files and settings."; fi
 say "Done. The old files are in $backup"
 say "Boot menu, start-up picture and login screen change at the next restart."

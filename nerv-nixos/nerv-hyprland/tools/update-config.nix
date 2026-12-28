@@ -16,7 +16,7 @@
   nixpkgs.hostPlatform = "x86_64-linux";
   environment.systemPackages = [ pkgs.git ];
   virtualisation = {
-    memorySize = 6144; cores = 4; diskSize = 12288; writableStore = true; writableStoreUseTmpfs = false;
+    memorySize = 6144; cores = 4; diskSize = 24576; writableStore = true; writableStoreUseTmpfs = false;
     qemu.options = [ "-vga none" "-device virtio-gpu-pci,xres=1920,yres=1080" ];
   };
   system.stateVersion = lib.trivial.release;

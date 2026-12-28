@@ -144,4 +144,12 @@ for k, cmd in pairs({
     XF86AudioNext = "playerctl next", XF86AudioPrev = "playerctl previous", XF86AudioPlay = "playerctl play-pause", XF86AudioPause = "playerctl play-pause",
 }) do hl.bind(k, hl.dsp.exec_cmd(cmd), { locked = true, repeating = cmd:find("raise") ~= nil or cmd:find("lower") ~= nil }) end
 
+-- Separate modules, such as seele.nix, put their keys in /etc/nerv-add. A broken file there is left out.
+local names = io.popen("ls /etc/nerv-add/*.lua 2>/dev/null")
+for file in names and names:lines() or function() end do
+    local good, why = pcall(dofile, file)
+    if not good then print("NERV: " .. file .. " is left out: " .. tostring(why)) end
+end
+if names then names:close() end
+
 if exists(home .. "/.config/nerv/user.lua") then dofile(home .. "/.config/nerv/user.lua") end

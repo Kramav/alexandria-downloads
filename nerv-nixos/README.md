@@ -26,7 +26,7 @@ Check it:
 ls ~/nerv-nixos
 ```
 
-You must see `README.md`, `nerv-hyprland` and `nixos-kali-workstation`.
+You must see `README.md`, `nerv-hyprland`, `nixos-kali-workstation` and `seele`.
 
 **No network on that computer?** On another computer, open the same address in a browser and copy the file `nerv-nixos.tar.gz` to a USB stick. On the NixOS computer, copy it from the stick into your home folder. Then run:
 
@@ -156,7 +156,7 @@ Run this as your normal user, in any folder:
 nerv-update
 ```
 
-It downloads the newest NERV (and `kali.nix`, if you use it), builds it, and switches only if the build works. It never changes `configuration.nix`.
+It downloads the newest NERV (and `kali.nix` and SEELE, if you use them), builds it, and switches only if the build works. It never changes `configuration.nix`.
 
 **You see `nerv-update: command not found`?** Your NERV is older than this command. Get it one time from the download:
 
@@ -170,5 +170,6 @@ bash ~/nerv-nixos/nerv-hyprland/nerv/bin/nerv-update
 ## 7. More
 
 - [NERV guide](nerv-hyprland/README.md): all settings, the optional boot menu, NVIDIA and other open points, troubleshooting.
+- [SEELE guide](seele/README.md): an optional third part. Super+S then tells you what happened since you last asked. From this download, copy it with `sudo cp -r ~/nerv-nixos/seele/seele /etc/nixos/` and go on with step 3 of its guide.
 - [Kali guide](nixos-kali-workstation/README.md): all tool groups, graphics card settings, **the legal limits**, practice targets.
 - **Warning:** use the security tools only on systems that you own or have written permission to test.
