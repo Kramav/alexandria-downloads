@@ -44,6 +44,10 @@ with subtest("planted causes speak in turn"):
     machine.sleep(2); before = saved()
     machine.send_key("meta_l-s"); until(lambda s: s["t"] > 7.9, "the ring"); machine.screenshot("b1-ring")
     s = until(lambda s: s["mode"] == "read", "reading"); assert s["n"] == 5, s; machine.sleep(1); machine.screenshot("b2-read")
+    said = json.loads(machine.succeed(user("seele --json")))["speech"]
+    for text in [said["opening"]] + [x["say"] for x in said["stones"]]:
+        assert not re.search(r"(^|[.!?] )[a-z]", text), f"a sentence without a capital letter: {text}"
+    assert s["sub"].startswith("Gamma-with") and "gamma-with" in machine.succeed(user("seele")), s
     for i in range(4):
         machine.send_key("right")
     s = until(lambda s: s["sel"] == 4, "the last stone"); machine.send_key("right"); time.sleep(0.5); assert call()["sel"] == 4

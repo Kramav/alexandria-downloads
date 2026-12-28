@@ -66,6 +66,8 @@ Programs: Quickshell 0.3.2, Qt 6.12.1, Hyprland 0.57.2. Where section 2 says tha
 - **Verified, `update`:** `nerv-update` turns an old SEELE folder without `shell` and `font` into the new one, and Super+S opens the call without a new login.
 - **Faults found and fixed:** the page did not load, because one name is reserved by Qt. Thin letters broke up under the camera. "NOT KNOWN YET" was cut off. A failed save showed the words of the programming language. One word stood alone in a second line. An alert could cover the strip for its whole life; the strip now waits.
 - **Fault of the test tool:** at 1366 x 768 the emulator's own screenshots are skewed, NERV's bar too. So 1360 x 768 was used.
+- **Public downloads** `seele` and `nerv-nixos` updated from commit `9b56de9` and downloaded again: the module, the pictures and NERV's files are the same byte for byte.
+- **Afterwards (same day), asked by the user:** each sentence of a subtitle starts with a capital letter, also when it starts with a program name. `call` checks every sentence. The text report keeps the exact names.
 - **Not tested:** a real graphics chip, two screens, a scaled screen, Sway and Niri.
 
 ## 4. By reading only

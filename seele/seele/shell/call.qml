@@ -156,7 +156,7 @@ ShellRoot {
                 const o = {}; for (const f in a) o[f] = a[f] + (b[f] - a[f]) * q;
                 return Geo.view(o);
             }
-            readonly property string sub: root.date ? (m === "box" ? "" : "The promised time has come. " + root.date.time + "." + (fits ? "" : "\n" + root.date.text))
+            readonly property string sub: root.date ? (m === "box" ? "" : "The promised time has come. " + root.date.time + "." + (fits ? "" : "\n" + root.date.text.charAt(0).toUpperCase() + root.date.text.slice(1)))
                 : !root.talk ? "" : m === "last" ? (t >= out ? "We will speak again." : "")
                 : m === "box" ? "" : root.lone ? (m === "read" && t > 2.5 && root.talk.facts ? root.talk.facts : root.talk.opening)
                 : m === "read" ? root.stones[root.sel].say : t < w.ring ? root.talk.opening : ""

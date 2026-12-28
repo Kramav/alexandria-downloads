@@ -379,7 +379,8 @@ def word(n):
 
 
 def full(text):
-    """A sentence of its own: with a full stop at the end."""
+    """A sentence of its own: a capital letter first, a full stop at the end. The report as text keeps the exact names."""
+    text = text[:1].upper() + text[1:]
     return text if text.endswith((".", "!", "?", "…")) else text + "."
 
 
