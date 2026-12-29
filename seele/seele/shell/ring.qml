@@ -36,7 +36,7 @@ ShellRoot {
             Row {
                 id: words
                 x: 34; spacing: 36; height: parent.height
-                Word { text: root.date ? "定刻" : "着信"; size: 42; font.family: Look.kanji; font.weight: Font.Black; anchors.verticalCenter: parent.verticalCenter }
+                Word { text: root.date ? Look.tr("定刻") : Look.tr("着信"); size: 42; font.family: Look.kanji; font.weight: Font.Black; anchors.verticalCenter: parent.verticalCenter }
                 Repeater {
                     model: root.date ? ["SEELE 01", root.date.time, root.date.text.toUpperCase()] : ["INCOMING CALL", "SEELE"]
                     Word { required property string modelData; text: modelData; size: 36; font.weight: Font.Bold; font.letterSpacing: 2; width: Math.min(implicitWidth, 1000); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }

@@ -66,7 +66,7 @@ hl.window_rule({ name = "small-tools", float = true, center = true, match = {
     class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|nerv-btop|hyprpolkitagent)$" } })
 hl.window_rule({ name = "small-tools-size", size = "1100 700", match = { class = "^nerv-(float|btop)$" } })
 hl.window_rule({ name = "video-corner", float = true, pin = true, match = { title = "^Picture-in-Picture$" } })
-hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|strip)$" }, no_anim = true })
+hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|alarm|rows)$" }, no_anim = true })
 
 -- A window that starts to float gets two thirds of the screen, in the middle. Hyprland alone would keep it full size.
 local function float_toggle()
@@ -92,7 +92,10 @@ key("SUPER + V",              "Clipboard history",     "nerv-menu clipboard")
 key("SUPER + N",              "Messages",              "swaync-client -t -sw")
 key("SUPER + L",              "Lock the screen",       "nerv-lock")
 key("SUPER + Escape",         "Power menu",            "nerv-menu power")
-key("SUPER + A",              "Do what the alert advises", "nerv-menu act")
+key("SUPER + A",              "Alarm: do what it advises", "nerv-menu act")
+key("SUPER + I",              "Alarm: ignore it",      "nerv-menu ignore")
+key("SUPER + Tab",            "Alarm: show the next",  "nerv-menu next")
+hl.bind("SUPER + SHIFT + Tab", hl.dsp.exec_cmd("nerv-menu before"))
 key("SUPER + F1",             "This key sheet",        "nerv-menu keys")
 key("SUPER + SHIFT + T",      "Change the look",       "nerv-ctl look toggle")
 key("SUPER + SHIFT + C",      "Change the clock",      "nerv-ctl clock toggle")
@@ -109,6 +112,17 @@ key("SUPER + T",              "Turn the split",        hl.dsp.layout("togglespli
 key("ALT + Tab",              "Next window",           hl.dsp.window.cycle_next())
 key("SUPER + minus",          "Show the side space",   hl.dsp.workspace.toggle_special("side"))
 key("SUPER + SHIFT + minus",  "Send to the side space", hl.dsp.window.move({ workspace = "special:side" }))
+
+-- Return minimizes a large alarm. The key is off, and every program gets its Return as usual, until the wall switches it
+-- on for the seconds in which an alarm waits for an answer. It switches itself off again, also when the wall has stopped.
+local answer = hl.bind("Return", hl.dsp.exec_cmd("nerv-menu minimize"))
+answer:set_enabled(false)
+local stop
+function nerv_return(seconds)
+    if stop then stop:set_enabled(false); stop = nil end
+    answer:set_enabled(seconds > 0)
+    if seconds > 0 then stop = hl.timer(function() answer:set_enabled(false) end, { timeout = math.min(seconds, 20) * 1000, type = "oneshot" }) end
+end
 
 -- Small tools have no title bar. Escape closes them; every other window gets the key as usual.
 hl.bind("Escape", function()

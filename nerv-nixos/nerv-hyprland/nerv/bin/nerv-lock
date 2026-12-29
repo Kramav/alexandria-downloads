@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
-# Lock the screen. "nerv-lock" asks systemd to run "nerv-lock run", so only one lock can exist.
-[ "$1" = run ] || exec systemctl --user start nerv-lock.service
+# Lock the screen. "nerv-lock": by hand. "nerv-lock away": by itself, when nobody is there.
+# systemd then runs "nerv-lock run", so only one lock can exist.
+why="${XDG_RUNTIME_DIR:-/tmp}/nerv-lock-why"
+if [ "$1" != run ]; then
+  echo "${1:-hand}" > "$why"
+  exec systemctl --user start nerv-lock.service
+fi
+NERV_LOCK_WHY="$(cat "$why" 2>/dev/null)"; export NERV_LOCK_WHY
+rm -f "$why"
 # While this file exists, no key press is counted.
 stop=/var/lib/nerv/locked
 : > "$stop"

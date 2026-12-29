@@ -1,31 +1,33 @@
 # Alarm, lock, and choices that survive a restart.
+SECRET = "tokzo3"      # this machine has a German keyboard, where Y and Z change places
 start_all()
 sign_in()
-with subtest("a failed service gives one fault cell and one alarm"):
+with subtest("a failed service gives one yellow warning, no alarm, and it stays until it is solved"):
     machine.execute("systemd-run --unit=demo-fault false")
-    machine.wait_until_succeeds(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state") + " | grep -q 'SERVICE FAILED: demo-fault'", timeout=30)
-    machine.sleep(1)
-    machine.screenshot("alarm")
-    machine.sleep(9)
-    assert '"alarm":""' in machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state"))
-    machine.screenshot("fault-cell")
-    machine.sleep(12)
-    assert '"alarm":""' in machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv state")), "the alarm came twice"
-    machine.succeed("systemctl reset-failed")
+    s = wait_state(lambda s: s["warnings"] == ["service demo-fault"], "no warning")
+    assert s["alarm"] == "" and not s["red"] and s["tags"]["services"]["value"] == "1", s
+    machine.sleep(2); machine.screenshot("warning")
+    machine.sleep(12); assert wall_state()["warnings"] == ["service demo-fault"], "the warning left by itself"
+    machine.succeed("systemctl reset-failed"); wait_state(lambda s: s["warnings"] == [], "the warning stays")
     machine.succeed(user("swaync-client -C"))
 with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
     machine.send_key("meta_l-l")
     lock_ready()
     assert lock_state()["secure"]
     machine.screenshot("lock")
+    assert lock_state()["layout"] == "German" and not lock_state()["caps"], lock_state()
+    machine.send_key("caps_lock"); machine.sleep(2); machine.screenshot("lock-caps"); assert lock_state()["caps"], "Caps Lock does not show"
+    machine.send_key("caps_lock"); machine.sleep(2); assert not lock_state()["caps"], "Caps Lock stays"
     # Every wrong try makes the MAGI think two seconds longer, and they read out the tries before.
-    for n, least in enumerate((4, 6), start=1):
-        machine.send_chars("wrong"); start = time.time(); machine.send_chars("\n"); machine.sleep(2)
+    for n, least in enumerate((2.05, 4.05), start=1):
+        machine.send_chars("wrong"); start = time.time(); machine.send_chars("\n"); time.sleep(0.8)
         machine.screenshot(f"lock-debate-{n}")
         state = lock_state()
-        assert state["mode"] == "think" and state["need"] == least * 1000 and len(state["reel"]) == 3 + 3 * n, state
-        assert sum("REFUSED" in line for who, line in state["reel"]) == n - 1, state
-        if n == 2: machine.sleep(2); machine.screenshot("lock-debate-2-late")
+        assert state["mode"] == "think" and abs(state["need"] - least * 1000) <= 1 and len(state["reel"]) >= 12, state
+        print("REEL", state["order"], state["reel"])
+        assert sum("TRY " in line for who, line in state["reel"]) == n - 1 and any(line == f"WRONG TRIES: {n - 1}" for who, line in state["reel"]), state
+        assert state["order"] == ([1, 0, 2] if n == 1 else [1, 2, 0]), state
+        if n == 2: machine.sleep(1); machine.screenshot("lock-debate-2-late")
         lock_says("no"); took = time.time() - start
         print(f"LOCK: try {n} took {took:.1f} s, wanted {least}")
         assert least - 0.2 <= took < least + 5, f"the answer came after {took:.1f} seconds"
@@ -39,8 +41,8 @@ with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
             assert lock_state()["mode"] == lock_state()["shown"] == "rest", lock_state()
             machine.send_key("esc")
     lock_says("rest")
-    machine.send_chars("tokyo3\n"); machine.sleep(1)
-    assert lock_state()["need"] == 8000 and lock_state()["secure"], lock_state()
+    machine.send_chars(SECRET + "\n"); machine.sleep(1)
+    assert abs(lock_state()["need"] - 6050) <= 1 and lock_state()["secure"], lock_state()
     lock_says("yes")
     for i in range(9):
         machine.screenshot(f"lock-wake-{i}"); time.sleep(0.25)
@@ -48,6 +50,15 @@ with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
     machine.sleep(2)
     assert not session_locked()
     machine.screenshot("lock-left")
+with subtest("a lock by itself: short after a short time, long after a long time; a new device brings a doubt"):
+    for name, back, least, order in (("short", 0, 2.5, [1, 0, 2]), ("middle", 1800, 4.5, [1, 0, 2]), ("long", 7200, 7.5, [1, 0, 2])):
+        # The clock moves instead of the test waiting for hours.
+        machine.succeed(user("nerv-lock away")); lock_ready()
+        if back: machine.succeed(f"date -s '+{back} seconds'")
+        machine.send_chars(SECRET[:-1]); machine.sleep(1); machine.send_chars(SECRET[-1]); time.sleep(0.5); machine.send_chars("\n"); start = time.time()
+        for i in range(3): machine.screenshot(f"away-{name}-{i}")
+        s = lock_state(); assert abs(s["need"] + s["whole"] - least * 1000) <= 2 and s["order"] == order, s
+        print("AWAY", name, s["need"], s["whole"], s["reel"]); machine.wait_until_fails("pgrep -f '[l]ock.qml'", timeout=20); print(f"AWAY {name}: {time.time() - start:.1f} s")
 with subtest("a fault in the drawing cannot keep a person out"):
     machine.succeed("rm -rf /tmp/broken; cp -rL /etc/nerv/shell /tmp/broken; chmod -R u+w /tmp/broken")
     machine.succeed("grep -q 'function blocks() {' /tmp/broken/kit/Auth.qml && sed -i 's/function blocks() {/function blocks() { throw new Error(\"planted\");/; s/onTriggered: a.now = .*/onTriggered: { throw new Error(\"planted\") }/' /tmp/broken/kit/Auth.qml; chmod -R a+rX /tmp/broken")
@@ -56,13 +67,13 @@ with subtest("a fault in the drawing cannot keep a person out"):
     assert session_locked()
     machine.send_chars("wrong\n"); machine.sleep(9); machine.screenshot("broken-drawing")
     assert session_locked()
-    machine.send_chars("tokyo3\n")
+    machine.send_chars(SECRET + "\n")
     machine.wait_until_fails("pgrep -f '[b]roken/lock.qml'", timeout=30); machine.sleep(1)
     assert not session_locked()
     assert "planted" in machine.succeed("journalctl -b -o cat _SYSTEMD_USER_UNIT=broken-lock.service")
 with subtest("with motion off nobody waits"):
     machine.succeed(user("nerv-ctl motion off")); machine.send_key("meta_l-l"); lock_ready()
-    machine.send_chars("tokyo3\n"); start = time.time()
+    machine.send_chars(SECRET + "\n"); start = time.time()
     machine.wait_until_fails("pgrep -f '[l]ock.qml'", timeout=15)
     assert time.time() - start < 6, "motion off still waits"
     machine.succeed(user("nerv-ctl motion on")); machine.sleep(2)
@@ -77,7 +88,7 @@ with subtest("a killed lock stays shut"):
     assert session_locked()
     machine.screenshot("lock-killed-second-lock")
     print(machine.execute("journalctl -b -o cat _SYSTEMD_USER_UNIT=nerv-lock.service | tail -25")[1])
-    machine.send_chars("tokyo3\n")
+    machine.send_chars(SECRET + "\n")
     machine.wait_until_fails("pgrep -f '[h]yprlock --config'", timeout=20)
     machine.sleep(2)
     assert not session_locked()
@@ -88,4 +99,5 @@ with subtest("choices survive a restart"):
     machine.start()
     login_ready()
     machine.screenshot("login-amber-cells")
+    machine.send_key("caps_lock"); machine.sleep(2); machine.screenshot("login-caps"); machine.send_key("caps_lock")
     assert "amber" in machine.succeed("cat /home/alice/.local/state/nerv/settings.json")

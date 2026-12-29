@@ -1,6 +1,6 @@
 """Draw the boot menu (GRUB) and start-up (Plymouth) pictures for one look.
 
-make-boot.py theme.json out/ motion logo.png screen|own      writes SVG files, theme.txt and nerv.script
+make-boot.py theme.json out/ motion japanese|chinese logo.png screen|own      writes SVG files, theme.txt and nerv.script
 Without the last two, no logo is drawn.
 The build turns every SVG into a PNG.
 """
@@ -13,7 +13,9 @@ import sys
 c = json.loads(pathlib.Path(sys.argv[1]).read_text())
 out = pathlib.Path(sys.argv[2])
 here = pathlib.Path(__file__).parent
-SERIF = 'font-family="Noto Serif CJK JP" font-weight="900"'
+CHINESE = sys.argv[4] == "chinese"
+SERIF = f'font-family="Noto Serif CJK {"SC" if CHINESE else "JP"}" font-weight="900"'
+WORDS = {"起動": "启动", "停止": "停止", "再起動": "重启", "封印": "封印", "待機": "待机"} if CHINESE else {}
 NARROW = 'font-family="Barlow Condensed" font-weight="600"'
 
 
@@ -32,9 +34,9 @@ def stripes(w, h, color):
     return "".join(f'<polygon points="{x},{h} {x + h},0 {x + h + 30},0 {x + 30},{h}" fill="{color}"/>' for x in range(-h, w + 60, 60))
 
 
-LOGO = len(sys.argv) > 5
+LOGO = len(sys.argv) > 6
 if LOGO:
-    data = base64.b64encode(pathlib.Path(sys.argv[4]).read_bytes()).decode()
+    data = base64.b64encode(pathlib.Path(sys.argv[5]).read_bytes()).decode()
 
 
 def logo(x, y, size):
@@ -42,7 +44,7 @@ def logo(x, y, size):
     if not LOGO:
         return ""
     tint = (f'<filter id="tint" color-interpolation-filters="sRGB"><feFlood flood-color="{c["line"]}"/>'
-            '<feComposite in2="SourceAlpha" operator="in"/></filter>') if sys.argv[5] == "screen" else ""
+            '<feComposite in2="SourceAlpha" operator="in"/></filter>') if sys.argv[6] == "screen" else ""
     return (f'{tint}<image x="{x}" y="{y}" width="{size}" height="{size}" '
             f'{"filter='url(#tint)' " if tint else ""}href="data:image/png;base64,{data}"/>')
 
@@ -61,7 +63,7 @@ def title(name, big, small, color):
     size, base = (140, 459) if LOGO else (170, 170)
     save(f"plymouth/{name}.svg", 900, base + 130,
          logo(310, 9, 280)
-         + f'<text x="450" y="{base}" text-anchor="middle" font-size="{size}" {SERIF} fill="{color}">{big}</text>'
+         + f'<text x="450" y="{base}" text-anchor="middle" font-size="{size}" {SERIF} fill="{color}">{WORDS.get(big, big)}</text>'
          f'<text x="450" y="{base + size // 2 + 5}" text-anchor="middle" font-size="58" letter-spacing="10" {NARROW} fill="{c["ink"]}">{small}</text>')
 
 
@@ -81,7 +83,7 @@ ink = [str(round(int(c["ink"][i:i + 2], 16) / 255, 4)) for i in (1, 3, 5)]
 net = "".join(hexa(x * 104 + (y % 2) * 52, y * 90, 58, f'fill="none" stroke="{c["line"]}" stroke-opacity="0.1"') for y in range(13) for x in range(20))
 magi = "".join(f'<polygon points="{p}" fill="{c["line"]}" fill-opacity="0.12" stroke="{c["line"]}" stroke-width="5"/>'
                f'<text x="{x}" y="{y}" text-anchor="middle" font-size="34" letter-spacing="2" {NARROW} fill="{c["line"]}">{n}</text>'
-               f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-size="60" {SERIF} fill="{c["line"]}">待機</text>'
+               f'<text x="{x}" y="{y + 70}" text-anchor="middle" font-size="60" {SERIF} fill="{c["line"]}">{WORDS.get("待機", "待機")}</text>'
                for p, x, y, n in [("245,2 625,2 625,182 545,262 325,262 245,182", 435, 90, "BALTHASAR · 2"),
                                   ("5,362 245,362 345,462 345,632 5,632", 172, 495, "CASPER · 3"),
                                   ("865,362 625,362 525,462 525,632 865,632", 698, 495, "MELCHIOR · 1")])

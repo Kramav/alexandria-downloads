@@ -212,3 +212,63 @@ The user installed NERV on a laptop and reported that it works. That is the firs
 - **Contrast, computed (orange look, `dim` 50):** the MAGI words on green reach **1.7** to 1 at `behind` 70, **2.1** at 85 and **2.5** at 100. Normal terminal text on green: 9.6, 8.0 and 6.7. Orange terminal text on green: 4.5, 3.8 and 3.2.
 - **Test fault:** the first runs of `codes`, `guard` and `desktop` failed before the wall appeared. After a restart of Docker the module `kvm_intel` was not loaded, so the machines ran without `/dev/kvm`, far too slowly.
 - **Run on this change:** `codes`, `guard`, `desktop`. The other machines were not repeated, because their parts did not change.
+
+## 16. Pass 11, 2026-12-28: eight repairs after a critical design review
+
+The review read the pictures, the code and computed colors. The user asked for these repairs. Seven more ideas are only drawn: mockups/round-4.html (not in this download).
+
+- **Power vote, verified in `vote`:** six quick presses of Enter do not break a refusal, and neither does Enter held for 0.6 s. Enter held for 1.8 s powers off. Before this change, the second press overruled the refusal (found by reading, not reproduced).
+- **Password screens, verified in `guard`** with a German keyboard: the lock says GERMAN, Caps Lock shows and goes away again, and the login accepts the password typed on German keys. The login shows Caps Lock (by eye).
+- **Fault found by reading and fixed:** the login did not know the keyboard of `services.xserver.xkb`. It always used the American one.
+- **Screen sharing, verified in `codes`** with a planted video source: a strip waits, a band comes at once without the name of the program, and the strip comes after the sharing ends. **Not tested:** a real browser or OBS. A tool that copies the screen without PipeWire is not seen.
+- **Bar, verified in `codes`:** a failed service no longer colors the three cells; the text behind them still counts it.
+- **By eye:** FIREWALL OFF beside SHIELD, and the amber words on the key sheet.
+- **SEELE's part** is in [its log](../seele/verification-log.md).
+- **Test fault:** the first run of `vote` failed: MELCHIOR did not answer within 12 seconds while three other machines ran on the same computer. Alone, on the same files, it passes. The likely cause is the busy host.
+- **Not tested:** real hardware, and a keyboard without a Caps Lock lamp at the login (there the lamp is the only source).
+- **`desktop`, alone:** 98 checks pass. The wall takes 33.0% of one core in view, 18.6% behind glass, 3.6% behind a full screen and 4.0% with glass off. In pass 10 it was 39.7% and 23.4%, with the same drawing, so this number moves by about a fifth between runs.
+- **Run on this change:** `vote`, `guard`, `codes`, `desktop`, and SEELE's `call`. The other machines were not repeated.
+
+## 17. Pass 12, 2026-12-28: warning, red, breathing wall, no double code, unlock
+
+The user's answers to mockups/round-4.html (not in this download), decisions 41 to 44. The open questions are drawn in mockups/round-5.html (not in this download).
+
+- **Warning, verified in `codes`:** three busy programs on four processors make MELCHIOR yellow, not red. By eye in both looks: the striped edge.
+- **Red, verified in `desktop`** with planted readings: 94% is yellow, 96% is red; 10% use with waiting programs is red; a short wait changes nothing. With real load (`codes`): eight programs on four processors are red.
+- **Breathing, verified in `codes` by measurement:** the MAGI blocks have brightness **33.6** while typing and **52.9** at rest (0 to 255). An old saved `behind` of 70 becomes 85; a 70 that you choose after the update stays.
+- **No double code, verified in `codes`:** a terminal that waits shows another program, and a clearly busier one takes its place.
+- **Unlock, verified in `guard`:** the planned times are 4.5 s by hand, and 2.5, 4.5 and 7.5 s after 0, 30 and 120 minutes (the clock of the machine was moved). Measured until the lock was gone: 3.0, 5.3 and 8.5 s; the difference includes the test's own checks. After a wrong try, BALTHASAR votes last; a refusal starts with MELCHIOR (by eye).
+- **Fault found and fixed:** the "busiest other program" was the volume display, a part of this desktop. Such parts do not count any more.
+- **Not tested:** the doubt of CASPER in a machine (a new USB device); its text and order were only run outside, with invented devices. Real hardware. The three limits for waiting are a choice, not a standard.
+- **Cost, `desktop` alone:** 101 checks pass. The wall takes 40.5% of one core in view, 24.3% behind glass, 5.1% behind a full screen, 4.8% with glass off. Pass 11 had 33.0% and 18.6%, pass 10 had 39.7% and 23.4%, so no clear change can be read from it.
+- **Run on this change:** `guard`, `codes`, `desktop`. After its last full run, only a two-second wait before one picture was added to `codes`; that part ran again alone. The other machines were not repeated.
+
+## 18. Pass 13, 2026-12-28: three frame colors, live
+
+Decision 47. The two other answers of the user are drawn in mockups/round-6.html (not in this download) and wait for approval (decisions 48 and 49).
+
+- **Verified in `desktop`:** for orange, halfway and amber, the wall, the theme link, the terminal colors, the window border and the window theme all change without a rebuild. The three colors differ. 118 checks pass. By eye: the wall in halfway.
+- **Fault found and fixed:** many quick switches stopped the volume display, because systemd allows ten restarts in a minute. `nerv-ctl` now sets that count back before each wanted restart. The test does nine more switches in a row, and the display still runs.
+- **Cost:** the full run gave 53.9% of one core in view, right after many switches. A quieter measurement (three times 20 seconds, two runs each) gives **33.4%** for the files before today's build (`b86cd04`) and **34.6%** for the new ones, so the wall did not become heavier in a way that this test can see.
+- **Verified in `update`:** an update keeps own colors from `nerv.colors`.
+- **Not tested:** the boot menu and start-up picture with `frame` set, and real hardware.
+- **Mockup page, tested in a browser:** minimize, bring back, ignore, and the change by itself after 15 seconds.
+
+## 19. Pass 14, 2026-12-28: ring of alarms, warnings on the wall, new limits, failure states, two languages
+
+Decisions 48 to 51, drawn in mockups/round-8.html (not in this download) and approved by the user.
+
+- **Alarms, verified in `alarms` with real key presses:** four alarms stand in a ring that turns both ways and comes back to its start. In the first five seconds a typed line with Return reaches the terminal and no alarm is minimized; after that, Return minimizes. Three rows stand in the order of minimizing, and the terminal ends above them. The last alarm, ignored, leaves the screen and the wall stays red. Solved problems take everything away. Without an answer an alarm minimizes itself after about 15 s.
+- **Return is never lost:** the wall was stopped in the middle of an alarm. Return worked again after 12 to 14 s, because Hyprland itself switches the key back.
+- **Swipe, by eye** in five pictures one after the other: the banner leaves to the left with its red tail.
+- **Warnings, by eye** in both looks, both languages, 1920 x 1080 and 1080 x 1920: nine warnings at once, no two tags touch. Fault found and fixed: on the tall screen, four tags touched their neighbours.
+- **Limits, verified in `desktop`** with planted readings: green at 74%, yellow at 75% and 89%, red at 90% and 100%; red at 10% use when programs wait; a red block alone opens no alarm. With real load (`codes`): two and a half busy programs on four processors are yellow, eight are red.
+- **Failures, verified in `faults`:** a real lack of memory, a planted ext4 error and a planted line of a graphics driver each give their state and their banner. Super+A shows the report, and closing it calms the block. The rules for a wild and a growing program, and for programs in line, were run with invented numbers. **Not caught in real life:** growth, a real chip restart, and a processor that is really too hot.
+- **While the screen is shared (`codes`):** yellow rows wait and come afterwards; an alarm comes at once and names no program.
+- **Languages:** the live switch in `desktop`; the boot menu in Chinese in `uefi`. Words: CC-CEDICT (data of 2026-12-13, npm package cc-cedict 1.2.1) and moedict.tw. Only the word for "write" is in neither; it was search-confirmed in Chinese technical pages.
+- **Too many rows:** four failed services gave four yellow rows, and these cut off the slab of a SEELE call. Now only the two newest have a row, and all rows wait during a call. Seen by eye, no test had found it.
+- **Faults found and fixed on the way:** each answered alarm also came as a pop-up and covered the tags (now only in the list of messages); after a change of look the blocks kept the old yellow; "CHIP RESTARTED RESTARTED".
+- **Cost, `desktop` alone:** 133 checks pass. The wall takes 31.4% of one core in view, 17.3% behind glass, 3.5% behind a full screen, 3.6% with glass off. Pass 12 had 40.5% and 24.3%, with a spread of about a fifth between runs, so it did not become heavier.
+- **Cost of a moving failure state:** 134 to 142% of one core at 15 pictures a second, 60% after its first minute. The test machine draws with the processor alone; a computer with a graphics chip needs less. **That number was not measured.**
+- **Run on this change:** `alarms`, `faults`, `codes`, `guard`, `desktop`, `vote`, `tall`, `boot`, `uefi`, `together` (133 checks beside `kali.nix`), `update`, and SEELE's `call` and `daily`. Not repeated: `large`, `fallback`, `f3`. After the last run of the others, only the number of yellow rows and their pause during a SEELE call changed; `alarms`, `codes`, `call` and `daily` ran again on that.
+- **Not tested:** real hardware, and two screens at once.

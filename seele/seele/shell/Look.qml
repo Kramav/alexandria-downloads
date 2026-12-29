@@ -13,9 +13,13 @@ Singleton {
     Read { id: theme; path: l.nerv ? "/etc/nerv/themes/" + l.look + ".json" : "" }
     readonly property var set: Object.assign({ motion: true, logoColor: "screen" }, table(own.text()))
     readonly property bool nerv: base.text() !== ""
-    readonly property var pick: Object.assign({ look: "orange", lines: "auto", motion: "on" }, table(base.text()), table(mine.text()))
+    readonly property var pick: Object.assign({ look: "orange", script: "japanese", lines: "auto", motion: "on" }, table(base.text()), table(mine.text()))
     readonly property string look: pick.look === "amber" ? "amber" : "orange"
     readonly property var c: Object.assign({ bg: "#050403", line: "#ff7a00", ink: "#ffe3c2", dim: "#6b3a10", crt: false }, table(theme.text()))
+    // The large words, Japanese or simplified Chinese (nerv-ctl script). Checked in the dictionary CC-CEDICT.
+    readonly property bool chinese: pick.script === "chinese"
+    readonly property var words: ({ "着信": "来电", "接続": "连接", "通話中": "通话中", "終了": "结束", "定刻": "准时" })
+    function tr(word) { return chinese && words[word] || word }
     readonly property bool motion: set.motion && pick.motion !== "off"
     readonly property bool crt: nerv && (pick.lines === "auto" ? c.crt === true : pick.lines === "on")
     readonly property color ground: c.bg
@@ -31,6 +35,6 @@ Singleton {
     readonly property string logo: "file:///etc/seele/logo.png"
     readonly property bool tinted: set.logoColor !== "own"
     readonly property string narrow: "Barlow Condensed"
-    readonly property string kanji: "Noto Serif CJK JP"
+    readonly property string kanji: chinese ? "Noto Serif CJK SC" : "Noto Serif CJK JP"
     readonly property string wide: "Archivo"
 }

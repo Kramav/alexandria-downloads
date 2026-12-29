@@ -2,23 +2,28 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Words.js" as Words
 
 // Colors and live choices. Watches the small file that nerv-ctl writes.
 Singleton {
     id: root
     readonly property string etc: Quickshell.env("NERV_ETC") || "/etc/nerv"
-    readonly property var allowed: ({ look: ["orange", "amber"], clock: ["serif", "cells"], lines: ["auto", "on", "off"], motion: ["on", "off"], sound: ["on", "off"], glass: ["on", "off"] })
-    readonly property var numbers: ["dim", "behind"]       // 0 to 100
-    property var base: ({ look: "orange", clock: "serif", lines: "auto", motion: "on", sound: "off", glass: "on", dim: 50, behind: 70 })
+    readonly property var allowed: ({ look: ["orange", "amber"], frame: ["orange", "halfway", "amber"], clock: ["serif", "cells"], script: ["japanese", "chinese"], lines: ["auto", "on", "off"], motion: ["on", "off"], sound: ["on", "off"], glass: ["on", "off"] })
+    readonly property var numbers: ["dim", "behind", "typing"]       // 0 to 100
+    property var base: ({ look: "orange", frame: "orange", clock: "serif", script: "japanese", lines: "auto", motion: "on", sound: "off", glass: "on", dim: 50, behind: 85, typing: 50 })
     property var mine: ({})
 
     function choice(k) { return mine[k] !== undefined ? mine[k] : base[k] }
     readonly property string look: choice("look")
+    readonly property string frame: choice("frame")            // color of the frames in the orange look
     readonly property string clock: choice("clock")
+    readonly property bool chinese: choice("script") === "chinese"
+    function tr(word) { return chinese && Words.CHINESE[word] || word }     // the large characters
     readonly property bool motion: choice("motion") === "on"
     readonly property bool sound: choice("sound") === "on"
     readonly property bool glass: choice("glass") === "on"
     readonly property real behind: choice("behind") / 100     // brightness of the wall behind windows
+    readonly property real typing: choice("typing") / 100     // the same while you type
 
     // Known words only, so a damaged file can never break a screen.
     function clean(text) {
@@ -27,6 +32,7 @@ Singleton {
             const d = JSON.parse(text);
             for (const k in allowed) if (allowed[k].indexOf(d[k]) >= 0) out[k] = d[k];
             for (const k of numbers) if (Number.isInteger(d[k]) && d[k] >= 0 && d[k] <= 100) out[k] = d[k];
+            if (out.typing === undefined && out.behind === 70) delete out.behind;      // 70 was the start value before "typing" came
         } catch (e) { return null }
         return out;
     }
@@ -47,8 +53,10 @@ Singleton {
         onLoaded: { const d = root.clean(text()); if (d) root.mine = d }
     }
     FileView { id: fo; path: root.etc + "/themes/orange.json"; blockLoading: true }
+    FileView { id: fh; path: root.etc + "/themes/orange-halfway.json"; blockLoading: true }
+    FileView { id: fm; path: root.etc + "/themes/orange-amber.json"; blockLoading: true }
     FileView { id: fa; path: root.etc + "/themes/amber.json"; blockLoading: true }
-    readonly property var orange: table(fo.text())
+    readonly property var orange: table((frame === "halfway" ? fh : frame === "amber" ? fm : fo).text())
     readonly property var amber: table(fa.text())
     readonly property var c: look === "amber" ? amber : orange
 
@@ -66,6 +74,6 @@ Singleton {
     readonly property color info: c.info
     readonly property color ink: c.ink
 
-    readonly property string serif: "Noto Serif CJK JP"
+    readonly property string serif: chinese ? "Noto Serif CJK SC" : "Noto Serif CJK JP"
     readonly property string narrow: "Barlow Condensed"
 }

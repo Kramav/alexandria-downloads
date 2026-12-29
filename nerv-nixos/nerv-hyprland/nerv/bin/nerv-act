@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The advised action of an alert. The wall calls this when you press Super + A. It never runs by itself.
-#   network | log SERVICE user|system | disk FOLDER | close PROGRAM
+#   fault KIND | network | log SERVICE user|system | disk FOLDER | close PROGRAM
 # Nearly solid, because it floats over other text.
 window() { exec kitty --class nerv-float -o background_opacity=0.95 "$@"; }
 wait_key() { printf '\nPress any key to close.'; read -rsn1; }
@@ -11,6 +11,16 @@ case "$1" in
     scope=(); [ "$3" = user ] && scope=(--user)
     systemctl "${scope[@]}" status --no-pager --full --lines 60 -- "$2"
     wait_key ;;
+  fault) window "$0" show-fault "$2" ;;
+  show-fault)
+    case "$2" in
+      amnesia) printf 'Memory ran out, and Linux killed these programs:\n\n' ;;
+      corruption) printf 'A drive or a file system counted errors. Save your important files on another drive first.\n\n' ;;
+      betrayal) printf 'The graphics chip hung, and Linux started it again. Save your work, then restart the computer.\n\n' ;;
+    esac
+    nerv-sense --fault "$2"
+    printf '\nAfter you close this window, the block is calm until it happens again.\n'
+    wait_key; nerv-sense --seen "$2" ;;
   disk) window "$0" largest "$2" ;;
   largest)
     printf 'The 30 largest files on %s that you may read. This can take a minute.\n\n' "$2"

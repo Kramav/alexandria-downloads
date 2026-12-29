@@ -62,6 +62,15 @@ with subtest("a drive that does not answer shows NO PROGRESS, and Enter goes on"
 with subtest("Enter skips the show"):
     ask("restart"); time.sleep(0.5); start = time.time(); machine.send_key("ret"); machine.wait_for_shutdown()
     print(f"ENTER: off after {time.time() - start:.1f} s")
+with subtest("quick presses of Enter do not break a refusal; holding it does"):
+    machine.start(); sign_in()
+    machine.succeed("systemd-run --unit=hold systemd-inhibit --what=shutdown --who='Demo app' /run/current-system/sw/bin/sleep 600"); machine.sleep(1)
+    ask(); time.sleep(0.5)
+    for i in range(6): machine.send_key("ret"); time.sleep(0.15)
+    machine.sleep(5); s = vote(wall_state()); assert s and s["stage"] == "vote" and s["against"] == "Demo app asks to wait" and s["held"] == 0, s
+    machine.send_monitor_command("sendkey ret 600"); time.sleep(0.45); machine.screenshot("vote-hold-key"); machine.sleep(2)
+    s = vote(wall_state()); assert s and s["stage"] == "vote" and s["against"], f"a short hold was enough: {s}"
+    machine.send_monitor_command("sendkey ret 1800"); machine.wait_for_shutdown()
 with subtest("without the wall, it happens directly"):
     machine.start(); sign_in()
     machine.succeed("systemctl --user -M alice@ stop nerv-wall")

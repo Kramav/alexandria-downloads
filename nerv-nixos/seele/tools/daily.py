@@ -9,7 +9,7 @@ with subtest("a failure while you were away: one call after the unlock, and it t
     machine.send_chars("touch /tmp/typed\n"); machine.wait_until_succeeds("ls /tmp/typed", timeout=10)
     print(machine.succeed(f"cat {STATE}/rung.json")); machine.fail(f"ls {STATE}/last.json")
     start = time.time()
-    machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv event '{\"id\":\"x\",\"text\":\"TEST\",\"kind\":\"strip\",\"code\":\"1\"}'"))
+    machine.succeed(user("quickshell ipc -p /etc/nerv/shell/wall.qml call nerv event '{\"id\":\"x\",\"text\":\"TEST\",\"kind\":\"band\",\"code\":\"1\"}'"))
     time.sleep(13); assert strip(), "it left while an alert covered it"
     machine.wait_until_fails(user("hyprctl layers | grep -q 'namespace: seele-ring'"), timeout=20)
     print(f"STRIP: gone after {time.time() - start:.0f} s more")

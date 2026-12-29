@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Watch the system log for three kinds of trouble and write them to one small file for the wall:
+programs that Linux killed because memory ran out, restarts of the graphics chip, and drives that lose data.
+
+It runs as its own locked-down service (see nerv.nix), so the desktop user needs no access to the system log.
+Other lines are never stored.  nerv-watch FILE        nerv-watch - < lines      reads log lines, for tests
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+KILLED = [re.compile(r"[Oo]ut of memory.*?Killed process \d+ \((.+?)\)"),
+          re.compile(r"^Killed (\S+) due to memory (?:pressure|used)")]
+RESET = re.compile(r"GPU HANG|GPU reset begin|Resetting (?:chip|[a-z]+\d+) for|\bGT\d+: (?:trying )?reset|NVRM: Xid \([^)]*\): (?:8|62|79|109|119|120),")
+DRIVE = re.compile(r"critical medium error, dev|EXT4-fs error|BTRFS (?:critical|error).*(?:corrupt|csum|parent transid)|forced readonly|Remounting filesystem read-only|XFS.*(?:[Cc]orruption|metadata I/O error)")
+KEEP = 20
+
+
+def sort(book, when, text):
+    """Put one log line in the right list. True when something changed."""
+    for pattern in KILLED:
+        if m := pattern.search(text):
+            name = m[1].rsplit("/", 1)[-1]
+            return add(book, "killed", when, name)
+    if RESET.search(text):
+        # One restart writes many lines. Lines within a minute belong together.
+        old = book["reset"]["list"]
+        return False if old and when - old[-1][0] < 60 else add(book, "reset", when, text)
+    if DRIVE.search(text):
+        old = book["drive"]["list"]
+        return False if old and old[-1][1] == text[:200] and when - old[-1][0] < 5 else add(book, "drive", when, text)
+    return False
+
+
+def add(book, kind, when, text):
+    book[kind]["n"] += 1
+    book[kind]["list"] = (book[kind]["list"] + [[round(when), text[:200]]])[-KEEP:]
+    return True
+
+
+def write(path, book):
+    with open(path + ".new", "w") as f:
+        f.write(json.dumps(book) + "\n")
+    os.replace(path + ".new", path)
+
+
+def main():
+    book = {k: {"n": 0, "list": []} for k in ("killed", "reset", "drive")}
+    if sys.argv[1] == "-":
+        for i, line in enumerate(sys.stdin):
+            sort(book, i * 100, line.rstrip("\n"))
+        print(json.dumps(book))
+        return
+    write(sys.argv[1], book)
+    log = subprocess.Popen(["journalctl", "-b", "-f", "--no-tail", "-q", "-o", "json", "--output-fields=MESSAGE",
+                            "_TRANSPORT=kernel", "+", "_SYSTEMD_UNIT=systemd-oomd.service"], stdout=subprocess.PIPE, text=True)
+    for line in log.stdout:
+        try:
+            d = json.loads(line)
+            text, when = d.get("MESSAGE"), int(d["__REALTIME_TIMESTAMP"]) / 1e6
+        except (ValueError, KeyError):
+            continue
+        if isinstance(text, str) and sort(book, when, text):
+            write(sys.argv[1], book)
+    sys.exit(1)       # the log reader stopped: systemd starts both again
+
+
+if __name__ == "__main__":
+    main()

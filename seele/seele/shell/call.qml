@@ -69,7 +69,7 @@ ShellRoot {
             root.saved = code === 0;
             root.wrong = code === 0 ? "" : (why.text.trim().split("\n").pop() || "NO ANSWER");
             const now = Qt.formatTime(new Date(), "HH:mm");
-            root.ended = code !== 0 ? "NOT SAVED: " + root.wrong : root.date ? root.date.time + "  " + root.date.text : "MARKED AS READ, " + now;
+            root.ended = code !== 0 ? "NOT SAVED: " + root.wrong : root.date ? root.date.time + "  " + root.date.text : (root.n > 1 ? "ALL " : "") + "MARKED AS READ, " + now;
             root.near = false;
             root.go(root.date || code !== 0 || root.still ? "box" : "last");
         }
@@ -253,7 +253,7 @@ ShellRoot {
                     opacity: page.m === "open" ? 1 - Geo.ramp(page.grow, 0, 0.4) : page.m === "box" ? Geo.ramp(1 - page.grow, 0.6, 1) : 0
                     visible: opacity > 0
                     Word {
-                        text: page.m === "box" ? "終了" : root.date ? "定刻" : page.t < 1.1 ? "着信" : "接続"
+                        text: page.m === "box" ? Look.tr("終了") : root.date ? Look.tr("定刻") : page.t < 1.1 ? Look.tr("着信") : Look.tr("接続")
                         font.family: Look.kanji; font.weight: Font.Black; size: 120
                         x: (root.date && page.m === "open" ? 460 : 230) - width / 2; anchors.verticalCenter: parent.verticalCenter
                     }
@@ -279,7 +279,7 @@ ShellRoot {
                 Rectangle {
                     id: tag
                     x: 34; width: 150; height: 40; anchors.verticalCenter: parent.verticalCenter; color: "transparent"; border { color: page.frame; width: 2 }
-                    Word { text: "通話中"; size: 26; font.family: Look.kanji; font.weight: Font.Black; color: page.frame; anchors.centerIn: parent }
+                    Word { text: Look.tr("通話中"); size: 26; font.family: Look.kanji; font.weight: Font.Black; color: page.frame; anchors.centerIn: parent }
                 }
                 Word { x: 206; width: hints.x - 226; elide: Text.ElideRight; text: page.status; font.letterSpacing: 1; color: page.frame; anchors.verticalCenter: parent.verticalCenter }
                 Hints {
@@ -288,7 +288,7 @@ ShellRoot {
                     readonly property var hang: ["ESC", "Hang up, save nothing"]
                     keys: page.m === "open" ? (page.t < page.w.one ? [] : [["ANY KEY", "Show all"]]) : page.m !== "read" ? [] : root.band ? [hang]
                         : root.date ? [["ANY KEY", "Close"]] : root.lone ? [["ENTER", "Mark as read"], hang]
-                        : [["← →", "Choose"], ["↑", root.near ? "Back" : "Closer"], ["ENTER", "Mark as read"], hang]
+                        : [["← →", "Choose"], ["↑", root.near ? "Back" : "Closer"], ["ENTER", "Mark all as read"], hang]
                 }
             }
             Item {              // no bar on this desktop: one line of our own

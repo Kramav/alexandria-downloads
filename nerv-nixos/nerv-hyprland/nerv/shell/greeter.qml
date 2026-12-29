@@ -11,6 +11,7 @@ ShellRoot {
     property string secret: ""
     property string note: ""
     property bool refused: false
+    Facts { id: facts }
 
     Connections {
         target: Greetd
@@ -37,14 +38,14 @@ ShellRoot {
             anchors.fill: parent
             title: "NERV"; file: "LOGIN_SYS"
             who: root.users[root.pick] || ""
-            mode: trial.mode; note: root.note; tries: trial.tries; reel: trial.reel; need: trial.need; verdict: trial.verdict; whole: trial.whole
+            mode: trial.mode; note: root.note; tries: trial.tries; reel: trial.reel; need: trial.need; verdict: trial.verdict; whole: trial.whole; pace: trial.pace; order: trial.order
+            onTextChanged: if (text.length === 1) facts.ask()
             hint: (root.users.length > 1 ? "Tab: next person     " : "") + "F3: text login     F10: restart     F12: power off"
             onRetype: trial.retype()
             onSubmit: s => {
                 if (trial.mode !== "rest" && trial.mode !== "no") return;
                 root.refused = false; root.note = ""; root.secret = s;
-                trial.ask(["PASSWORD SENT", "WRONG TRIES: " + trial.tries, "NO DESKTOP OPEN",
-                           "RULES: GREETD", "PEOPLE KNOWN: " + root.users.length, "SCREENS: " + Quickshell.screens.length]);
+                trial.ask({ rules: "GREETD", user: who, layout: layout, caps: caps, screens: Quickshell.screens.length, before: facts.before, now: facts.now }, 7500);
                 Greetd.createSession(root.users[root.pick]);
             }
             onKey: code => {

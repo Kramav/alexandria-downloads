@@ -44,6 +44,7 @@ with subtest("planted causes speak in turn"):
     machine.sleep(2); before = saved()
     machine.send_key("meta_l-s"); until(lambda s: s["t"] > 7.9, "the ring"); machine.screenshot("b1-ring")
     s = until(lambda s: s["mode"] == "read", "reading"); assert s["n"] == 5, s; machine.sleep(1); machine.screenshot("b2-read")
+    assert "true" in machine.succeed(user("swaync-client --get-inhibited")), "messages do not wait during the call"
     said = json.loads(machine.succeed(user("seele --json")))["speech"]
     for text in [said["opening"]] + [x["say"] for x in said["stones"]]:
         assert not re.search(r"(^|[.!?] )[a-z]", text), f"a sentence without a capital letter: {text}"
@@ -57,6 +58,7 @@ with subtest("planted causes speak in turn"):
     machine.send_key("ret"); time.sleep(0.8); machine.screenshot("b6-going-out")
     until(lambda s: s["sub"].startswith("We will"), "the last word"); time.sleep(0.3); machine.screenshot("b7-last-word")
     until(lambda s: s["mode"] == "box" and s["t"] > 0.5, "the box"); machine.screenshot("b8-ended"); gone(); assert saved() != before
+    machine.sleep(1); assert "false" in machine.succeed(user("swaync-client --get-inhibited")), "messages stay away after the call"
 with subtest("then all is clear; Enter during the opening saves nothing"):
     before = saved(); machine.send_key("meta_l-s"); until(lambda s: s["ready"] and s["t"] > 2, "the opening"); machine.send_key("ret")
     s = until(lambda s: s["mode"] == "read", "reading"); assert s["n"] == 0 and "All is well" in s["sub"], s
@@ -75,6 +77,9 @@ with subtest("the amber look, and no motion"):
     machine.send_key("meta_l-s"); until(lambda s: s["mode"] == "read", "read"); machine.sleep(1); machine.screenshot("d1-amber"); machine.send_key("esc"); gone()
     machine.succeed(user("nerv-ctl look orange; nerv-ctl motion off")); machine.send_key("meta_l-s"); start = time.time(); s = until(lambda s: s["mode"] == "read", "read"); assert s["still"]
     machine.sleep(1); machine.screenshot("d2-still"); machine.send_key("esc"); gone(); machine.succeed(user("nerv-ctl motion on"))
+with subtest("the large words follow the language of NERV"):
+    machine.succeed(user("nerv-ctl script chinese")); machine.send_key("meta_l-s"); until(lambda s: s["t"] > 0.6, "the opening"); machine.screenshot("d4-chinese-opening")
+    until(lambda s: s["mode"] == "read", "read"); machine.sleep(1); machine.screenshot("d5-chinese"); machine.send_key("esc"); gone(); machine.succeed(user("nerv-ctl script japanese"))
 with subtest("a fault in the drawing: the same report as text"):
     machine.succeed("mkdir /tmp/bad; cp -rL /etc/seele/shell/. /tmp/bad; chmod -R a+rwX /tmp/bad; echo 'Broken {' >> /tmp/bad/call.qml")
     machine.succeed(user("systemd-run --user -q --unit=text -E SEELE_PAGES=/tmp/bad -E WAYLAND_DISPLAY=$WAYLAND_DISPLAY -E HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE -E PATH=/run/current-system/sw/bin seele call"))

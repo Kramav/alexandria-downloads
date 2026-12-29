@@ -22,13 +22,13 @@ let
   idleConf = pkgs.writeText "hypridle.conf" ''
     general {
       lock_cmd = nerv-lock
-      before_sleep_cmd = nerv-lock
+      before_sleep_cmd = nerv-lock away
       after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
       inhibit_sleep = 3
     }
     listener {
       timeout = ${toString (cfg.lockAfter * 60)}
-      on-timeout = nerv-lock
+      on-timeout = nerv-lock away
     }
     listener {
       timeout = ${toString (cfg.lockAfter * 60 + 60)}
@@ -42,8 +42,17 @@ let
   '';
 
   # The two looks, with the colors of nerv.colors on top.
-  themes = lib.genAttrs [ "orange" "amber" ] (name:
-    json "${name}.json" (lib.importJSON (./themes + "/${name}.json") // cfg.colors.${name}));
+  own = name: lib.importJSON (./themes + "/${name}.json") // cfg.colors.${name};
+  # The orange look exists three times, once for each frame color (nerv.frame). In terminals, the frame color is number 4.
+  framed = line: own "orange" // { inherit line; term = lib.imap0 (i: c: if i == 4 then line else c) (own "orange").term; };
+  themes = lib.mapAttrs (name: json "${name}.json") {
+    orange = own "orange";
+    orange-halfway = framed "#ff9400";
+    orange-amber = framed "#ffb000";
+    amber = own "amber";
+  };
+  themeNames = toString (lib.attrNames themes);
+  startTheme = if cfg.look == "orange" && cfg.frame != "orange" then "orange-${cfg.frame}" else cfg.look;
 
   # The logo as a square PNG. "screen": only its shape counts, and each screen gives it the color.
   logoFile = pkgs.runCommand "nerv-logo.png" {
@@ -71,16 +80,15 @@ let
     cp -r ${./waybar} $out/waybar
     cp ${./swaync.json} $out/swaync.json
     mkdir $out/themes
-    cp ${themes.orange} $out/themes/orange.json
-    cp ${themes.amber} $out/themes/amber.json
-    for look in orange amber; do
+    ${lib.concatStrings (lib.mapAttrsToList (name: file: "cp ${file} $out/themes/${name}.json\n    ") themes)}
+    for look in ${themeNames}; do
       python3 ${./themes}/make-look.py $out/themes/$look.json ${./templates} $out/look/$look
     done
     cp ${siteLua} $out/site.lua
     ${lib.optionalString (cfg.logo != null) "cp ${logoFile} $out/logo.png"}
     cp ${idleConf} $out/hypridle.conf
     cp ${json "defaults.json" {
-      inherit (cfg) look clock lines alarms dim behind logoColor;
+      inherit (cfg) look frame clock script lines alarms warnings limits dim behind typing logoColor;
       motion = onOff cfg.motion;
       sound = onOff cfg.sound;
       glass = onOff cfg.glass;
@@ -94,7 +102,7 @@ let
 
   # Window themes for GTK 3 programs such as Thunar: adw-gtk3 with our colors on top.
   gtkThemes = pkgs.runCommand "nerv-gtk-themes" { } ''
-    for look in orange amber; do
+    for look in ${themeNames}; do
       t=$out/share/themes/Nerv-$look
       mkdir -p $t
       cp -rL ${pkgs.adw-gtk3}/share/themes/adw-gtk3-dark/. $t
@@ -112,7 +120,7 @@ let
     FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow ]; };
   } ''
     export HOME=$TMPDIR
-    python3 -X utf8 ${./boot}/make-boot.py ${themes.${cfg.look}} art ${if cfg.motion then "1" else "0"} ${lib.optionalString (cfg.logo != null) "${logoFile} ${cfg.logoColor}"}
+    python3 -X utf8 ${./boot}/make-boot.py ${themes.${startTheme}} art ${if cfg.motion then "1" else "0"} ${cfg.script} ${lib.optionalString (cfg.logo != null) "${logoFile} ${cfg.logoColor}"}
     for f in art/*/*.svg; do rsvg-convert "$f" -o "''${f%.svg}.png"; rm "$f"; done
     mkdir -p $out/share/plymouth/themes
     cp -r art/grub $out/grub
@@ -155,6 +163,12 @@ let
       return $code
     }
   '';
+  # Yellow and red limit of one MAGI block.
+  pair = what: mkOption {
+    type = types.addCheck (types.listOf (types.ints.between 1 100)) (l: builtins.length l == 2 && builtins.head l < lib.last l);
+    default = [ 75 90 ];
+    description = "Yellow and red from this ${what}, in percent.";
+  };
   bin = "/run/current-system/sw/bin";
   look = "%h/.local/state/nerv/look";
 in
@@ -163,6 +177,7 @@ in
     enable = mkEnableOption "the NERV Command Center desktop";
     user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
     look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
+    frame = mkOption { type = types.enum [ "orange" "halfway" "amber" ]; default = "orange"; description = "Color of the frames in the orange look at the start. Change it live with nerv-ctl."; };
     colors = lib.genAttrs [ "orange" "amber" ] (name: mkOption {
       type = types.attrsOf (types.either (types.strMatching "#[0-9a-fA-F]{6}") (types.listOf (types.strMatching "#[0-9a-fA-F]{6}")));
       default = { };
@@ -172,12 +187,14 @@ in
     logo = mkOption { type = types.nullOr types.path; default = ./logo.svg; example = lib.literalExpression "./my-logo.svg"; description = "Picture on the boot menu, start-up, login and lock screens: SVG or PNG. Keep yours outside the nerv folder, because an update replaces that folder. null = no logo."; };
     logoColor = mkOption { type = types.enum [ "screen" "own" ]; default = "screen"; description = "screen = the logo takes the color of the screen; it needs a clear background. own = it keeps its own colors."; };
     clock = mkOption { type = types.enum [ "serif" "cells" ]; default = "serif"; description = "Starting clock style. Change it live with nerv-ctl."; };
+    script = mkOption { type = types.enum [ "japanese" "chinese" ]; default = "japanese"; description = "The large characters at the start: Japanese, or simplified Chinese. Change it live with nerv-ctl. The boot menu and start-up picture always use this value."; };
     lines = mkOption { type = types.enum [ "auto" "on" "off" ]; default = "auto"; description = "Old-screen lines at the start. auto = only in the amber look. Change it live with nerv-ctl."; };
     motion = mkOption { type = types.bool; default = true; description = "Animations at the start. Change it live with nerv-ctl."; };
     sound = mkOption { type = types.bool; default = false; description = "A sound with each alarm. Change it live with nerv-ctl."; };
     glass = mkOption { type = types.bool; default = true; description = "See-through terminals at the start. Change it live with nerv-ctl."; };
     dim = mkOption { type = types.ints.between 0 100; default = 50; description = "How dark a see-through terminal is, in percent. Change it live with nerv-ctl."; };
-    behind = mkOption { type = types.ints.between 0 100; default = 70; description = "Brightness of the wall behind windows, in percent. Change it live with nerv-ctl."; };
+    behind = mkOption { type = types.ints.between 0 100; default = 85; description = "Brightness of the wall behind windows, in percent. Change it live with nerv-ctl."; };
+    typing = mkOption { type = types.ints.between 0 100; default = 50; description = "The same while you type. As high as \"behind\": the wall never steps back. Change it live with nerv-ctl."; };
     keyPresses = mkOption { type = types.bool; default = true; description = "Show how much you typed on the wall. Counts key presses, never which key."; };
     lockAfter = mkOption { type = types.ints.positive; default = 10; description = "Minutes without input before the screen locks."; };
     startupTheme = mkOption { type = types.bool; default = true; description = "Animated start-up picture (Plymouth)."; };
@@ -186,9 +203,21 @@ in
       battery = mkOption { type = types.nullOr types.int; default = 10; description = "Alarm at this battery percentage or lower. null = never."; };
       disk = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this disk use in percent. null = never."; };
       heat = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this processor temperature in degrees Celsius. null = never."; };
-      services = mkOption { type = types.bool; default = true; description = "Alarm when a service fails."; };
-      network = mkOption { type = types.bool; default = true; description = "Alarm when the network is lost. Not when you switch it off."; };
-      git = mkOption { type = types.bool; default = true; description = "Alarm when a git command in a terminal fails."; };
+      services = mkOption { type = types.bool; default = true; description = "Warning when a service fails."; };
+      network = mkOption { type = types.bool; default = true; description = "Warning when the network is lost. Not when you switch it off."; };
+      git = mkOption { type = types.bool; default = true; description = "Warning when a git command in a terminal fails."; };
+    };
+    warnings = {
+      battery = mkOption { type = types.nullOr types.int; default = 20; description = "Yellow at this battery percentage or lower. null = never."; };
+      disk = mkOption { type = types.nullOr types.int; default = 90; description = "Yellow above this disk use in percent. null = never."; };
+      heat = mkOption { type = types.nullOr types.int; default = 85; description = "Yellow above this processor temperature in degrees Celsius. null = never."; };
+      firewall = mkOption { type = types.bool; default = true; description = "Yellow when the firewall is off."; };
+    };
+    limits = {
+      memory = pair "memory use";
+      graphics = pair "graphics use, or drive use when the graphics chip gives no reading";
+      processor = pair "processor use";
+      waits = lib.mapAttrs (name: n: mkOption { type = types.ints.between 1 100; default = n; description = "Red also when programs wait for the ${name} for this share of the time, in percent."; }) { memory = 20; drive = 80; processor = 50; };
     };
   };
 
@@ -214,6 +243,8 @@ in
       enable = true;
       settings.default_session.command = "${pkgs.writeShellScript "nerv-login" ''
         export PATH=${bin}:$PATH NERV_USERS=${lib.escapeShellArg (lib.concatStringsSep ":" people)}
+        # The login must use the same keyboard as the desktop, or a password comes out wrong.
+        export XKB_DEFAULT_LAYOUT=${lib.escapeShellArg xkb.layout} XKB_DEFAULT_VARIANT=${lib.escapeShellArg xkb.variant} XKB_DEFAULT_OPTIONS=${lib.escapeShellArg xkb.options}
         exec nerv-greeter
       ''}";
     };
@@ -252,6 +283,39 @@ in
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        RestrictNamespaces = true;
+        LockPersonality = true;
+        CapabilityBoundingSet = "";
+        SystemCallArchitectures = "native";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+      };
+    };
+
+    # Finds three kinds of trouble in the system log. Only this service may read the log; the desktop gets a short list.
+    systemd.services.nerv-watch = {
+      description = "NERV watch over the system log";
+      wantedBy = [ "multi-user.target" ];
+      path = [ config.systemd.package ];
+      serviceConfig = {
+        ExecStart = "${commands}/bin/nerv-watch /run/nerv-watch/log";
+        Restart = "always";
+        RestartSec = 5;
+        DynamicUser = true;
+        Group = config.users.users.${cfg.user}.group;
+        SupplementaryGroups = [ "systemd-journal" ];
+        RuntimeDirectory = "nerv-watch";
+        RuntimeDirectoryMode = "0750";
+        UMask = "0027";
+        PrivateDevices = true;
+        PrivateNetwork = true;
+        RestrictAddressFamilies = "AF_UNIX";
+        IPAddressDeny = "any";
+        ProtectHome = true;
+        ProtectProc = "invisible";
+        ProtectClock = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
         ProtectControlGroups = true;
         RestrictNamespaces = true;
         LockPersonality = true;

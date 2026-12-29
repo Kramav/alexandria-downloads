@@ -20,6 +20,7 @@ input-field {
     inner_color = rgb(@bg:hex@)
     font_color = rgb(@num:hex@)
     fail_color = rgb(@bad:hex@)
+    capslock_color = rgb(@warn:hex@)
     check_color = rgb(@info:hex@)
     placeholder_text = PASSWORD
     fade_on_empty = false

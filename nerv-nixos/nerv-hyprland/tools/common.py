@@ -4,6 +4,8 @@ import re
 import shlex
 import time
 
+SECRET = "tokyo3"      # the keys that give the password
+
 def user(cmd):
     env = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
     got = "export $(systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP)=');"
@@ -35,16 +37,22 @@ def login_ready():
     machine.wait_until_succeeds("journalctl -b -t nerv-login | grep -q 'Configuration Loaded'", timeout=90)
     machine.sleep(6)
 
+def loads_well():
+    """A mistake in a QML file: show it now, not after 90 seconds."""
+    bad = machine.execute("journalctl -b -o cat _SYSTEMD_USER_UNIT=nerv-wall.service | grep -aA3 'Failed to load' | head -5")[1]
+    assert not bad, bad
+
 def desktop_ready():
     """Wait for the picture, not for a number of seconds: a slow computer needs longer."""
     machine.wait_until_succeeds("systemctl --user -M alice@ is-active nerv-wall", timeout=60)
+    machine.sleep(4); loads_well()
     for part in ("nerv-wall", "waybar"):
         machine.wait_until_succeeds(user(f"hyprctl layers | grep -q {part}"), timeout=90)
     machine.sleep(8)
 
 def sign_in():
     login_ready()
-    machine.send_chars("tokyo3\n")
+    machine.send_chars(SECRET + "\n")
     desktop_ready()
 
 def going_down(verb):

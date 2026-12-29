@@ -638,6 +638,15 @@ def page(name, **env):
     return None
 
 
+def hush(on):
+    """Messages of other programs wait while the call is on the screen. Only SwayNotificationCenter knows this."""
+    if shutil.which("swaync-client"):
+        try:
+            subprocess.run(["swaync-client", "--inhibitor-add" if on else "--inhibitor-remove", "seele-call", "-sw"], capture_output=True, timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+
+
 def finish(p):
     for line in p.stdout:              # an unread pipe would stop the page
         if "SEELE" in line or "rror" in line:
@@ -658,7 +667,11 @@ def call():
     p = page("call", **({"SEELE_DATE": json.dumps({"text": clean(row["text"], 200), "time": f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}",
                                                   "row": row})} if row else {}))
     if p:
-        finish(p)
+        hush(True)
+        try:
+            finish(p)
+        finally:
+            hush(False)
     elif sys.stdin.isatty():
         window()
     elif shutil.which("kitty"):

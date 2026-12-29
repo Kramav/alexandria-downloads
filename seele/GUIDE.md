@@ -100,13 +100,13 @@ sudo cp -r ~/seele/seele /etc/nixos/
 |--------------|-----------------------------------------------------|
 | Left, Right  | choose a slab; it speaks its finding below          |
 | Up or Down   | go closer, and back                                 |
-| Enter        | mark as read; the next hearing starts here          |
+| Enter        | mark **all** as read; the next hearing starts here  |
 | Esc          | hang up; saves nothing                              |
 
 - At most **six** slabs stand there. The line at the bottom says how many more there are; the command `seele` lists them all.
 - That line also says what to look at, for example `LOOK : systemctl --user status backup`.
 - A slab **without light** is a question that has no full answer. See section 5.
-- NERV's alerts always lie above the call.
+- NERV's alerts always lie above the call. Messages of other programs wait until it ends.
 
 **SEELE calls you.** After you log in or unlock, a strip may appear below the bar: **INCOMING CALL**. It comes at most once a day, and only if something new happened that you did not do yourself. It takes no key and no click, and leaves after 12 seconds. It never comes while the screen is locked, shared, or full of one program. To turn it off, see section 6.
 
@@ -199,7 +199,7 @@ seele = {
 2. Add the line `logo = ./my-seele.svg;` as above.
 3. The picture needs a clear background with `"screen"`. If it has none, the build stops and says so.
 
-**Colors.** The frame follows NERV's look. The slabs stay violet and red in every look. `nerv-ctl motion off` also counts here.
+**Colors.** The frame follows NERV's look. The slabs stay violet and red in every look. `nerv-ctl motion off` also counts here. `nerv-ctl script chinese` changes the large words of the call to simplified Chinese as well.
 
 **Another desktop than NERV?** Bind a key to `seele call`. It should draw the same call on Hyprland, Sway and Niri *(only tested with NERV)*. For the text, bind `kitty seele window`.
 

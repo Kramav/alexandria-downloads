@@ -42,6 +42,8 @@ in
     (base 1920 1080)
     ({ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; })
   ];
+  alarms = test "alarms" ./alarms.py [ (base 1920 1080) ];
+  faults = test "faults" ./faults.py [ (base 1920 1080) ];
   # A slow USB drive: 8 MB a second.
   vote = test "vote" ./vote.py [
     (base 1920 1080)
@@ -53,7 +55,7 @@ in
       ];
     }
   ];
-  guard = test "guard" ./guard.py [ (base 1920 1080) ];
+  guard = test "guard" ./guard.py [ (base 1920 1080) { services.xserver.xkb.layout = "de"; } ];
   f3 = test "f3" ./f3.py [ (base 1920 1080) ];
   large = test "large" ./size.py [ (base 2560 1440) ];
   tall = test "tall" ./size.py [ (base 1080 1920) { nerv.logo = null; } ];
@@ -93,6 +95,7 @@ in
       nerv = {
         bootTheme = true;
         look = "amber";
+        script = "chinese";
         logoColor = "own";
         logo = pkgs.writeText "picture.svg" ''
           <svg xmlns="http://www.w3.org/2000/svg" width="300" height="150"><circle cx="75" cy="75" r="70" fill="blue"/><rect x="160" y="10" width="130" height="130" fill="lime"/></svg>

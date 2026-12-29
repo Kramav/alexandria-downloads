@@ -68,6 +68,8 @@ Programs: Quickshell 0.3.2, Qt 6.12.1, Hyprland 0.57.2. Where section 2 says tha
 - **Fault of the test tool:** at 1366 x 768 the emulator's own screenshots are skewed, NERV's bar too. So 1360 x 768 was used.
 - **Public downloads** `seele` and `nerv-nixos` updated from commit `9b56de9` and downloaded again: the module, the pictures and NERV's files are the same byte for byte.
 - **Afterwards (same day), asked by the user:** each sentence of a subtitle starts with a capital letter, also when it starts with a program name. `call` checks every sentence. The text report keeps the exact names. Both public downloads were updated from commit `4fb686b` and downloaded again: the module, `call.png` and the NERV files are the same byte for byte.
+- **After a critical review (same day):** the key says "Mark all as read", because Enter always marked every finding. Messages of other programs wait during the call. `call` checks that they wait, and that they come back afterwards. **Not tested:** a call page that is killed; the messages must come back then too, by reading.
+- **Two languages (2026-12-28):** the large words follow `nerv-ctl script`. `call` and `daily` pass, and the Chinese call was looked at. The yellow and red rows of NERV wait while a call is on the screen.
 - **Not tested:** a real graphics chip, two screens, a scaled screen, Sway and Niri.
 
 ## 4. By reading only

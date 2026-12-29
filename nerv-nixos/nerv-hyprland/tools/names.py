@@ -17,3 +17,9 @@ if __name__ == "__main__" and "machine" not in globals():
     shares = magi_words(sys.argv[1])
     print(shares)
     sys.exit(min(shares) <= 0.05)
+
+def brightness(path):
+    """How bright the MAGI blocks are in a picture, 0 to 255."""
+    from PIL import Image
+    picture = Image.open(path).convert("L").resize((1920, 1080)).crop((560, 640, 860, 730))
+    return sum(i * n for i, n in enumerate(picture.histogram())) / (300 * 90)

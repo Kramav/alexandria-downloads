@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Real facts for the debate of the MAGI at login and lock, as one line of JSON. Reads only; needs no rights."""
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import os
+import sys
+import time
+
+sys.dont_write_bytecode = True
+_loader = importlib.machinery.SourceFileLoader("sense", os.path.join(os.path.dirname(os.path.realpath(__file__)), "nerv-sense"))
+sense = importlib.util.module_from_spec(importlib.util.spec_from_loader("sense", _loader))
+_loader.exec_module(sense)
+
+
+def usb():
+    """Each plugged-in USB device by its place and its maker. Hubs inside the computer (class 09) do not count."""
+    return sorted(f"{os.path.basename(d)} {sense.read(d + '/idVendor')}:{sense.read(d + '/idProduct')}"
+                  for d in glob.glob("/sys/bus/usb/devices/*") if os.path.exists(d + "/idVendor") and sense.read(d + "/bDeviceClass") != "09")
+
+
+old = sense.cpu_counters()
+time.sleep(0.2)
+battery = sense.battery()
+print(json.dumps({"usb": usb(), "cpu": sense.cpu_use(old, sense.cpu_counters()).get("cpu", 0), "mem": sense.memory(), "heat": sense.heat(),
+                  "battery": battery and battery["level"], "up": float(sense.read("/proc/uptime", "0").split()[0])}))

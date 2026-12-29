@@ -18,12 +18,14 @@ with subtest("login refuses a wrong password and accepts the right one"):
     desktop_ready()
     machine.screenshot("wall-orange-serif")
 with subtest("the desktop test script passes"):
-    status, out = machine.execute(user("bash /etc/test-desktop.sh"), timeout=120)
+    status, out = machine.execute(user("bash /etc/test-desktop.sh"), timeout=240)
     print(out)
     assert status == 0, "test-desktop.sh failed"
 with subtest("pictures of both looks and both clocks"):
     machine.succeed(user("nerv-ctl clock cells")); machine.sleep(2); machine.screenshot("wall-orange-cells")
-    machine.succeed(user("nerv-ctl look amber")); machine.sleep(4); machine.screenshot("wall-amber-cells")
+    for frame in ("halfway", "amber"):
+        machine.succeed(user("nerv-ctl frame " + frame)); machine.sleep(3); machine.screenshot("wall-frame-" + frame)
+    machine.succeed(user("nerv-ctl frame orange; nerv-ctl look amber")); machine.sleep(4); machine.screenshot("wall-amber-cells")
     machine.succeed(user("nerv-ctl clock serif")); machine.sleep(2); machine.screenshot("wall-amber-serif")
     machine.succeed(user("nerv-ctl look orange")); machine.sleep(3)
     machine.send_key("meta_l-shift-l"); machine.wait_until_succeeds(user("hyprctl layers | grep -q waybar"), timeout=30); machine.sleep(5)

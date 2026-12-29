@@ -6,7 +6,7 @@ import Quickshell.Io
 // The readings of this computer, from the nerv-sense program.
 Singleton {
     id: root
-    property var s: ({ host: "", threads: [], magi: ["low", "low", "low"], gpuKind: "graphics", sync: null, net: 0, disks: [], heat: null, fan: null, keys: false, services: [], shield: [], battery: null, alarms: [], failed: [] })
+    property var s: ({ host: "", threads: [], magi: ["low", "low", "low"], faults: [null, null, null], gpuKind: "graphics", sync: null, net: 0, disks: [], heat: null, fan: null, keys: false, services: [], shield: [], battery: null, alarms: [], warnings: [], tags: ({}), limits: [[75, 90], [75, 90], [75, 90]], failed: [] })
     property var task: null
     property var net: new Array(14).fill(0)
     property var heat: new Array(31).fill(null)
