@@ -393,6 +393,36 @@ Task 8, for any provider (user, 2026-12-30).
 - **Not tested:** any real provider, any real key and any real sign-in.
 - **Words** of passes 19 to 21: 発進, 通話, 対話 (jisho.org); 发射, 通话, 对话 (CC-CEDICT). Read on 2026-12-30.
 
+### Codex, 2026-12-30
+
+- **The real program Codex 0.171.0** against a pretend server, through its own `codex app-server`: the same checks as for Claude Code all pass. In addition: a forgotten `OPENAI_API_KEY` does not reach it, it gives its list of models, and without a sign-in the window says what to do.
+- **Reading without a question:** Codex asks before each command, also before `cat`. The helper answers for you only if the command can do nothing but read, inside the folder. Checked with 12 plain commands, 34 trick commands and 12 places that need a question. **Fault found by reading, before the first run:** `rg --pre=PROGRAM` starts a program and was taken for reading. It is now one of the trick commands.
+- **A strange folder** with its own `.codex/config.toml` ("never ask") and `.codex/rules` changes nothing: the window still asks. **Control:** the same rule in your own `~/.codex/rules` counts, so the check can fail.
+- **Gemini:** `https://geminicli.com/docs/resources/tos-privacy` calls the use of the Gemini CLI sign-in by other software a violation of the terms. So there is only the way with a key.
+- **Not stated on the pages of OpenAI that were read:** whether work through another window counts against a ChatGPT plan in the same way. They call `app-server` the interface for "rich clients". **Not tested:** a real sign-in, and a folder that you told Codex to trust.
+
+### The list of essentials, 2026-12-30
+
+- **[nerv-essentials.nix](nerv-essentials.nix)** beside NERV on NixOS 26.11: no failed condition, no warning, no new open port. 479 MB to download and 2.4 GB unpacked; no program is compiled.
+- **Machine `essentials`,** all checks pass: all programs start; traffic is captured and virtual machines are listed without a password; `podman` works without administrator rights; `restic` makes a backup and brings it back; no service failed. **Controls:** a missing program fails, and a user without the two groups may do neither.
+- **Found by reading the settings and the help pages, and switched off:** the daily question of `fwupd` for new firmware, the usage reports of `gh`, `trivy` and `semgrep`, and their questions for new versions. Checked: no timer and the settings are there. **Not measured:** the network traffic of each program.
+- **Not tested:** a real firmware update, and a real guest system in `virt-manager`.
+
+### Colors for the essentials, 2026-12-30
+
+- **Machine `styles`,** all checks pass, and each picture was looked at: micro, mitmproxy, Wireshark, KeePassXC, virt-manager, Claude Code, Codex, git and the text programs, in both looks. A color scheme of your own in micro and a palette of your own in mitmproxy win.
+- **Formats read at the source:** `https://code.claude.com/docs/en/terminal-config` (themes of Claude Code), the page of micro about colors, the palette file of mitmproxy 12.3.1, the settings that Wireshark 4.6.10 lists by itself. **Not in the documents of Codex that were read:** the folder for own themes; it was found in the program itself, and the picture shows that it works.
+- **Fault found by the pictures:** Codex asked the internet for a new version at its start. The list of essentials now switches that off. **Control:** Codex 0.171.0 started twice in a new folder; it asked with its own settings, and did not ask with ours.
+- **Not possible:** the blue marks and the gray boxes of Codex have no setting.
+
+### Gemini and Zenmap in the list, 2026-12-30
+
+- **Added:** `gemini-cli-bin` 0.68.0 and `zenmap` 7.991: 42 MB more to download, 236 MB more on disk. `git` was in the list before.
+- **Fault found by the picture:** Gemini refuses each settings file that is a link into the Nix store ("Directory '/nix/store' is writable by group or others"). So the switches for reports and self-updates did nothing. Both files are now real files in `/etc`. **Control:** the check that looks for this refusal fails on a file in the store.
+- **Consequence:** the colors of Gemini follow the look of `configuration.nix`, not a change of the look while you work.
+- **Read at the source:** `https://geminicli.com`: "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026." A key goes on working. **Not tested:** a real key.
+- **Drawing only, not built:** mockups/scan.html (not in this download), a window of our own for `nmap`. Its numbers are invented. 走査 "scan; scanning" (jisho.org).
+
 ### All machines again, with the parts of passes 18 to 21
 
 - **Pass:** `ai` (22 checks), `alarms`, `boot`, `uefi`, `codes`, `desktop` (144), `discord` (21), `f3`, `fallback`, `faults`, `firefox` (29), `guard`, `large`, `launch` (12), `tall`, `tape` (17), `tape-wall` (20), `together` (144 of the desktop; the five known lines of Kali tools that this machine does not install), `vote`, and `update` with all of its 17 cases. Not run again: `colors`, `watch-files` and `watch-stream`, which passed earlier on the same day.

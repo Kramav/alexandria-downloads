@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>name</key><string>NERV</string>
+<key>settings</key><array>
+<dict><key>settings</key><dict><key>background</key><string>@bg@</string><key>foreground</key><string>@ink@</string><key>caret</key><string>@num@</string><key>selection</key><string>@dim@</string><key>lineHighlight</key><string>@t0@</string></dict></dict>
+<dict><key>name</key><string>Comment</string><key>scope</key><string>comment, punctuation.definition.comment</string><key>settings</key><dict><key>foreground</key><string>@t8@</string><key>fontStyle</key><string>italic</string></dict></dict>
+<dict><key>name</key><string>Text</string><key>scope</key><string>string, punctuation.definition.string</string><key>settings</key><dict><key>foreground</key><string>@name@</string></dict></dict>
+<dict><key>name</key><string>Number</string><key>scope</key><string>constant, constant.numeric, constant.language, support.constant</string><key>settings</key><dict><key>foreground</key><string>@info@</string></dict></dict>
+<dict><key>name</key><string>Keyword</string><key>scope</key><string>keyword, storage, keyword.control</string><key>settings</key><dict><key>foreground</key><string>@line@</string></dict></dict>
+<dict><key>name</key><string>Operator</string><key>scope</key><string>keyword.operator, punctuation</string><key>settings</key><dict><key>foreground</key><string>@t8@</string></dict></dict>
+<dict><key>name</key><string>Function</string><key>scope</key><string>entity.name.function, support.function, meta.function-call</string><key>settings</key><dict><key>foreground</key><string>@num@</string></dict></dict>
+<dict><key>name</key><string>Type</string><key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class</string><key>settings</key><dict><key>foreground</key><string>@word@</string></dict></dict>
+<dict><key>name</key><string>Tag</string><key>scope</key><string>entity.name.tag</string><key>settings</key><dict><key>foreground</key><string>@line@</string></dict></dict>
+<dict><key>name</key><string>Attribute</string><key>scope</key><string>entity.other.attribute-name</string><key>settings</key><dict><key>foreground</key><string>@num@</string></dict></dict>
+<dict><key>name</key><string>Variable</string><key>scope</key><string>variable, variable.parameter</string><key>settings</key><dict><key>foreground</key><string>@ink@</string></dict></dict>
+<dict><key>name</key><string>Preprocessor</string><key>scope</key><string>meta.preprocessor, entity.name.function.preprocessor</string><key>settings</key><dict><key>foreground</key><string>@soft@</string></dict></dict>
+<dict><key>name</key><string>Heading</string><key>scope</key><string>markup.heading, entity.name.section</string><key>settings</key><dict><key>foreground</key><string>@num@</string><key>fontStyle</key><string>bold</string></dict></dict>
+<dict><key>name</key><string>Link</string><key>scope</key><string>markup.underline.link</string><key>settings</key><dict><key>foreground</key><string>@info@</string><key>fontStyle</key><string>underline</string></dict></dict>
+<dict><key>name</key><string>Raw</string><key>scope</key><string>markup.raw, markup.inline.raw</string><key>settings</key><dict><key>foreground</key><string>@name@</string></dict></dict>
+<dict><key>name</key><string>Inserted</string><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>@name@</string></dict></dict>
+<dict><key>name</key><string>Deleted</string><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>@soft@</string></dict></dict>
+<dict><key>name</key><string>Changed</string><key>scope</key><string>markup.changed</string><key>settings</key><dict><key>foreground</key><string>@warn@</string></dict></dict>
+<dict><key>name</key><string>Invalid</string><key>scope</key><string>invalid</string><key>settings</key><dict><key>foreground</key><string>@bad@</string></dict></dict>
+</array></dict></plist>

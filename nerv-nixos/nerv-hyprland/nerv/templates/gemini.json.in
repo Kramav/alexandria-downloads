@@ -1,0 +1,15 @@
+{
+  "ui": {
+    "theme": "NERV",
+    "customThemes": {
+      "NERV": {
+        "name": "NERV", "type": "custom",
+        "text": { "primary": "@ink@", "secondary": "@t8@", "link": "@info@", "accent": "@line@", "response": "@ink@" },
+        "background": { "primary": "@bg@", "diff": { "added": "#0c2a18", "removed": "#2a0c08" } },
+        "border": { "default": "@line@" },
+        "status": { "success": "@ok@", "warning": "@warn@", "error": "@bad@" },
+        "ui": { "comment": "@t8@", "symbol": "@num@", "active": "@line@", "focus": "@num@", "gradient": ["@line@", "@num@", "@name@"] }
+      }
+    }
+  }
+}

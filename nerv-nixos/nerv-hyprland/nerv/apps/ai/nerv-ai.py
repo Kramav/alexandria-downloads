@@ -14,6 +14,7 @@ import ipaddress
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -27,6 +28,9 @@ KEPT = (os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state") + "/nerv/ai"
 DOOR = (os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") + "/nerv-ai"
 # A key in the environment is for the choice Anthropic only. Claude Code would prefer it to your plan and bill each use, so nothing that this program starts sees it.
 SPARE = {to: v for to, name in (("api_key", "ANTHROPIC_API_KEY"), ("auth_token", "ANTHROPIC_AUTH_TOKEN")) if (v := os.environ.pop(name, ""))}
+
+
+PROGRAMS = {"claude-code": "claude", "codex": "codex"}      # they keep the talk themselves and bring their own tools
 
 
 def wide(folder):
@@ -49,6 +53,7 @@ KNOWN = [
     ("Amazon Bedrock", "chat", "https://bedrock-mantle.{REGION, for example us-east-1}.api.aws/v1", {}),
     ("Ollama, on this computer", "chat", "http://localhost:11434/v1", {"free": True}),
     ("Claude Code (the program claude, with its own sign-in)", "claude-code", "", {"free": True}),
+    ("Codex (the program codex, with its own sign-in)", "codex", "", {"free": True}),
     ("Another address with /chat/completions", "chat", "{ADDRESS, for example https://ai.example.com/v1}", {}),
 ]
 RULES = """You help the user inside a window of their Linux desktop (NixOS). You work in the folder {folder}.
@@ -142,6 +147,9 @@ class Partner:
         """[(name, size of the memory in tokens or 0)]"""
         if self.kind == "claude-code":
             return [("default", 0), ("opus", 0), ("sonnet", 0), ("haiku", 0)]
+        if self.kind == "codex":
+            async with Codex(HOME) as c:
+                return [("default", 0)] + [(m["model"], 0) for m in (await c.ask("model/list", {}))["data"] if not m["hidden"]]
         if self.kind == "anthropic":
             async with self.claude() as c:
                 return [(m.id, m.max_input_tokens or 0) async for m in c.models.list(limit=100)]
@@ -265,6 +273,64 @@ def reason(said):
         return said[:300]
 
 
+class Codex:
+    """The unchanged program codex, driven through its own "app-server": one line of JSON for each message."""
+    def __init__(self, folder):
+        self.folder, self.n, self.hear, self.proc = folder, 0, None, None
+
+    async def __aenter__(self):
+        tool = shutil.which("codex")
+        if not tool:
+            raise Trouble("The program codex is not on this computer. The README says how to add it.")
+        # As with Claude Code: a forgotten key must not be billed in place of your plan.
+        env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
+        self.proc = await asyncio.create_subprocess_exec(tool, "app-server", cwd=self.folder, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=64_000_000, start_new_session=True)
+        try:
+            await self.ask("initialize", {"clientInfo": {"name": "nerv", "title": "NERV AI window", "version": "1"}})
+            self.send(method="initialized", params={})
+            who = await self.ask("account/read", {})
+            if who.get("requiresOpenaiAuth") and not who.get("account"):
+                raise Trouble("Codex is not signed in. Run this once in a terminal: codex login")
+        except BaseException:
+            await self.__aexit__()
+            raise
+        return self
+
+    async def __aexit__(self, *_):
+        try:
+            self.proc.stdin.close()      # it then ends its own commands
+            await asyncio.wait_for(self.proc.wait(), 3)
+        except (asyncio.TimeoutError, OSError):
+            pass
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    def send(self, **k):
+        self.proc.stdin.write((json.dumps(k) + "\n").encode())
+
+    async def read(self):
+        while line := await self.proc.stdout.readline():
+            try:
+                return json.loads(line)
+            except ValueError:
+                pass
+        raise Trouble("codex ended without a word. Try it in a terminal: codex")
+
+    async def ask(self, method, params):
+        self.n += 1
+        self.send(id=self.n, method=method, params=params)
+        while True:
+            m = await self.read()
+            if m.get("id") == self.n and "method" not in m:
+                if "error" in m:
+                    raise Trouble("codex: " + str(m["error"].get("message"))[:500])
+                return m["result"]
+            if self.hear:
+                await self.hear(m)
+
+
 # ---------- one talk ----------
 class Talk:
     def __init__(self, desk, d):
@@ -336,6 +402,8 @@ class Talk:
             p = self.desk.partner(self.d["partner"])
             if p.kind == "claude-code":
                 await self.code(p, text)
+            elif p.kind == "codex":
+                await self.codex(p, text)
             else:
                 self.d["history"].append({"role": "user", "content": text})
                 for _ in range(100):
@@ -629,6 +697,176 @@ class Talk:
         except ClaudeSDKError as e:
             raise Trouble(f"claude: {self.last or e}"[:500]) from None
 
+    # --- Codex ---
+    def reads(self, command, folder):
+        """Codex reads files with commands. This knows a few programs that can do nothing but read, with plain names of files.
+        None: not such a command. Else the places it reads that need a question: [] = none, all lie open in the folder of the talk."""
+        if re.search(r"[^\w ./,=+:@%'\"-]", command):          # a second command, a pattern, or something that the shell fills in
+            return None
+        try:
+            words = shlex.split(command)
+        except ValueError:
+            return None
+        flags = {"cat": r"-n", "head": r"-n|-\d+", "tail": r"-n|-\d+", "wc": r"-[lwc]+", "nl": r"-ba", "ls": r"-[1lhF]+", "grep": r"-[nicEFw]+", "rg": r"-[nilFwS]+|--files", "pwd": r"-P", "sed": r"-n"}
+        if not words or words[0] not in flags:
+            return None
+        name, rest = words[0], words[1:]
+        if name in ("head", "tail") and rest[:1] == ["-n"]:
+            if not re.fullmatch(r"\d+", " ".join(rest[1:2])):
+                return None
+            rest = rest[2:]
+        names = [w for w in rest if not re.fullmatch(flags[name], w)]
+        if any(w.startswith("-") for w in names):              # an option that is not in the list: rg --pre=... starts a program
+            return None
+        if name == "sed" and not (rest[:1] == ["-n"] and names and re.fullmatch(r"\d+(,\d+)?p", names.pop(0))):
+            return None
+        if name in ("grep", "rg") and names and "--files" not in rest:
+            names.pop(0)                                       # the text to look for
+        found = [self.place(os.path.join(folder, w)) for w in names or ["."]]
+        return [path for path, free in found if not free]
+
+    async def codex(self, p, text):
+        steps, turn = {}, {}
+        inside = lambda path: os.path.relpath(path, self.d["folder"]) if path.startswith(self.d["folder"] + "/") else path
+
+        def plain(command):
+            try:
+                words = shlex.split(command)
+            except ValueError:
+                return command
+            return words[2] if len(words) == 3 and words[1] in ("-lc", "-c") else command
+
+        def rows_of(changes):
+            rows, paths = [], []
+            for c in changes:
+                paths.append(c["path"])
+                kind, lines = c["kind"]["type"], c["diff"].splitlines()
+                if c["kind"].get("move_path"):
+                    paths.append(c["kind"]["move_path"])
+                if len(changes) > 1 or kind == "delete" or len(paths) > 1:
+                    rows.append("  " + " to ".join(paths[-2:] if c["kind"].get("move_path") else paths[-1:]) + {"add": "   new file", "delete": "   the file goes away"}.get(kind, ""))
+                rows += [r if r[:1] in "+-" and r else " " + r[1:] for r in lines if not r.startswith(("@@", "\\"))] if kind == "update" else [("+" if kind == "add" else "-") + r for r in lines]
+            return rows, paths, sum(r[0] == "+" for r in rows), sum(r[0] == "-" for r in rows)
+
+        def begin(i):
+            if i["type"] == "commandExecution":
+                steps[i["id"]] = i, self.add("step", verb="RUN", what=seen(plain(i["command"])), right="runs")
+            elif i["type"] == "fileChange":
+                rows, paths, more, less = rows_of(i["changes"])
+                steps[i["id"]] = i, self.add("step", verb="CHANGE", what=seen(", ".join(inside(x) for x in paths))[:300], right=f"+{more}  -{less}", rows=[seen(r) for r in rows[:14]], left=max(0, len(rows) - 14))
+            elif i["type"] in ("mcpToolCall", "webSearch"):
+                steps[i["id"]] = i, self.add("step", verb="WEB" if i["type"] == "webSearch" else "TOOL", what=seen(" ".join(str(i[k]) for k in ("server", "tool", "query") if i.get(k)))[:300], right="")
+
+        def end(i):
+            if i["type"] == "agentMessage":
+                if i["text"] and turn.get("said") != i["id"]:
+                    self.done()
+                    self.grow(i["text"])
+                self.done()
+            elif i["id"] in steps:
+                item, no, bad = steps[i["id"]][1], i.get("status") == "declined", i.get("status") in ("declined", "failed")
+                if i["type"] == "commandExecution":
+                    if not no:
+                        self.d["facts"]["commands"] += item["verb"] == "RUN"
+                    self.change(item, right="refused" if no else f"{(i.get('durationMs') or 0) / 1000:.0f} s" + (f"  error {i.get('exitCode')}" if bad else ""), bad=bad, out=[] if item["verb"] == "READ" else seen((i.get("aggregatedOutput") or "")[-4000:]).splitlines()[-6:])
+                elif bad:
+                    self.change(item, right="refused" if no else "failed", bad=True)
+                elif i["type"] == "fileChange":
+                    rows, paths, more, less = rows_of(i["changes"])
+                    self.d["facts"]["more"] += more
+                    self.d["facts"]["less"] += less
+                    for x in paths:
+                        self.touch(x, "changed")
+                self.facts()
+
+        async def may(m):
+            """Every question of Codex. What this window does not know, it refuses."""
+            a, item = m["params"], steps.get(m["params"].get("itemId"), (None, None))
+            if m["method"] == "item/commandExecution/requestApproval":
+                command = plain(a.get("command") or "")
+                more = {k: a[k] for k in ("additionalPermissions", "networkApprovalContext") if a.get(k)}
+                paths = None if more else self.reads(command, a.get("cwd") or self.d["folder"])
+                if paths is not None and item[1]:
+                    self.change(item[1], verb="READ")
+                if paths == []:
+                    return {"decision": "accept"}
+                root = re.search(r"\b(pkexec|sudo|run0|doas)\b", command)
+                note = (seen(str(a["reason"]))[:200].rstrip(". ") + ". " if a.get("reason") else "") + ("It needs administrator rights." if root else f"It runs as you, in {a.get('cwd') or self.d['folder']}.")
+                ask = "run", "IT ASKS TO RUN THIS", command + (("\n" + json.dumps(more, indent=1)) if more else ""), note, None, "" if more else "run " + command
+                if paths:
+                    ask = "read", "IT ASKS TO READ THIS", "\n".join(paths), f"It is hidden or outside of the folder of this talk. What it reads goes to {self.d['partner']}. The command: {seen(command)[:200]}", None, "read " + "\n".join(paths)
+            elif m["method"] == "item/fileChange/requestApproval" and item[0]:
+                rows, paths, more, less = rows_of(item[0]["changes"])
+                free = not a.get("grantRoot") and all(self.place(x)[1] for x in paths)
+                ask = "change", "IT ASKS TO CHANGE THIS FILE" if len(paths) == 1 else f"IT ASKS TO CHANGE {len(paths)} FILES", "\n".join(paths), f"Lines: {more} new, {less} gone." + ("" if free else " It is hidden or outside of the folder of this talk."), rows, "change" if free else ""
+            else:
+                self.add("note", text=f"Codex asked for something that this window cannot show ({m['method']}). It got a No.")
+                return None
+            try:
+                await self.allow(*ask)
+            except Trouble as e:
+                if "They say" in str(e) and turn.get("id"):      # a refusal has no field for the reason, so it follows as a message
+                    turn["why"] = str(e)
+                return {"decision": "decline"}
+            return {"decision": "accept"}
+
+        async def hear(m):
+            method, a = m.get("method", ""), m.get("params") or {}
+            if "id" in m and method:
+                said = await may(m)
+                c.send(id=m["id"], **({"result": said} if said else {"error": {"code": -32601, "message": "The user interface refused this."}}))
+                if why := turn.pop("why", None):
+                    c.n += 1
+                    c.send(id=c.n, method="turn/steer", params={"threadId": self.d["session"], "expectedTurnId": turn["id"], "input": [{"type": "text", "text": why}]})
+            elif a.get("threadId") not in (None, self.d.get("session")):
+                pass                                             # a helper of Codex. Its questions still come here.
+            elif method == "turn/started":
+                turn["id"] = a["turn"]["id"]
+            elif method == "item/agentMessage/delta":
+                if turn.get("said") != a["itemId"]:
+                    self.done()
+                turn["said"] = a["itemId"]
+                self.grow(a["delta"])
+            elif method == "item/started":
+                begin(a["item"])
+            elif method == "item/completed":
+                end(a["item"])
+            elif method == "thread/tokenUsage/updated" and a.get("turnId") == turn.get("id"):
+                u = a["tokenUsage"]
+                self.d["facts"]["limit"] = u.get("modelContextWindow") or 0
+                self.used(u["last"]["inputTokens"], u["last"]["outputTokens"], None)
+            elif method == "turn/completed":
+                turn["end"] = a["turn"]
+
+        async with Codex(self.d["folder"]) as c:
+            c.hear = hear
+            # "untrusted" asks before each command, "read-only" before each change, and "user" sends the question to this window.
+            # With "read-only", Codex also does not remember this folder as trusted, so settings that lie in it do not count.
+            o = {"cwd": self.d["folder"], "approvalPolicy": "untrusted", "approvalsReviewer": "user", "sandbox": "read-only", "config": {"tools.view_image": False}, "developerInstructions": RULES.replace("{folder}", self.d["folder"]) + self.d.get("local", ""), **({} if self.d["model"] == "default" else {"model": self.d["model"]})}
+            got = await c.ask("thread/resume", {"threadId": self.d["session"], "excludeTurns": True, **o}) if self.d.get("session") else await c.ask("thread/start", o)
+            if got["approvalPolicy"] != "untrusted" or got["approvalsReviewer"] != "user":
+                raise Trouble("Codex does not accept that this window is asked before each step. Nothing was started.")
+            self.d["session"], self.d["facts"]["model"] = got["thread"]["id"], got["model"]
+            self.facts()
+            turn["id"] = (await c.ask("turn/start", {"threadId": self.d["session"], "input": [{"type": "text", "text": text}]}))["turn"]["id"]
+            try:
+                while "end" not in turn:
+                    await hear(await c.read())
+            except asyncio.CancelledError:
+                c.send(method="turn/interrupt", id=0, params={"threadId": self.d["session"], "turnId": turn["id"]})
+                try:
+                    async with asyncio.timeout(4):
+                        while (await c.read()).get("method") != "turn/completed":
+                            pass
+                except (asyncio.TimeoutError, Trouble):
+                    pass
+                for i, item in steps.values():
+                    if item["right"] in ("", "runs"):
+                        self.change(item, right="stopped", bad=True)
+                raise
+            if turn["end"]["status"] == "failed":
+                self.add("error", text="Codex: " + str((turn["end"].get("error") or {}).get("message"))[:500])
+
     def edits(self, a, path):
         pairs = [(e.get("old_string", ""), e.get("new_string", "")) for e in a["edits"]] if isinstance(a.get("edits"), list) else [(a.get("old_string") or a.get("old_source") or "", a.get("new_string") or a.get("content") or a.get("new_source") or "")]
         if "content" in a:
@@ -773,7 +1011,7 @@ class Desk:
                 p = self.partner(name)
                 if p.row.get("context"):
                     self.sizes[name, model] = p.row["context"]
-                if p.kind != "claude-code" and not p.row.get("context"):
+                if p.kind not in PROGRAMS and not p.row.get("context"):
                     for m, s in await p.models():
                         self.sizes[name, m] = s
             except Exception:
@@ -800,7 +1038,7 @@ class Desk:
             talk.d["history"] = plain
             talk.d["session"] = None
             talk.d["paid"] = talk.d["facts"]["cost"] or 0
-            if p.kind == "claude-code" and plain:
+            if p.kind in PROGRAMS and plain:
                 talk.d["local"] += "\n\nThe talk until now:\n\n" + cut("\n\n".join(f"{m['role']}: {m['content']}" for m in plain), 60_000)
         talk.d.update(partner=partner, model=model)
         talk.d["facts"].update(limit=0, model="")
@@ -938,10 +1176,10 @@ def add():
         p = Partner(row)
     except Trouble as e:
         sys.exit(str(e))
-    if kind == "claude-code":
-        if not shutil.which("claude"):
-            sys.exit("The program claude is not on this computer. The README says how to add it.")
-        print("It uses the sign-in of claude itself. If you did not sign in yet: start  claude  in a terminal once.")
+    if kind in PROGRAMS:
+        if not shutil.which(PROGRAMS[kind]):
+            sys.exit(f"The program {PROGRAMS[kind]} is not on this computer. The README says how to add it.")
+        print(f"It uses the sign-in of {PROGRAMS[kind]} itself. If you did not sign in yet, run this in a terminal once:  " + ("claude" if kind == "claude-code" else "codex login"))
     elif not more.get("free"):
         key = getpass.getpass("Key (you see nothing while you paste it)" + (", or Enter if you signed in with: ant auth login" if kind == "anthropic" else "") + ": ").strip()
         if key:

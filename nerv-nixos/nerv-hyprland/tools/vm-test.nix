@@ -122,6 +122,18 @@ in
     (base 1920 1080)
     ({ pkgs, ... }: { environment.systemPackages = [ pkgs.python3 (pkgs.writeShellScriptBin "pretend-ai" "exec ${pkgs.python3}/bin/python3 ${./pretend-ai.py} /tmp/ai-said") ]; })
   ];
+  # The list of programs beside the desktop.
+  essentials = test "essentials" ./essentials.py [
+    (base 1920 1080)
+    ../nerv-essentials.nix
+    ({ lib, ... }: { environment.etc."essentials-count".text = toString (lib.length ((import ../nerv-essentials.nix { config.nerv.user = "alice"; pkgs = lib.genAttrs [ "micro" "gh" "python3" "shellcheck" "claude-code" "codex" "bubblewrap" "gemini-cli-bin" "nmap" "zenmap" "mitmproxy" "gitleaks" "semgrep" "osv-scanner" "trivy" "restic" "keepassxc" "vulnix" "lynis" "wireshark" ] (x: x); }).environment.systemPackages)); })
+  ];
+  # The colors of those programs, with pictures.
+  styles = test "styles" ./styles.py [
+    (base 1920 1080)
+    ../nerv-essentials.nix
+    ({ pkgs, ... }: { environment.systemPackages = [ pkgs.dnsutils (pkgs.writeShellScriptBin "pretend-ai" "exec ${pkgs.python3}/bin/python3 ${./pretend-ai.py} /tmp/ai-said") ]; })
+  ];
   # Launch, with a pretend Steam that needs a moment and then shows a window.
   launch = test "launch" ./launch.py [
     (base 1920 1080)

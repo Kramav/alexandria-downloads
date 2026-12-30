@@ -267,7 +267,7 @@ Then do six tests by hand:
 5. **Writes.** Copy a large file to a slow USB stick and choose *Power off* at once. The MB left must go down to 0, and then the screen must say that the stick is safe to remove.
 6. **Settings.** Press **Super+F2** and change *Alarm after* with the right arrow key. In a terminal, `nerv-ctl heat.after` must give the same number. **Backspace** sets it back.
 
-**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts twenty-two virtual machines and drives them with real key presses:
+**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts twenty-four virtual machines and drives them with real key presses:
 
 - **desktop:** login, all **144** script checks, both looks, both clocks, old-screen lines, keys, the volume display, a permission question refused and allowed, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
 - **codes:** each number on the wall compared with the system; the MAGI talk about a large new program; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; alerts while the screen is shared; the bar beside the wall; see-through terminals; no counting while locked.
@@ -283,11 +283,13 @@ Then do six tests by hand:
 - **colors:** btop, yazi, lazygit, Neovim, VSCodium and two window programs in both looks, checked by eye, and your own settings that must win.
 - **launch:** a pretend Steam with a complete, a half-loaded and a damaged game, a real start, and no changed file of Steam.
 - **discord:** a pretend Discord: no number, a refusal, text, a call, mute with a hidden window, and a secret that must stand in no file.
+- **essentials:** the list of [9.12](#912-the-list-of-essentials): every program starts, the rights work and are not given to others, a backup comes back, and nothing asks for firmware by itself.
+- **styles:** the colors of these programs, with a picture of each, and your own setting that must win.
 - **ai:** pretend providers: a key that comes too early must not answer, a No must stop the command, the work must go on while the wall restarts, and a key must stand in no file. [tools/ai-bench.py](tools/ai-bench.py) tests the helper alone in about a minute, also with the real Claude Code.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
 - **together:** the desktop beside `kali.nix` with the tool group `top10`. All **144** checks pass there too.
 
-Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the twenty-two.
+Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the twenty-four.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 
@@ -657,7 +659,7 @@ One bar for both: time in large numbers, a scale with marks, and the keys. It go
 
 **First, once: add a provider.** Press **Super+C**, then **Enter**, or run `nerv-ai add` in a terminal. Choose one, paste your key, choose a model. You can add several and change between them inside one talk.
 
-- **In the list:** Anthropic (Claude), OpenAI, Google Gemini, Mistral, Groq, OpenRouter, DeepSeek, xAI, Together AI, Microsoft Azure, Amazon Bedrock, Ollama on your own computer, and Claude Code.
+- **In the list:** Anthropic (Claude), OpenAI, Google Gemini, Mistral, Groq, OpenRouter, DeepSeek, xAI, Together AI, Microsoft Azure, Amazon Bedrock, Ollama on your own computer, Claude Code, and Codex.
 - **Another provider:** almost all have the interface `/chat/completions`. Choose the last line and give its address.
 - **Anthropic** also works without a key, if you sign in with `ant auth login` (the `ant` program: `https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`).
 - **Claude Code** uses the real program `claude` with its own sign-in. It is not free software, so NERV does not install it. Add both lines to `configuration.nix`, rebuild, and start `claude` once in a terminal to sign in:
@@ -667,7 +669,16 @@ One bar for both: time in large numbers, a scale with marks, and the keys. It go
   environment.systemPackages = [ pkgs.claude-code ];
   ```
 
-**What it costs.** With a **key**, the provider bills each use. With **Claude Code** and a Claude plan, you sign in with the plan and need no key. The helper hides a forgotten `ANTHROPIC_API_KEY` from Claude Code, because Claude Code would prefer that key and bill each use. The dollar amount beside a Claude Code talk is an estimate, not your bill. The pages of Anthropic (read on 2026-12-30) do not say directly that work through another window counts against the plan in the same way: do one small task and type `/usage` in `claude`. **Ollama** on your own computer costs nothing.
+- **Codex** uses the real program `codex` of OpenAI with its own sign-in. Add this line to `configuration.nix` and rebuild. Then run `codex login` once in a terminal, and choose *Codex* in `nerv-ai add`:
+
+  ```nix
+  environment.systemPackages = [ pkgs.codex ];
+  ```
+
+  Codex reads files with commands. Plain reading inside the folder of the talk (`cat`, `ls`, `rg` and a few more) needs no question, as with the other helpers. Everything else asks. One exception is yours: a command that you allowed for good in Codex itself (the files in `~/.codex/rules`) does not ask here either. Rules and settings that lie in the folder of the talk do not count, unless you told Codex to trust that folder.
+- **Google Gemini** works with a key only. Google does not allow another program to use the sign-in of its Gemini program.
+
+**What it costs.** With a **key**, the provider bills each use. With **Claude Code** and a Claude plan, or **Codex** and a ChatGPT plan, you sign in with the plan and need no key. The helper also hides a forgotten `OPENAI_API_KEY` from Codex. The helper hides a forgotten `ANTHROPIC_API_KEY` from Claude Code, because Claude Code would prefer that key and bill each use. The dollar amount beside a Claude Code talk is an estimate, not your bill. The pages of Anthropic (read on 2026-12-30) do not say directly that work through another window counts against the plan in the same way: do one small task and type `/usage` in `claude`. **Ollama** on your own computer costs nothing.
 
 **Work.** Write and press **Enter**. To start in a certain folder, run `nerv-ai here` in a terminal in that folder.
 
@@ -683,16 +694,27 @@ One bar for both: time in large numbers, a scale with marks, and the keys. It go
 
 ### 9.10 Colors for your other programs
 
-Nothing is installed here, and **your own settings always win**. If you use one of these programs, it has the colors of the desktop:
+Nothing is installed here, and **your own settings always win**. In your home folder NERV makes only links, and one small file for KeePassXC, and only for programs that you have. If you use one of these programs, it has the colors of the desktop:
 
 ![VSCodium with the theme of the desktop](pictures/colors-code.png)
 
 - **btop, yazi, lazygit:** by themselves. **Neovim:** the color scheme `nerv`. A program that is open takes a new look at its next start.
 - **VS Code and VSCodium:** press **Ctrl+K**, then **Ctrl+T**, and choose *NERV orange* or *NERV amber*. This works if NixOS sets the program up (`programs.vscode.enable = true;`). If not, install the file `/etc/nerv-look.vsix` in its *Extensions* page.
 - **Obsidian:** run `nerv-obsidian ~/Notes` with your folder of notes, then choose the theme *NERV* in its settings. Run it again after a change of the look.
-- **Newer GNOME programs (GTK 4) and Qt programs:** by themselves.
+- **Newer GNOME programs (GTK 4) and Qt programs:** by themselves. `virt-manager` too.
+- **micro, mitmproxy, git, gh and direnv:** by themselves.
+- **Wireshark:** by itself, if it is set up with `programs.wireshark.enable = true;`. Each kind of packet has its own color on black: ping amber, a new connection orange, the web green, a fault red.
+- **KeePassXC:** by itself, if it never ran before. Else choose *View*, *Theme*, *Classic (Platform-native)*.
+- **Claude Code:** type `/theme` once and choose *NERV*.
+- **Codex:** the colors of code follow. Its own blue marks and gray boxes stay, because it has no setting for them.
+- **Gemini CLI:** by itself, theme *NERV*. It takes the look that `configuration.nix` names; `nerv-ctl look` does not change it. **Zenmap:** the window by itself.
+- **Text programs** such as `nmap`, `semgrep`, `lynis` and `shellcheck` use the colors of the terminal.
 
-`nerv.tools.btop = false;` switches one off. The names: `btop`, `yazi`, `lazygit`, `neovim`, `vscode`, `obsidian`, `gnome`, `qt`.
+![mitmproxy: requests and answers](pictures/colors-mitmproxy.png)
+
+![The safe KeePassXC, Wireshark and the virtual machines](pictures/colors-windows-2.png)
+
+`nerv.tools.btop = false;` switches one off. The names: `btop`, `yazi`, `lazygit`, `neovim`, `vscode`, `obsidian`, `gnome`, `qt`, `micro`, `mitmproxy`, `wireshark`, `keepassxc`, `claude`, `codex`, `gemini`, `git`.
 
 ### 9.11 Your own changes
 
@@ -731,6 +753,43 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 - **`logoColor = "screen";`** is the normal setting. Only the shape counts, and it takes the color of the screen: orange, amber, or red after a wrong password. The picture needs a **clear background**; the build stops and says so if it has none.
 - **`logoColor = "own";`** keeps the colors of the picture.
 - **`logo = null;`** shows no logo.
+
+### 9.12 The list of essentials
+
+[nerv-essentials.nix](nerv-essentials.nix) is one list of programs for a small development computer that also does security surveys. It is **optional**, and it is **your** file: it stands beside the folder `nerv`, and `nerv-update` never changes it.
+
+- **Daily work:** `micro` (also set as your editor), `git`, `gh`, `direnv`, `podman`, `python3`, `shellcheck`, `claude-code`, `codex` (with `bubblewrap`, which it needs to lock its commands in), `gemini`.
+- **Security survey:** `nmap` and its window `zenmap`, `wireshark`, `mitmproxy`, `gitleaks`, `semgrep`, `osv-scanner`, `trivy`.
+- **Care of the computer:** `restic`, `keepassxc`, `fwupd`, `vulnix`, `lynis`, `virt-manager`.
+
+The first rebuild downloads about **520 MB** and needs about **2.6 GB** of disk space.
+
+1. Download the files and copy the list, as your normal user. The first line writes the folder `~/nerv-nixos`; `~` is your home folder:
+
+   ```bash
+   curl -L https://github.com/Kramav/alexandria-downloads/releases/download/nerv-nixos/nerv-nixos.tar.gz | tar xz -C ~
+   sudo cp ~/nerv-nixos/nerv-hyprland/nerv-essentials.nix /etc/nixos/nerv-essentials.nix
+   ls /etc/nixos
+   ```
+
+   The list must show `nerv-essentials.nix`. If your configuration is a flake in Git, also run `sudo git -C /etc/nixos add nerv-essentials.nix`.
+
+2. Open the configuration with `sudo nano /etc/nixos/configuration.nix` and add the file to the `imports` list:
+
+   ```nix
+   imports = [ ./hardware-configuration.nix ./nerv/nerv.nix ./nerv-essentials.nix ];
+   ```
+
+   Lines that you already have, such as `environment.systemPackages`, can stay. NixOS puts the lists together.
+
+3. Run `sudo nixos-rebuild switch`. Then sign out and in again, so that two new rights count: to capture network traffic (group `wireshark`) and to manage virtual machines (group `libvirtd`).
+
+**To change it:** `sudo micro /etc/nixos/nerv-essentials.nix`. Put a `#` in front of a line to leave a program out, or write another name on a new line. Rebuild.
+
+- **Warning:** a member of the group `libvirtd` can reach as much as an administrator. Without virtual machines, remove that name and the two lines `virt-manager` and `libvirtd`.
+- **Nothing goes to the internet by itself.** The file switches off the usage reports of `gh`, `trivy` and `semgrep`, the question of `codex` for new versions, the reports and self-updates of `gemini`, and the daily question for new firmware. For firmware, run `fwupdmgr refresh`, then `fwupdmgr update`. Claude Code is left as its maker set it, and so is the rest of Codex. `semgrep --config auto` needs its reports; name a rule set instead, such as `--config p/default`.
+- **`gemini` needs a key.** Google ended its sign-in for free and Google One users on 2026-06-18 and offers its own program Antigravity instead (`agy`, not free software). It is ready in the list as `antigravity-cli`: remove the `#` in front of it. NixOS warns about this change at each rebuild; the warning stops nothing.
+- **`restic` makes no backup until you set it up.** It needs a place for the copies.
 
 ## 10. Troubleshooting
 

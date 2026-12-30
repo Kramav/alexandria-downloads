@@ -4,9 +4,13 @@ import json, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LOG = open(sys.argv[1] if len(sys.argv) > 1 else "/tmp/ai-said", "a", buffering=1)
 U = {"read": ("read_file", "Read"), "change": ("change_file", "Edit"), "run": ("run", "Bash")}
+R = "response."
 def script(word, n, code, folder):
     """The steps for this word: (text, [(tool, arguments)])"""
     def t(kind, *a):
+        if code == 2:       # Codex: files are read with commands, and changed with a patch
+            if kind == "change": return "apply_patch", f"*** Begin Patch\n*** Update File: {a[0]}\n@@\n-{a[1]}\n+{a[2]}\n*** End Patch"
+            return "exec_command", {"cmd": "cat " + a[0] if kind == "read" else a[0]}
         name = U[kind][code]
         if kind == "read": return name, {"file_path": a[0]} if code else {"path": a[0]}
         if kind == "change": return name, {"file_path": a[0], "old_string": a[1], "new_string": a[2]} if code else {"path": a[0], "old": a[1], "new": a[2]}
@@ -44,10 +48,28 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {"data": [{"id": "vendor/small", "context_length": 8000}, {"id": "vendor/large", "context_length": 200000}]})
         m = lambda i: {"type": "model", "id": i, "display_name": i, "created_at": "2026-01-01T00:00:00Z", "max_input_tokens": 1000000, "max_tokens": 128000, "lifecycle": "active"}
         self.out(200, {"data": [m("claude-opus-5-6"), m("claude-haiku-5-5")], "has_more": False, "first_id": "a", "last_id": "b"})
+    def codex(self, d):
+        """The interface that the real program Codex speaks."""
+        I = d["input"]; texts = lambda i: "\n".join(c.get("text", "") for c in i.get("content", []) if isinstance(c, dict))
+        need = {i["call_id"] for i in I if i.get("type") in ("function_call", "custom_tool_call")}; had = {i["call_id"] for i in I if i.get("type") in ("function_call_output", "custom_tool_call_output")}
+        if need != had: return self.out(400, {"error": {"message": f"tool calls without an answer: {sorted(need ^ had)}"}})
+        last = max(i for i, m in enumerate(I) if m.get("role") == "user" and not texts(m).startswith(("The user refused", "<")))
+        n = len({m["group"] if "group" in m else m["call_id"].rsplit("_", 1)[0] for m in I[last:] if m.get("type") in ("function_call", "custom_tool_call")})
+        text, calls = script(texts(I[last]).split()[0].lower(), n, 2, folder_of("\n".join(texts(i) for i in I) + d.get("instructions", "")))
+        self.begin(); e = lambda k, **x: self.send({"type": R + k, **x}, R + k); base = f"c{len(I)}"
+        e("created", response={"id": "r"}); m = {"type": "message", "id": f"m{len(I)}", "role": "assistant", "content": []}
+        if text:
+            e("output_item.added", output_index=0, item=m)
+            for i in range(0, len(text), 9): e("output_text.delta", item_id=m["id"], output_index=0, content_index=0, delta=text[i:i + 9])
+            e("output_item.done", output_index=0, item={**m, "content": [{"type": "output_text", "text": text}]})
+        for i, (name, a) in enumerate(calls):
+            e("output_item.done", output_index=i + 1, item={"type": "custom_tool_call", "name": name, "input": a, "call_id": f"{base}_{i}"} if name == "apply_patch" else {"type": "function_call", "name": name, "arguments": json.dumps(a), "call_id": f"{base}_{i}"})
+        e("completed", response={"id": "r", "usage": {"input_tokens": 1000 * len(I), "output_tokens": 50, "total_tokens": 1000 * len(I) + 50, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}})
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); chat = self.server.server_port == 9001
         LOG.write(json.dumps({"path": self.path, "key": self.key(), "body": d}) + "\n")
         if "count_tokens" in self.path: return self.out(200, {"input_tokens": 1234})
+        if self.path.endswith("/responses"): return self.codex(d)
         if not chat and "/messages" not in self.path: return self.out(200, {})
         if chat and self.key() != "k-chat": return self.out(401, {"error": {"message": "Incorrect API key provided"}})
         M = d["messages"]

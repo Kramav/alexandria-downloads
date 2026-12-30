@@ -1,0 +1,20 @@
+# Colors only. Your own settings in Wireshark win.
+gui.color_scheme: dark
+gui.active_frame.fg: @t15:hex@
+gui.active_frame.bg: @dim:hex@
+gui.inactive_frame.fg: @ink:hex@
+gui.inactive_frame.bg: @t0:hex@
+gui.marked_frame.fg: @bg:hex@
+gui.marked_frame.bg: @warn:hex@
+gui.ignored_frame.fg: @dim:hex@
+gui.ignored_frame.bg: @bg:hex@
+gui.stream.client.fg: @num:hex@
+gui.stream.client.bg: @bg:hex@
+gui.stream.server.fg: @name:hex@
+gui.stream.server.bg: @bg:hex@
+gui.color_filter_fg.valid: @ok:hex@
+gui.color_filter_bg.valid: @t0:hex@
+gui.color_filter_fg.invalid: @bad:hex@
+gui.color_filter_bg.invalid: @t0:hex@
+gui.color_filter_fg.deprecated: @warn:hex@
+gui.color_filter_bg.deprecated: @t0:hex@

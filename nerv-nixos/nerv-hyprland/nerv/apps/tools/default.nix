@@ -28,6 +28,48 @@ let
     '';
   };
 
+  # Is this program installed? NERV puts nothing in your home folder for a program that you do not have.
+  has = name: lib.any (p: lib.getName p == name) config.environment.systemPackages;
+  home = config.users.users.${config.nerv.user}.home;
+  link = path: file: "L %h/${path} - - - - %h/.local/state/nerv/look/${file}";      # only if nothing is there yet
+
+  # Wireshark reads its general files from one folder. This is the same folder with our colors of packets and texts.
+  sharkData = pkgs.runCommand "nerv-wireshark-data" { } ''
+    mkdir $out; ln -s ${config.programs.wireshark.package}/share/wireshark/* $out/; rm -f $out/colorfilters $out/preferences
+    ln -s ${home}/.local/state/nerv/look/wireshark/{colorfilters,preferences} $out/
+  '';
+  # A program with all its installed parts, such as the manual.
+  whole = p: { paths = map (o: p.${o}) (p.meta.outputsToInstall or [ "out" ]); meta = removeAttrs p.meta [ "outputsToInstall" ]; };
+  # These two change the programs only if you install them.
+  overlay = final: prev:
+    lib.optionalAttrs cfg.micro {
+      micro = pkgs.symlinkJoin {
+        inherit (prev.micro) pname version; inherit (whole prev.micro) paths meta;
+        postBuild = ''
+          rm $out/bin/micro
+          cat > $out/bin/micro <<'END'
+          #!${pkgs.runtimeShell}
+          mine="''${MICRO_CONFIG_HOME:-''${XDG_CONFIG_HOME:-$HOME/.config}/micro}"
+          # A color scheme of your own wins.
+          if [ -e "$mine/colorschemes/nerv.micro" ] && ! grep -qs '"colorscheme"' "$mine/settings.json"; then set -- -colorscheme nerv "$@"; fi
+          MICRO_TRUECOLOR=1 exec ${prev.micro}/bin/micro "$@"
+          END
+          chmod +x $out/bin/micro
+        '';
+      };
+    } // lib.optionalAttrs cfg.mitmproxy {
+      mitmproxy = pkgs.symlinkJoin {
+        inherit (prev.mitmproxy) pname version; inherit (whole prev.mitmproxy) paths meta;
+        postBuild = ''
+          rm $out/bin/mitmproxy
+          # One more palette before the program starts. The build stops if the start file looks different one day.
+          grep -q '^from mitmproxy.tools.main import mitmproxy$' ${prev.mitmproxy}/bin/.mitmproxy-wrapped
+          sed 's|^from mitmproxy.tools.main import mitmproxy$|exec(open("${./mitmproxy-colors.py}").read())\n&|' ${prev.mitmproxy}/bin/.mitmproxy-wrapped > $out/bin/mitmproxy
+          chmod +x $out/bin/mitmproxy
+        '';
+      };
+    };
+
   looks = { orange = "NERV orange"; orange-halfway = "NERV orange, halfway frames"; orange-amber = "NERV orange, amber frames"; amber = "NERV amber"; };
   manifest = pkgs.writeText "package.json" (builtins.toJSON {
     name = "nerv-look"; displayName = "NERV look"; description = "The colors of the NERV desktop"; version = "1.0.0"; publisher = "nerv";
@@ -71,6 +113,14 @@ in
     vscode = on "Color themes for VS Code and VSCodium. Choose one there with Ctrl+K, Ctrl+T.";
     obsidian = on "The command nerv-obsidian, which puts a theme into a folder of notes.";
     gnome = on "Colors for newer GNOME programs (GTK 4). Makes the link ~/.config/gtk-4.0/gtk.css if there is no such file.";
+    micro = on "The color scheme nerv for the editor micro. A color scheme in your own settings wins.";
+    mitmproxy = on "The palette nerv for mitmproxy. A palette in your own settings wins.";
+    wireshark = on "Colors of packets and texts in Wireshark (programs.wireshark.enable). Your own color rules win.";
+    keepassxc = on "KeePassXC takes the colors of the desktop. Writes ~/.config/keepassxc/keepassxc.ini if there is no such file.";
+    claude = on "The theme NERV for Claude Code, as a link in ~/.claude/themes. Choose it once there with /theme.";
+    codex = on "The theme nerv for Codex, as a link in ~/.codex/themes. A theme in your own settings wins.";
+    gemini = on "The theme NERV for Gemini CLI, as the default of the system. A theme in your own settings wins.";
+    git = on "Colors for git and gh, and one quiet line for direnv.";
     qt = on "Qt programs take the colors of the window theme.";
   };
   config = lib.mkIf config.nerv.enable (lib.mkMerge [
@@ -98,6 +148,28 @@ in
     })
     (lib.mkIf cfg.obsidian { environment.systemPackages = [ obsidian ]; })
     (lib.mkIf cfg.gnome { systemd.user.tmpfiles.users.${config.nerv.user}.rules = [ "L %h/.config/gtk-4.0/gtk.css - - - - %h/.local/state/nerv/look/gtk4.css" ]; })
+    { nixpkgs.overlays = [ overlay ]; }
+    { systemd.user.tmpfiles.users.${config.nerv.user}.rules = lib.optionals (cfg.micro && has "micro") [ (link ".config/micro/colorschemes/nerv.micro" "micro/nerv.micro") ]; }
+    { systemd.user.tmpfiles.users.${config.nerv.user}.rules = lib.optionals (cfg.claude && has "claude-code") [ (link ".claude/themes/nerv.json" "claude.json") ]; }
+    (lib.mkIf cfg.codex {
+      systemd.user.tmpfiles.users.${config.nerv.user}.rules = lib.optionals (has "codex") [ (link ".codex/themes/nerv.tmTheme" "codex.tmTheme") ];
+      environment.etc."codex/config.toml".text = "tui.theme = \"nerv\"\n";
+    })
+    { systemd.user.tmpfiles.users.${config.nerv.user}.rules = lib.optionals (cfg.keepassxc && has "keepassxc") [ "f %h/.config/keepassxc/keepassxc.ini 0600 - - - [GUI]\\nApplicationTheme=classic\\n" ]; }
+    (lib.mkIf (cfg.wireshark && config.programs.wireshark.enable) { environment.sessionVariables.WIRESHARK_DATA_DIR = "${sharkData}"; })
+    # The lowest of the settings of Gemini CLI. It refuses links into the store, so this is a real file (mode), with the look of configuration.nix.
+    (lib.mkIf cfg.gemini { environment.etc."gemini-cli/system-defaults.json" = { source = "${all}/look/${config.nerv.look}/gemini.json"; mode = "0644"; }; })
+    (lib.mkIf cfg.git {
+      # Names, not numbers: they mean the colors of the terminal, so they follow the look. blue is our orange there.
+      programs.git.config.color = {
+        diff = { meta = "blue bold"; frag = "cyan"; func = "yellow"; old = "red"; new = "green"; whitespace = "black red"; };
+        status = { header = "brightblack"; branch = "yellow bold"; added = "green"; changed = "yellow"; untracked = "red"; };
+        branch = { current = "yellow bold"; local = "blue"; remote = "cyan"; };
+        decorate = { HEAD = "yellow bold"; branch = "blue"; remoteBranch = "cyan"; tag = "green"; };
+      };
+      environment.variables.GH_ACCESSIBLE_COLORS = lib.mkDefault "1";      # gh then uses the colors of the terminal too
+      programs.direnv.settings.global.log_format = lib.mkDefault (builtins.fromJSON ''"\u001b[34mdirenv\u001b[90m  %s\u001b[0m"'');
+    })
     (lib.mkIf cfg.qt {
       environment.variables.QT_QPA_PLATFORMTHEME = lib.mkDefault "gtk3";
       # Without this list of settings, a Qt program cannot ask which window theme is on, and stays white.
