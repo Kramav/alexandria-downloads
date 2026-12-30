@@ -1,0 +1,119 @@
+[mgr]
+cwd = { fg = "@num@", bold = true }
+find_keyword  = { fg = "@bg@", bg = "@warn@", bold = true }
+find_position = { fg = "@warn@", bold = true }
+symlink_target = { fg = "@info@" }
+marker_copied   = { fg = "@ok@", bg = "@ok@" }
+marker_cut      = { fg = "@bad@", bg = "@bad@" }
+marker_marked   = { fg = "@info@", bg = "@info@" }
+marker_selected = { fg = "@warn@", bg = "@warn@" }
+count_copied   = { fg = "@bg@", bg = "@ok@" }
+count_cut      = { fg = "@bg@", bg = "@bad@" }
+count_selected = { fg = "@bg@", bg = "@warn@" }
+border_style  = { fg = "@dim@" }
+
+[tabs]
+active   = { fg = "@bg@", bg = "@line@", bold = true }
+inactive = { fg = "@line@", bg = "@t0@" }
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+[mode]
+normal_main = { fg = "@bg@", bg = "@line@", bold = true }
+normal_alt  = { fg = "@line@", bg = "@t0@" }
+select_main = { fg = "@bg@", bg = "@warn@", bold = true }
+select_alt  = { fg = "@warn@", bg = "@t0@" }
+unset_main = { fg = "@bg@", bg = "@bad@", bold = true }
+unset_alt  = { fg = "@bad@", bg = "@t0@" }
+
+[indicator]
+parent  = { fg = "@num@", bold = true }
+current = { fg = "@bg@", bg = "@line@", bold = true }
+preview = { fg = "@num@" }
+padding = { open = " ", close = " " }
+
+[status]
+overall   = { fg = "@line@" }
+sep_left  = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+perm_sep   = { fg = "@dim@" }
+perm_type  = { fg = "@name@" }
+perm_read  = { fg = "@num@" }
+perm_write = { fg = "@soft@" }
+perm_exec  = { fg = "@ok@" }
+progress_label  = { fg = "@ink@", bold = true }
+progress_normal = { fg = "@area@", bg = "@t0@" }
+progress_error  = { fg = "@bad@", bg = "@t0@" }
+
+[which]
+border = { fg = "@line@" }
+cand = { fg = "@num@" }
+rest = { fg = "@dim@" }
+desc = { fg = "@ink@" }
+separator_style = { fg = "@dim@" }
+
+[confirm]
+border = { fg = "@line@" }
+title  = { fg = "@num@" }
+btn_yes = { fg = "@bg@", bg = "@line@" }
+
+[spot]
+border = { fg = "@line@" }
+title  = { fg = "@num@" }
+tbl_col  = { fg = "@line@" }
+tbl_cell = { fg = "@bg@", bg = "@num@" }
+
+[notify]
+title_info  = { fg = "@name@" }
+title_warn  = { fg = "@warn@" }
+title_error = { fg = "@bad@" }
+
+[pick]
+border = { fg = "@line@" }
+active = { fg = "@num@", bold = true }
+
+[input]
+border = { fg = "@line@" }
+title  = { fg = "@num@" }
+selected = { fg = "@bg@", bg = "@line@" }
+
+[cmp]
+border = { fg = "@line@" }
+active = { fg = "@bg@", bg = "@line@" }
+
+[tasks]
+border  = { fg = "@line@" }
+title   = { fg = "@num@" }
+hovered = { fg = "@num@", bold = true }
+
+[help]
+border  = { fg = "@line@" }
+chord   = { fg = "@num@" }
+hovered = { fg = "@bg@", bg = "@line@", bold = true }
+
+[filetype]
+rules = [
+  { mime = "**/image/*", fg = "@num@" },
+  { mime = "**/{audio,video}/*", fg = "@info@" },
+  { mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "@soft@" },
+  { mime = "**/application/{pdf,doc,rtf}", fg = "@word@" },
+  { mime = "vfs/{absent,stale}", fg = "@dim@" },
+  { url = "*", is = "orphan", fg = "@bg@", bg = "@bad@" },
+  { url = "*", is = "exec", fg = "@name@" },
+  { url = "*/", fg = "@line@" },
+  { url = "*", fg = "@ink@" },
+]
+
+# The many colors of the file pictures become one for each kind.
+[icon]
+globs = []
+dirs = []
+files = []
+exts = []
+conds = [
+  { if = "orphan", text = "\uf127", fg = "@bad@" },
+  { if = "link", text = "\uf0c1", fg = "@info@" },
+  { if = "dir", text = "\uf07b", fg = "@line@" },
+  { if = "exec", text = "\uf489", fg = "@name@" },
+  { if = "!dir", text = "\uf15b", fg = "@dim@" },
+]

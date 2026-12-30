@@ -142,6 +142,8 @@ It must end with **All checks passed** when all groups are installed. With `top1
 
 **Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off. **Super+A** shows ways to solve an alarm, **Super+F2** opens the settings, and **Super+Shift+G** turns see-through terminals on or off.
 
+**Windows of our own:** **Super+M** music, **Super+G** Steam games, **Super+D** Discord, **Super+C** an AI helper of your choice. Discord and the AI window do nothing until you set them up; the first **Enter** in them shows how. Firefox and films have the style by themselves. Each one can be switched off: see the settings list in the guide.
+
 ## 5. Undo
 
 1. Restart and choose an older entry in the boot menu.

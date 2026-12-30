@@ -1,0 +1,9 @@
+/* Colors for the newer GNOME programs (libadwaita). NERV made the link ~/.config/gtk-4.0/gtk.css to this file. */
+:root {
+  --accent-color: @line@; --accent-bg-color: @line@; --accent-fg-color: @bg@;
+  --window-bg-color: @bg@; --window-fg-color: @ink@; --view-bg-color: @bg@; --view-fg-color: @ink@;
+  --headerbar-bg-color: @bg@; --headerbar-fg-color: @num@; --headerbar-backdrop-color: @bg@; --headerbar-border-color: @line@;
+  --sidebar-bg-color: @bg@; --sidebar-fg-color: @ink@; --sidebar-backdrop-color: @bg@; --secondary-sidebar-bg-color: @bg@; --secondary-sidebar-backdrop-color: @bg@;
+  --card-bg-color: @t0@; --card-fg-color: @ink@; --dialog-bg-color: @t0@; --dialog-fg-color: @ink@; --popover-bg-color: @t0@; --popover-fg-color: @ink@; --overview-bg-color: @bg@;
+  --destructive-bg-color: @bad@; --destructive-color: @soft@; --warning-bg-color: @warn@; --warning-fg-color: @bg@; --warning-color: @warn@; --error-bg-color: @bad@; --error-color: @soft@; --success-bg-color: @area@; --success-color: @ok@;
+}

@@ -14,5 +14,6 @@
   "crt": false,
   "name": "#7fdca0",
   "word": "#cfeeda",
+  "stone": ["#0e0b1a", "#0b0916", "#1f1940", "#4a4096", "#6a5fc0", "#fff3e4", "#8c7dff"],
   "term": ["#1a120a", "#ff4a38", "#39ff6a", "#ffd400", "#ff7a00", "#ff8fb0", "#00c8ff", "#ffe3c2", "#a5764c", "#ff8070", "#8cffab", "#ffe566", "#ffa04d", "#ffb8cc", "#80e4ff", "#fff6ea"]
 }

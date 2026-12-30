@@ -41,6 +41,9 @@ let
     }
   '';
 
+  # The message panel. Its music box loads the cover of each song from the internet, also when it is closed, so the deck takes its place.
+  messages = let all = lib.importJSON ./swaync.json; in all // { widgets = lib.filter (w: !(w == "mpris" && cfg.parts ? tape)) all.widgets; };
+
   # The two looks, with the colors of nerv.colors on top.
   own = name: lib.importJSON (./themes + "/${name}.json") // cfg.colors.${name};
   # The orange look exists three times, once for each frame color (nerv.frame). In terminals, the frame color is number 4.
@@ -76,9 +79,16 @@ let
   files = pkgs.runCommand "nerv-files" { nativeBuildInputs = [ pkgs.python3 ]; } ''
     mkdir -p $out/look
     cp -r ${./shell} $out/shell
+    chmod u+w $out/shell
+    mkdir $out/shell/parts
+    ${lib.concatStrings (lib.mapAttrsToList (name: part: "cp -r ${part} $out/shell/parts/${name}\n    ") cfg.parts)}
+    chmod -R u+w $out/shell/parts
+    # Quickshell looks up the files of a part in a list like this one.
+    for d in $out/shell/parts/*/; do (cd "$d"; for f in *.qml; do echo "''${f%.qml} 1.0 $f"; done > qmldir); done
+    cp ${json "parts.json" (lib.attrNames cfg.parts)} $out/parts.json
     cp -r ${./hypr} $out/hypr
     cp -r ${./waybar} $out/waybar
-    cp ${./swaync.json} $out/swaync.json
+    cp ${json "swaync.json" messages} $out/swaync.json
     cp ${./options.json} $out/options.json
     mkdir $out/themes
     ${lib.concatStrings (lib.mapAttrsToList (name: file: "cp ${file} $out/themes/${name}.json\n    ") themes)}
@@ -111,7 +121,7 @@ let
       cp -rL ${pkgs.adw-gtk3}/share/themes/adw-gtk3-dark/. $t
       chmod -R u+w $t
       sed -i "s/adw-gtk3-dark/Nerv-$look/g" $t/index.theme
-      for f in $t/gtk-3.0/gtk.css $t/gtk-3.0/gtk-dark.css; do cat ${files}/look/$look/gtk.css >> $f; done
+      for f in $t/gtk-[34].0/gtk.css $t/gtk-[34].0/gtk-dark.css; do cat ${files}/look/$look/gtk.css >> $f; done
     done
   '';
 
@@ -188,10 +198,11 @@ let
 in
 {
   # The names from before 2026-12-29 still work.
-  imports = map (row: lib.mkAliasOptionModule ([ "nerv" ] ++ row.old) ([ "nerv" ] ++ wayOf row)) (lib.filter (row: row ? old) rows);
+  imports = [ ./apps/ai ./apps/discord ./apps/firefox ./apps/launch ./apps/tape ./apps/tools ./apps/watch ] ++ map (row: lib.mkAliasOptionModule ([ "nerv" ] ++ row.old) ([ "nerv" ] ++ wayOf row)) (lib.filter (row: row ? old) rows);
 
   options.nerv = lib.recursiveUpdate (lib.foldl' lib.recursiveUpdate { } (map (row: lib.setAttrByPath (wayOf row) (optionOf row)) rows)) {
     enable = mkEnableOption "the NERV Command Center desktop";
+    parts = mkOption { type = types.attrsOf types.path; default = { }; internal = true; description = "Folders with a Main.qml that the wall program loads."; };
     user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
     look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
     frame = mkOption { type = types.enum [ "orange" "halfway" "amber" ]; default = "orange"; description = "Color of the frames in the orange look at the start. Change it live with nerv-ctl."; };
@@ -373,7 +384,7 @@ in
       quickshell waybar kitty rofi swaynotificationcenter hyprlock hypridle hyprsunset wireplumber
       cage tuigreet cliphist wl-clipboard grimblast satty hyprpicker libnotify dconf xdg-user-dirs xdg-utils glib
       udiskie networkmanagerapplet blueman pavucontrol playerctl brightnessctl nwg-displays btop fastfetch
-      file-roller firefox bibata-cursors papirus-icon-theme procps
+      file-roller bibata-cursors papirus-icon-theme procps
       (lib.lowPrio python3)      # so a python3 with libraries, as in kali.nix, wins
       sound-theme-freedesktop pipewire
     ]);

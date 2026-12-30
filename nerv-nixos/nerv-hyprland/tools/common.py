@@ -64,6 +64,10 @@ def sign_in():
     machine.wait_until_succeeds("journalctl -b -t nerv-login | grep -q create_session", timeout=15)      # else keys got lost
     desktop_ready()
 
+def open_store():
+    """The password store. At a real login the password opens it; here the checks of this file open a session without one first."""
+    machine.succeed(user(f"printf {SECRET} | GNOME_KEYRING_CONTROL=/run/user/1000/keyring gnome-keyring-daemon --unlock"))
+
 def going_down(verb):
     """Pictures of the screen while the computer powers off or restarts."""
     machine.execute(f"(sleep 1; systemctl {verb}) >/dev/null 2>&1 &")

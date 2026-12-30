@@ -1,0 +1,141 @@
+/* The browser window: one slim row, thin lines, square corners. This sheet reaches only windows of Firefox, never a website. */
+:root { color-scheme: dark !important;
+  --toolbar-bgcolor: var(--n-bg) !important; --toolbar-color: var(--n-line) !important; --toolbar-background-color: var(--n-bg) !important; --toolbar-text-color: var(--n-line) !important;
+  --toolbarbutton-icon-fill: var(--n-line) !important; --toolbarbutton-border-radius: 0px !important; --toolbarbutton-hover-background: var(--n-dim) !important; --toolbarbutton-active-background: var(--n-dim) !important;
+  --toolbar-field-background-color: var(--n-bg) !important; --toolbar-field-color: var(--n-ink) !important; --toolbar-field-focus-background-color: var(--n-bg) !important; --toolbar-field-focus-color: var(--n-ink) !important;
+  --toolbar-field-border-color: var(--n-dim) !important; --toolbar-field-focus-border-color: var(--n-num) !important; --lwt-accent-color: var(--n-bg) !important; --lwt-text-color: var(--n-line) !important;
+  --arrowpanel-background: var(--n-bg) !important; --arrowpanel-color: var(--n-ink) !important; --arrowpanel-border-color: var(--n-line) !important; --arrowpanel-border-radius: 0px !important; --panel-border-radius: 0px !important;
+  --panel-background-color: var(--n-bg) !important; --panel-text-color: var(--n-ink) !important; --panel-border-color: var(--n-line) !important; --panel-separator-color: var(--n-dim) !important;
+  --button-background-color: var(--n-low) !important; --button-text-color: var(--n-ink) !important; --button-background-color-primary: var(--n-line) !important; --button-text-color-primary: var(--n-bg) !important; --button-border-radius: 0px !important;
+  --color-accent-primary: var(--n-line) !important; --focus-outline-color: var(--n-num) !important; --color-accent-primary-hover: var(--n-num) !important; --link-color: var(--n-num) !important; --urlbarView-highlight-background: var(--n-line) !important; --urlbarView-highlight-color: var(--n-bg) !important;
+  --tabpanel-background-color: var(--n-bg) !important; --chrome-content-separator-color: var(--n-line) !important; --border-radius-small: 0px !important; --border-radius-medium: 0px !important; --border-radius-large: 0px !important;
+  --tab-border-radius: 0px !important; --n-row: 38px; --n-ready: 1; --n-font: "Barlow Condensed", "Noto Sans CJK JP", sans-serif;
+}
+body, #browser, #tabbrowser-tabbox, #tabbrowser-tabpanels { background: var(--n-bg) !important; }
+
+/* --- One row: tabs on the left, then the address --- */
+#navigator-toolbox { display: grid !important; grid-template-columns: min(44vw, calc(var(--n-count, 1) * 166px + 84px)) minmax(0, 1fr) !important; background: var(--n-bg) !important; border-bottom: 1px solid var(--n-line) !important; font-family: var(--n-font) !important; }
+#navigator-toolbox > * { grid-column: 1 / -1 !important; grid-row: 4; }
+#navigator-toolbox > #toolbar-menubar { grid-row: 1 !important; }
+#navigator-toolbox > #TabsToolbar { grid-area: 2 / 1 !important; min-width: 0 !important; }
+#navigator-toolbox > #nav-bar { grid-area: 2 / 2 !important; min-width: 0 !important; border: 0 !important; box-shadow: none !important; }
+#navigator-toolbox > #PersonalToolbar { grid-row: 3 !important; }
+#TabsToolbar, #nav-bar { height: var(--n-row) !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; background: var(--n-bg) !important; color: var(--n-line) !important; }
+#TabsToolbar .toolbar-items { align-items: center !important; height: var(--n-row) !important; }
+#nav-bar { --toolbarbutton-inner-padding: 6px !important; --toolbarbutton-outer-padding: 1px !important; }
+/* Hyprland moves and closes windows, so these need no place. */
+.titlebar-buttonbox-container, .titlebar-spacer, #nav-bar toolbarspring, #TabsToolbar toolbarspring, .private-browsing-indicator-with-label, .private-browsing-indicator-button { display: none !important; }
+
+/* --- Tabs --- */
+#tabbrowser-tabs { min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; --tab-min-height: 26px !important; }
+.tabbrowser-tab { flex: 1 1 130px !important; min-width: 60px !important; width: auto !important; padding: 0 !important; margin: 0 6px 0 0 !important; min-height: 26px !important; max-width: 170px !important; }
+.tabbrowser-tab:first-of-type { margin-inline-start: 8px !important; }
+.tabbrowser-tab[selected] { min-width: 120px !important; }
+.tab-background { background: none !important; border: 1px solid var(--n-dim) !important; border-radius: 0 !important; box-shadow: none !important; outline: 0 !important; margin: 0 !important; min-height: 26px !important; height: 26px !important; }
+.tabbrowser-tab:hover .tab-background { border-color: var(--n-line) !important; }
+.tabbrowser-tab[selected] .tab-background { background: var(--n-line) !important; border-color: var(--n-line) !important; }
+.tab-content { padding: 0 8px !important; min-height: 26px !important; height: 26px !important; }
+.tab-label { font: 500 17px var(--n-font) !important; color: var(--n-line) !important; }
+.tabbrowser-tab[selected] .tab-label, .tabbrowser-tab[selected] .tab-close-button { color: var(--n-bg) !important; font-weight: 600 !important; }
+.tab-close-button { background: none !important; width: 18px !important; height: 18px !important; padding: 3px !important; margin: 0 -4px 0 4px !important; color: var(--n-line) !important; }
+.tabbrowser-tab:not(:hover, [selected]) .tab-close-button { display: none !important; }
+.tabbrowser-tab:not([image], [busy], [pinned], [sharing], [crashed]) .tab-icon-stack { display: none !important; }
+.tab-icon-stack, .tab-throbber, .tab-icon-image { width: 14px !important; height: 14px !important; }
+#tabs-newtab-button, #new-tab-button, #alltabs-button { color: var(--n-line) !important; fill: var(--n-line) !important; }
+
+/* --- Address --- */
+#urlbar-container { margin: 0 6px !important; padding: 0 !important; max-width: none !important; }
+#urlbar { --urlbar-background-color: var(--n-bg) !important; --urlbar-background-color-focus: var(--n-bg) !important; --urlbarview-border-radius: 0px !important; --urlbar-background-border-radius: 0px !important; --urlbar-background-border-top-radius-open: 0px !important; --urlbar-background-box-shadow-open: none !important; --urlbar-background-border-open: 1px solid var(--n-line) !important; }
+.urlbarView::before, .urlbarView::after { background-color: var(--n-bg) !important; border-color: var(--n-line) !important; border-radius: 0 !important; box-shadow: none !important; }
+#urlbar { font: 500 17px var(--n-font) !important; --urlbar-height: 26px !important; --urlbar-min-height: 26px !important; --urlbar-container-height: 26px !important; }
+#urlbar .urlbar-background, .urlbar-background { background: var(--n-bg) !important; border: 1px solid var(--n-dim) !important; border-radius: 0 !important; box-shadow: none !important; outline: 0 !important; }
+#urlbar[focused] .urlbar-background, #urlbar[open] .urlbar-background { border-color: var(--n-num) !important; }
+.urlbar-input { color: var(--n-ink) !important; font: 500 17px var(--n-font) !important; }
+.urlbar-input::placeholder { color: var(--n-line) !important; opacity: .75 !important; }
+.urlbar-input::selection { background: var(--n-line) !important; color: var(--n-bg) !important; }
+.urlbarView, .urlbarView-body-outer, .urlbarView-results { background: var(--n-bg) !important; border-radius: 0 !important; }
+.urlbarView-row:is([selected], :hover) > .urlbarView-row-inner, .urlbarView-row[selected] { background: var(--n-dim) !important; color: var(--n-ink) !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner { background: var(--n-line) !important; }
+.urlbarView-row[selected] * { color: var(--n-bg) !important; }
+.urlbarView { color: var(--n-ink) !important; font: 500 17px var(--n-font) !important; }
+.urlbarView-row, .urlbarView-row-inner { border-radius: 0 !important; }
+.urlbarView-url { color: var(--n-num) !important; }
+
+/* --- Bookmarks, find bar, link address --- */
+#PersonalToolbar { background: var(--n-bg) !important; color: var(--n-line) !important; border-top: 1px solid var(--n-dim) !important; font: 500 16px var(--n-font) !important; }
+findbar { background: var(--n-bg) !important; color: var(--n-ink) !important; border-top: 1px solid var(--n-line) !important; }
+#statuspanel-label { background: var(--n-bg) !important; color: var(--n-ink) !important; border: 1px solid var(--n-line) !important; border-radius: 0 !important; font: 500 16px var(--n-font) !important; }
+notification-message, .notificationbox-stack { --message-bar-background-color: var(--n-low) !important; }
+#appMenu-fxa-sign-in-promo, #appMenu-fxa-status2, .appMenu-fxa-status, #appMenu-main-fxa-container, .fxa-menu-message, fxa-menu-message, #fxa-menu-message { background: var(--n-low) !important; color: var(--n-ink) !important; border-radius: 0 !important; }
+menupopup, panel { --panel-background: var(--n-bg) !important; --panel-color: var(--n-ink) !important; --panel-border-color: var(--n-line) !important; --panel-border-radius: 0px !important; }
+menuitem[_moz-menuactive], menu[_moz-menuactive] { background: var(--n-line) !important; color: var(--n-bg) !important; border-radius: 0 !important; }
+
+/* --- Private window: another color and a broken frame --- */
+:root[privatebrowsingmode="temporary"] { --n-line: var(--n-info) !important; --n-num: var(--n-info) !important; }
+:root[privatebrowsingmode="temporary"] #browser { border: 2px dashed var(--n-line) !important; border-top: 0 !important; }
+
+/* --- Tab list from the left edge --- */
+#nerv-edge { position: fixed; left: 0; top: 60px; bottom: 0; width: 3px; z-index: 9; }
+#nerv-tabs { position: fixed; left: 0; bottom: 0; width: min(440px, 80vw); z-index: 10; display: flex; flex-direction: column; background: var(--n-bg); color: var(--n-ink); border-right: 1px solid var(--n-line); font: 500 18px var(--n-font); transform: translateX(-101%); visibility: hidden; transition: transform .38s cubic-bezier(.2,.8,.2,1), visibility 0s .38s; }
+#nerv-tabs[open] { transform: none; visibility: visible; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+:root[nerv-still] #nerv-tabs { transition: none; }
+:root[inDOMFullscreen] :is(#nerv-edge, #nerv-tabs), :root[customizing] :is(#nerv-edge, #nerv-tabs) { display: none; }
+#nerv-tabs-head { display: flex; align-items: baseline; justify-content: space-between; padding: 26px 22px 12px 28px; border-bottom: 1px solid var(--n-line); color: var(--n-num); }
+#nerv-tabs-head b { font: 900 40px "Noto Serif CJK JP", serif; color: var(--n-line); line-height: 1; }
+#nerv-tabs-head span { font: 500 20px "IBM Plex Mono", monospace; }
+#nerv-tabs-rows { overflow: hidden auto; scrollbar-width: none; padding: 14px 0; outline: 0; }
+.nerv-tab { display: flex; gap: 14px; padding: 8px 22px 8px 28px; cursor: default; }
+.nerv-tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nerv-tab small { font-size: 15px; color: var(--n-num); }
+.nerv-tab:is(:hover, [cursor]) { background: var(--n-dim); }
+.nerv-tab[aria-selected="true"], .nerv-tab[aria-selected="true"] small { background: var(--n-line); color: var(--n-bg); font-weight: 600; }
+.nerv-tab[aria-selected="true"][cursor] { box-shadow: inset 8px 0 0 var(--n-num); }
+
+/* The bar over a stream in full screen (NervWatch.sys.mjs). */
+#nerv-watch { --w: min(calc(100vw / 1920), calc(100vh / 1000)); position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; cursor: none; color: var(--n-ink); font: 600 calc(27 * var(--w)) / 1 var(--n-font); user-select: none; -moz-window-dragging: no-drag; }
+#nerv-watch[hidden], #nerv-watch [hidden] { display: none !important; }
+#nerv-watch[shown] { cursor: default; }
+#nerv-watch[away] { pointer-events: none; }
+#nerv-watch[away] > * { opacity: 0 !important; }
+#nerv-watch .bar { position: absolute; inset: auto 0 0; padding: calc(150 * var(--w)) calc(60 * var(--w)) calc(46 * var(--w)); background: linear-gradient(transparent, rgb(5 3 2 / .88) 45%, rgb(5 3 2 / .96)); transform: translateY(100%); opacity: 0; transition: transform .5s cubic-bezier(.3,0,.8,.3), opacity .5s; }
+#nerv-watch[shown] .bar { transform: none; opacity: 1; transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+#nerv-watch .top { position: absolute; inset: 0 0 auto; height: calc(54 * var(--w)); padding: 0 calc(60 * var(--w)); display: flex; align-items: center; justify-content: space-between; background: rgb(5 3 2 / .9); font-size: calc(26 * var(--w)); transform: translateY(-101%); transition: transform .4s; }
+#nerv-watch[shown] .top { transform: none; }
+#nerv-watch .top small { color: var(--n-line); font: 400 calc(18 * var(--w)) "IBM Plex Mono", monospace; }
+/* The scale: 188 parts, each tenth one long. The gone part has the color of the numbers. */
+#nerv-watch .scale { position: relative; height: calc(38 * var(--w)); border-bottom: 1px solid color-mix(in srgb, var(--n-line) 60%, transparent); --c: color-mix(in srgb, var(--n-line) 50%, transparent); visibility: hidden; }
+#nerv-watch .scale[film] { visibility: visible; }
+#nerv-watch .scale::before, #nerv-watch .gone::before { content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, var(--c) 0 var(--t, 1px), transparent var(--t, 1px) calc(100% / 18.8)) bottom / 100% calc(20 * var(--w)) no-repeat, repeating-linear-gradient(90deg, var(--c) 0 var(--t, 1px), transparent var(--t, 1px) calc(100% / 188)) bottom / 100% calc(9 * var(--w)) no-repeat; }
+#nerv-watch .gone { position: absolute; inset: 0; --c: var(--n-num); --t: 2px; clip-path: inset(0 calc(100% - var(--part, 0) * 100%) 0 0); }
+#nerv-watch .hand { position: absolute; bottom: calc(-10 * var(--w)); left: calc(var(--part, 0) * 100%); width: 3px; height: calc(50 * var(--w)); margin-left: -1.5px; background: var(--n-ink); }
+#nerv-watch .hint { position: absolute; bottom: calc(52 * var(--w)); transform: translateX(-50%); font-size: calc(30 * var(--w)); color: var(--n-num); opacity: 0; }
+#nerv-watch .scale:hover .hint { opacity: 1; }
+#nerv-watch .low { display: flex; align-items: baseline; gap: calc(20 * var(--w)); margin-top: calc(24 * var(--w)); white-space: nowrap; }
+#nerv-watch .low > b { font: 900 calc(56 * var(--w)) / 1 "Noto Serif CJK JP", serif; color: var(--n-num); }
+#nerv-watch .low > small { font-size: calc(28 * var(--w)); color: var(--n-line); }
+#nerv-watch .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; font-size: calc(32 * var(--w)); line-height: 1.2; margin-inline: calc(30 * var(--w)); }
+#nerv-watch .keys { display: flex; gap: calc(34 * var(--w)); }
+#nerv-watch button { appearance: none; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; display: flex; align-items: center; gap: calc(12 * var(--w)); cursor: pointer; }
+#nerv-watch kbd { background: var(--n-line); color: var(--n-bg); font: 600 calc(22 * var(--w)) / calc(32 * var(--w)) var(--n-font); padding: 0 calc(9 * var(--w)); }
+#nerv-watch > .stop { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; font: 900 calc(120 * var(--w)) / 1.2 "Noto Serif CJK JP", serif; color: var(--n-num); -webkit-text-stroke: calc(6 * var(--w)) #000; paint-order: stroke fill; opacity: 0; }
+#nerv-watch[still][shown] > .stop { opacity: .95; }
+/* The opening: the word, then the shutters part. */
+#nerv-watch .door, #nerv-watch .opening { display: none; position: absolute; inset: 0; }
+#nerv-watch[opens] .door { display: block; height: 50%; background: var(--n-bg); animation: nerv-up .8s 1.4s cubic-bezier(.2,.8,.2,1) both; }
+#nerv-watch[opens] .door.down { inset: auto 0 0; animation-name: nerv-down; }
+#nerv-watch[opens] .opening { display: grid; place-content: center; justify-items: center; animation: nerv-out .1s 1.4s both; text-transform: uppercase; color: var(--n-num); font-size: calc(54 * var(--w)); }
+#nerv-watch[opens] .opening b { font: 900 calc(190 * var(--w)) / 1.25 "Noto Serif CJK JP", serif; color: var(--n-line); }
+#nerv-watch[opens] .opening i { width: 100vw; height: 1px; margin: calc(20 * var(--w)) 0 calc(40 * var(--w)); background: var(--n-line); animation: nerv-line .6s cubic-bezier(.2,.8,.2,1) both; }
+#nerv-watch[opens] .opening span { animation: nerv-type .6s .35s steps(16) both; }
+@keyframes nerv-up { 1%, 99% { box-shadow: 0 1px var(--n-line); } to { transform: translateY(-101%); } }
+@keyframes nerv-down { 1%, 99% { box-shadow: 0 -1px var(--n-line); } to { transform: translateY(101%); } }
+@keyframes nerv-out { to { opacity: 0; } }
+@keyframes nerv-line { from { transform: scaleX(0); } }
+@keyframes nerv-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+:root[nerv-still] #nerv-watch * { transition: none !important; animation: none !important; }
+#nerv-watch[opens] :is(.bar, .top) { animation: nerv-late 2.1s both; }
+@keyframes nerv-late { 0%, 80% { visibility: hidden; opacity: 0; } 81% { visibility: visible; opacity: 0; } }
+/* The message "is now full screen" protects you from false pages. It keeps its words, its place and its time; only the colors are ours. */
+.pointerlockfswarning { background: #000 !important; border: 1px solid var(--n-line) !important; box-shadow: none !important; color: var(--n-text) !important; font-family: "Barlow Condensed", sans-serif !important; }
+#fullscreen-exit-button { background: #000 !important; border: 1px solid var(--n-line) !important; border-radius: 0 !important; color: var(--n-text) !important; }

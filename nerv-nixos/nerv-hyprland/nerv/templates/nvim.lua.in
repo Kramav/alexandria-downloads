@@ -1,0 +1,22 @@
+local c = { bg = "@bg@", line = "@line@", num = "@num@", ok = "@ok@", area = "@area@", warn = "@warn@", bad = "@bad@", info = "@info@", ink = "@ink@", dim = "@dim@", soft = "@soft@", name = "@name@", word = "@word@", low = "@t0@", mute = "@t8@" }
+-- No ground color: the terminal shows the wall behind the text.
+local h = {
+  Normal = { fg = c.ink }, NormalFloat = { fg = c.ink, bg = c.low }, FloatBorder = { fg = c.line, bg = c.low }, FloatTitle = { fg = c.num, bg = c.low, bold = true },
+  Cursor = { fg = c.bg, bg = c.num }, CursorLine = { bg = c.low }, CursorColumn = { bg = c.low }, ColorColumn = { bg = c.low }, LineNr = { fg = c.dim }, CursorLineNr = { fg = c.num, bold = true },
+  SignColumn = {}, FoldColumn = { fg = c.dim }, Folded = { fg = c.line, bg = c.low }, WinSeparator = { fg = c.dim }, EndOfBuffer = { fg = c.dim }, NonText = { fg = c.dim }, Whitespace = { fg = c.dim }, SpecialKey = { fg = c.dim }, Conceal = { fg = c.mute },
+  StatusLine = { fg = c.bg, bg = c.line, bold = true }, StatusLineNC = { fg = c.line, bg = c.low }, TabLine = { fg = c.line, bg = c.low }, TabLineSel = { fg = c.bg, bg = c.line, bold = true }, TabLineFill = { bg = c.low }, WinBar = { fg = c.num, bold = true }, WinBarNC = { fg = c.mute },
+  Visual = { bg = c.dim }, Search = { fg = c.bg, bg = c.num }, IncSearch = { fg = c.bg, bg = c.warn, bold = true }, CurSearch = { fg = c.bg, bg = c.warn, bold = true }, Substitute = { fg = c.bg, bg = c.warn }, MatchParen = { fg = c.warn, bold = true, underline = true },
+  Pmenu = { fg = c.ink, bg = c.low }, PmenuSel = { fg = c.bg, bg = c.line, bold = true }, PmenuSbar = { bg = c.low }, PmenuThumb = { bg = c.line }, WildMenu = { fg = c.bg, bg = c.line },
+  ModeMsg = { fg = c.num, bold = true }, MoreMsg = { fg = c.name }, Question = { fg = c.num }, WarningMsg = { fg = c.warn }, ErrorMsg = { fg = c.bad, bold = true }, Title = { fg = c.num, bold = true }, Directory = { fg = c.line }, QuickFixLine = { bg = c.dim },
+  Comment = { fg = c.mute, italic = true }, Constant = { fg = c.info }, String = { fg = c.name }, Character = { fg = c.name }, Number = { fg = c.info }, Boolean = { fg = c.info }, Float = { fg = c.info },
+  Identifier = { fg = c.ink }, Function = { fg = c.num }, Statement = { fg = c.line }, Conditional = { fg = c.line }, Repeat = { fg = c.line }, Label = { fg = c.line }, Operator = { fg = c.mute }, Keyword = { fg = c.line }, Exception = { fg = c.soft },
+  PreProc = { fg = c.soft }, Type = { fg = c.word }, Special = { fg = c.num }, Delimiter = { fg = c.mute }, SpecialComment = { fg = c.mute, bold = true }, Underlined = { fg = c.info, underline = true }, Error = { fg = c.bad }, Todo = { fg = c.bg, bg = c.warn, bold = true },
+  Added = { fg = c.name }, Changed = { fg = c.warn }, Removed = { fg = c.soft }, DiffAdd = { bg = "#0c2a18" }, DiffChange = { bg = c.low }, DiffDelete = { fg = c.bad, bg = "#2a0c08" }, DiffText = { fg = c.bg, bg = c.warn },
+  DiagnosticError = { fg = c.bad }, DiagnosticWarn = { fg = c.warn }, DiagnosticInfo = { fg = c.info }, DiagnosticHint = { fg = c.mute }, DiagnosticOk = { fg = c.ok },
+  DiagnosticUnderlineError = { sp = c.bad, undercurl = true }, DiagnosticUnderlineWarn = { sp = c.warn, undercurl = true }, DiagnosticUnderlineInfo = { sp = c.info, undercurl = true }, DiagnosticUnderlineHint = { sp = c.mute, undercurl = true },
+  SpellBad = { sp = c.bad, undercurl = true }, SpellCap = { sp = c.warn, undercurl = true }, SpellRare = { sp = c.info, undercurl = true }, SpellLocal = { sp = c.info, undercurl = true },
+  ["@variable"] = { fg = c.ink }, ["@variable.builtin"] = { fg = c.info }, ["@property"] = { fg = c.ink }, ["@variable.member"] = { fg = c.ink }, ["@constructor"] = { fg = c.word }, ["@tag"] = { fg = c.line }, ["@tag.attribute"] = { fg = c.num }, ["@markup.heading"] = { fg = c.num, bold = true }, ["@markup.link"] = { fg = c.info }, ["@markup.raw"] = { fg = c.name },
+}
+for group, look in pairs(h) do vim.api.nvim_set_hl(0, group, look) end
+local term = { "@t0@", "@t1@", "@t2@", "@t3@", "@t4@", "@t5@", "@t6@", "@t7@", "@t8@", "@t9@", "@t10@", "@t11@", "@t12@", "@t13@", "@t14@", "@t15@" }
+for i, color in ipairs(term) do vim.g["terminal_color_" .. i - 1] = color end

@@ -158,7 +158,7 @@ for k, cmd in pairs({
     XF86AudioRaiseVolume = "nerv-level volume up", XF86AudioLowerVolume = "nerv-level volume down",
     XF86AudioMute = "nerv-level volume mute", XF86AudioMicMute = "nerv-level mic mute",
     XF86MonBrightnessUp = "nerv-level bright up", XF86MonBrightnessDown = "nerv-level bright down",
-    XF86AudioNext = "playerctl next", XF86AudioPrev = "playerctl previous", XF86AudioPlay = "playerctl play-pause", XF86AudioPause = "playerctl play-pause",
+    XF86AudioNext = "nerv-menu music next", XF86AudioPrev = "nerv-menu music previous", XF86AudioPlay = "nerv-menu music play", XF86AudioPause = "nerv-menu music play",
 }) do hl.bind(k, hl.dsp.exec_cmd(cmd), { locked = true, repeating = cmd:find(" up") ~= nil or cmd:find(" down") ~= nil }) end
 
 -- Separate modules, such as seele.nix, put their keys in /etc/nerv-add. A broken file there is left out.

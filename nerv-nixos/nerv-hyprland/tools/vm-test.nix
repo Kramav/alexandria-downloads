@@ -35,6 +35,35 @@ let
     nodes.machine = { imports = modules; };
     testScript = builtins.readFile ./common.py + builtins.readFile ./names.py + builtins.readFile script;
   };
+  # Films from the disk, and a stream in Firefox.
+  watch = half: test "watch-${half}" (builtins.toFile "watch.py" ("HALF = \"${half}\"\n" + builtins.readFile ./watch.py)) [
+    (base 1920 1080)
+    ({ pkgs, ... }: {
+      environment.systemPackages = [ pkgs.ffmpeg-headless ];
+      environment.etc."drive-firefox.py".source = ./drive-firefox.py;
+      environment.etc."film-site.py".source = ./film-site.py;
+      networking.hosts."127.0.0.1" = [ "films.example.com" ];
+      boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = 80;
+      virtualisation.qemu.options = [ "-device virtio-mouse-pci" "-audiodev none,id=quiet" "-device intel-hda" "-device hda-duplex,audiodev=quiet" ];
+    })
+  ];
+  # The music deck, with a real sound card, a real player and a pretend one.
+  tape = half: test "tape-${half}" (builtins.toFile "tape.py" ("HALF = \"${half}\"\n" + builtins.readFile ./tape.py)) [
+    (base 1920 1080)
+    ({ pkgs, ... }: {
+      environment.systemPackages = [
+        (pkgs.mpv.override { scripts = [ pkgs.mpvScripts.mpris ]; })
+        pkgs.ffmpeg-headless
+        (pkgs.writeShellScriptBin "pretend-radio" ''
+          export GI_TYPELIB_PATH=${pkgs.glib.out}/lib/girepository-1.0:${pkgs.gobject-introspection}/lib/girepository-1.0
+          exec ${pkgs.python3.withPackages (p: [ p.pygobject3 ])}/bin/python3 ${./pretend-radio.py} "$@"
+        '')
+      ];
+      virtualisation.qemu.options = [ "-audiodev none,id=quiet" "-device intel-hda" "-device hda-duplex,audiodev=quiet" ];
+      # Linux ends a real-time sound thread that gets no pause. In a slow machine without a real sound card, that hits the player.
+      security.rtkit.enable = false;
+    })
+  ];
 in
 {
   desktop = test "desktop" ./desktop.py [ (base 1920 1080) { users.users.alice.extraGroups = [ "wheel" ]; } ];
@@ -56,6 +85,65 @@ in
     }
   ];
   guard = test "guard" ./guard.py [ (base 1920 1080) { services.xserver.xkb.layout = "de"; } ];
+  # Firefox, driven through its own test interface and with real keys.
+  firefox = test "firefox" ./firefox.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: {
+      environment.systemPackages = [ pkgs.openssl pkgs.python3 ];
+      virtualisation.qemu.options = [ "-device virtio-mouse-pci" ];     # a mouse that moves by steps, as a real one
+      environment.etc."drive-firefox.py".source = ./drive-firefox.py;
+      networking.hosts."127.0.0.1" = [ "mail.example.com" "code.example.org" "wiki.example.net" ];
+      boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = 80;
+    })
+  ];
+  # Two halves that can run at the same time.
+  tape = tape "deck";
+  tape-wall = tape "wall";
+  # The Discord window, with a pretend Discord that also answers for discord.com inside the machine.
+  discord = test "discord" ./discord.py [
+    (base 1920 1080)
+    ({ pkgs, ... }:
+      let
+        cert = pkgs.runCommand "cert" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+          mkdir $out; cd $out
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=discord.com -addext "subjectAltName=DNS:discord.com,DNS:cdn.discordapp.com,DNS:films.example.com" -keyout key -out crt
+          cat key crt > both
+        '';
+      in
+      {
+        security.pki.certificateFiles = [ "${cert}/crt" ];
+        networking.hosts."127.0.0.1" = [ "discord.com" "cdn.discordapp.com" "films.example.com" ];
+        boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = 80;
+        environment.systemPackages = [ pkgs.python3 (pkgs.writeShellScriptBin "pretend-discord" "exec ${pkgs.python3.withPackages (p: [ p.pillow ])}/bin/python3 ${./pretend-discord.py} ${cert}/both") ];
+      })
+  ];
+  # The AI window, with pretend providers inside the machine. The helper itself has a quicker test: ai-bench.py.
+  ai = test "ai" ./ai.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: { environment.systemPackages = [ pkgs.python3 (pkgs.writeShellScriptBin "pretend-ai" "exec ${pkgs.python3}/bin/python3 ${./pretend-ai.py} /tmp/ai-said") ]; })
+  ];
+  # Launch, with a pretend Steam that needs a moment and then shows a window.
+  launch = test "launch" ./launch.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: {
+      environment.systemPackages = [ (pkgs.writeShellScriptBin "steam" ''
+        echo "$@" >> /tmp/steam-said
+        app="''${@: -1}"; app="''${app##*/}"
+        sleep 7
+        SteamAppId=$app kitty --class "game-$app" sh -c 'echo THE GAME; sleep 999'
+      '') ];
+    })
+  ];
+  # Color files for other programs, beside the programs themselves.
+  colors = test "colors" ./colors.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: {
+      environment.systemPackages = with pkgs; [ yazi lazygit neovim git gnome-text-editor qpwgraph ];
+      programs.vscode = { enable = true; package = pkgs.vscodium; };
+    })
+  ];
+  watch-files = watch "files";
+  watch-stream = watch "stream";
   f3 = test "f3" ./f3.py [ (base 1920 1080) ];
   large = test "large" ./size.py [ (base 2560 1440) ];
   tall = test "tall" ./size.py [ (base 1080 1920) { nerv.logo = null; } ];

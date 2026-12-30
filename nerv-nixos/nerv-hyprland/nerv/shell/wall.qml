@@ -16,6 +16,19 @@ ShellRoot {
     property var vote: null
     property var walls: ({})            // the wall of each screen, for the line to an alarm
 
+    // Programs that are parts of this one, for example the music deck: /etc/nerv/shell/parts/NAME/Main.qml. A broken one is left out.
+    property var parts: []
+    property var pieces: []             // what they show on the wall
+    FileView { path: Look.etc + "/parts.json"; blockLoading: true; printErrors: false; onLoaded: { try { root.parts = JSON.parse(text()) } catch (e) {} } }
+    Variants {
+        model: root.parts
+        LazyLoader {
+            required property string modelData
+            active: true; source: Qt.resolvedUrl("parts/" + modelData + "/Main.qml")
+            onItemChanged: if (item && item.piece) root.pieces = root.pieces.concat([item.piece])
+        }
+    }
+
     // Messages wait while the vote is on screen.
     function quiet(on) { Quickshell.execDetached(["swaync-client", on ? "--inhibitor-add" : "--inhibitor-remove", "nerv-vote"]) }
     onPowerChanged: quiet(power !== "")
@@ -220,6 +233,7 @@ ShellRoot {
                 anchors.fill: parent
                 red: root.list.length > 0
                 few: root.shows && root.z > 0.02 ? 4 : 8
+                pieces: root.pieces
                 full: Quickshell.screens[0] === win.modelData && root.power === ""      // never two MAGI at once
                 covered: win.space ? win.space.toplevels.values.length > 0 : false
                 hidden: covered && (!Look.glass || win.space.hasFullscreen) || root.power !== ""

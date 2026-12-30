@@ -1,0 +1,1 @@
+:root { --n-bg: @bg@; --n-line: @line@; --n-num: @num@; --n-ok: @ok@; --n-warn: @warn@; --n-bad: @bad@; --n-info: @info@; --n-ink: @ink@; --n-dim: @dim@; --n-low: @t0@; }

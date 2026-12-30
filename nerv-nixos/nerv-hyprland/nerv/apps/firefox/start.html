@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src chrome:; connect-src chrome:; style-src chrome:">
+<title>Start</title>
+<link rel="stylesheet" href="chrome://nerv/content/start.css">
+<script defer src="chrome://nerv/content/start.js"></script>
+</head>
+<body>
+<main>
+  <time id="clock"></time>
+  <p id="date"></p>
+  <label id="ask"><span aria-hidden="true">&gt;</span><input id="words" autocomplete="off" spellcheck="false" aria-label="Search or type an address" placeholder="Search or type an address"></label>
+  <h2 id="what"></h2>
+  <ol id="rows"></ol>
+</main>
+<nav aria-label="Your sites">
+  <div id="sites"></div>
+  <p id="note"></p>
+</nav>
+</body>
+</html>

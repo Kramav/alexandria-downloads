@@ -1,0 +1,36 @@
+{
+  "type": "dark",
+  "semanticHighlighting": true,
+  "colors": {
+    "foreground": "@ink@", "focusBorder": "@line@", "errorForeground": "@bad@", "descriptionForeground": "@t8@", "icon.foreground": "@line@", "selection.background": "@dim@", "textLink.foreground": "@info@", "widget.border": "@line@",
+    "editor.background": "@bg@", "editor.foreground": "@ink@", "editorLineNumber.foreground": "@dim@", "editorLineNumber.activeForeground": "@num@", "editorCursor.foreground": "@num@", "editor.selectionBackground": "@dim@", "editor.lineHighlightBackground": "@t0@", "editor.findMatchBackground": "@warn@66", "editor.findMatchHighlightBackground": "@num@44", "editorBracketMatch.border": "@warn@", "editorBracketMatch.background": "@bg@", "editorIndentGuide.background1": "@t0@", "editorIndentGuide.activeBackground1": "@dim@", "editorWhitespace.foreground": "@dim@", "editorGroup.border": "@dim@", "editorGroupHeader.tabsBackground": "@bg@", "editorWidget.background": "@t0@", "editorHoverWidget.background": "@t0@", "editorHoverWidget.border": "@line@", "editorSuggestWidget.background": "@t0@", "editorSuggestWidget.border": "@line@", "editorSuggestWidget.selectedBackground": "@dim@",
+    "editorError.foreground": "@bad@", "editorWarning.foreground": "@warn@", "editorInfo.foreground": "@info@", "editorGutter.addedBackground": "@area@", "editorGutter.modifiedBackground": "@warn@", "editorGutter.deletedBackground": "@bad@", "diffEditor.insertedTextBackground": "@area@33", "diffEditor.removedTextBackground": "@bad@33",
+    "tab.activeBackground": "@dim@", "tab.activeForeground": "@ink@", "tab.activeBorderTop": "@num@", "tab.inactiveBackground": "@bg@", "tab.inactiveForeground": "@line@", "tab.border": "@dim@", "tab.unfocusedActiveBackground": "@dim@", "tab.unfocusedActiveForeground": "@ink@",
+    "titleBar.activeBackground": "@bg@", "titleBar.activeForeground": "@num@", "titleBar.inactiveBackground": "@bg@", "titleBar.inactiveForeground": "@dim@", "titleBar.border": "@dim@", "menu.background": "@t0@", "menu.foreground": "@ink@", "menu.selectionBackground": "@line@", "menu.selectionForeground": "@bg@", "menu.border": "@line@",
+    "activityBar.background": "@bg@", "activityBar.foreground": "@num@", "activityBar.inactiveForeground": "@t8@", "activityBar.border": "@dim@", "activityBarBadge.background": "@line@", "activityBarBadge.foreground": "@bg@", "badge.background": "@line@", "badge.foreground": "@bg@",
+    "sideBar.background": "@bg@", "sideBar.foreground": "@ink@", "sideBar.border": "@dim@", "sideBarTitle.foreground": "@num@", "sideBarSectionHeader.background": "@bg@", "sideBarSectionHeader.foreground": "@line@", "sideBarSectionHeader.border": "@dim@",
+    "list.activeSelectionBackground": "@dim@", "list.activeSelectionForeground": "@ink@", "list.focusOutline": "@line@", "list.inactiveSelectionBackground": "@t0@", "list.inactiveSelectionForeground": "@ink@", "list.hoverBackground": "@t0@", "list.highlightForeground": "@num@", "list.errorForeground": "@bad@", "list.warningForeground": "@warn@",
+    "statusBar.background": "@bg@", "statusBar.foreground": "@line@", "statusBar.border": "@dim@", "statusBar.noFolderBackground": "@bg@", "statusBar.debuggingBackground": "@warn@", "statusBar.debuggingForeground": "@bg@", "statusBarItem.remoteBackground": "@line@", "statusBarItem.remoteForeground": "@bg@",
+    "panel.background": "@bg@", "panel.border": "@dim@", "panelTitle.activeForeground": "@num@", "panelTitle.activeBorder": "@line@", "panelTitle.inactiveForeground": "@t8@", "input.background": "@bg@", "input.foreground": "@ink@", "input.border": "@dim@", "input.placeholderForeground": "@t8@", "dropdown.background": "@t0@", "dropdown.border": "@dim@",
+    "button.background": "@line@", "button.foreground": "@bg@", "button.hoverBackground": "@num@", "button.secondaryBackground": "@dim@", "button.secondaryForeground": "@ink@", "progressBar.background": "@line@", "scrollbarSlider.background": "@dim@88", "scrollbarSlider.hoverBackground": "@line@88", "scrollbarSlider.activeBackground": "@line@", "notifications.background": "@t0@", "notifications.border": "@line@", "quickInput.background": "@t0@", "peekView.border": "@line@", "peekViewEditor.background": "@t0@", "peekViewResult.background": "@bg@", "breadcrumb.foreground": "@t8@", "breadcrumb.focusForeground": "@num@", "minimap.background": "@bg@",
+    "gitDecoration.addedResourceForeground": "@name@", "gitDecoration.untrackedResourceForeground": "@name@", "gitDecoration.modifiedResourceForeground": "@warn@", "gitDecoration.deletedResourceForeground": "@soft@", "gitDecoration.ignoredResourceForeground": "@dim@", "gitDecoration.conflictingResourceForeground": "@bad@",
+    "terminal.background": "@bg@", "terminal.foreground": "@ink@", "terminalCursor.foreground": "@num@", "terminal.ansiBlack": "@t0@", "terminal.ansiRed": "@t1@", "terminal.ansiGreen": "@t2@", "terminal.ansiYellow": "@t3@", "terminal.ansiBlue": "@t4@", "terminal.ansiMagenta": "@t5@", "terminal.ansiCyan": "@t6@", "terminal.ansiWhite": "@t7@", "terminal.ansiBrightBlack": "@t8@", "terminal.ansiBrightRed": "@t9@", "terminal.ansiBrightGreen": "@t10@", "terminal.ansiBrightYellow": "@t11@", "terminal.ansiBrightBlue": "@t12@", "terminal.ansiBrightMagenta": "@t13@", "terminal.ansiBrightCyan": "@t14@", "terminal.ansiBrightWhite": "@t15@"
+  },
+  "tokenColors": [
+    { "scope": ["comment", "punctuation.definition.comment"], "settings": { "foreground": "@t8@", "fontStyle": "italic" } },
+    { "scope": ["string", "markup.inline.raw", "markup.fenced_code"], "settings": { "foreground": "@name@" } },
+    { "scope": ["constant", "constant.numeric", "constant.language", "support.constant", "variable.language"], "settings": { "foreground": "@info@" } },
+    { "scope": ["keyword", "storage", "storage.type", "keyword.control", "entity.name.tag"], "settings": { "foreground": "@line@" } },
+    { "scope": ["keyword.operator", "punctuation"], "settings": { "foreground": "@t8@" } },
+    { "scope": ["entity.name.function", "support.function", "entity.other.attribute-name", "constant.character.escape"], "settings": { "foreground": "@num@" } },
+    { "scope": ["entity.name.type", "entity.name.class", "support.type", "support.class", "entity.other.inherited-class"], "settings": { "foreground": "@word@" } },
+    { "scope": ["variable", "meta.object-literal.key", "support.type.property-name"], "settings": { "foreground": "@ink@" } },
+    { "scope": ["meta.preprocessor", "keyword.other.import"], "settings": { "foreground": "@soft@" } },
+    { "scope": ["markup.heading", "entity.name.section"], "settings": { "foreground": "@num@", "fontStyle": "bold" } },
+    { "scope": ["markup.bold"], "settings": { "fontStyle": "bold" } },
+    { "scope": ["markup.italic"], "settings": { "fontStyle": "italic" } },
+    { "scope": ["markup.underline.link"], "settings": { "foreground": "@info@" } },
+    { "scope": ["markup.inserted"], "settings": { "foreground": "@name@" } },
+    { "scope": ["markup.deleted", "invalid"], "settings": { "foreground": "@bad@" } }
+  ]
+}

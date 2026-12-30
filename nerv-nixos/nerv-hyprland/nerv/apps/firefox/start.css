@@ -1,0 +1,33 @@
+/* The start page. Lists grow out of the left edge, as on the wall. One unit is 1/1920 of the page. */
+:root { --u: min(calc(100vw / 1920), calc(100vh / 1000)); --side: calc(100vw * .078); background: var(--n-bg, #000); color: var(--n-ink); color-scheme: dark; overflow: hidden; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { height: 100vh; font: 500 calc(28 * var(--u)) "Barlow Condensed", "Noto Sans CJK JP", sans-serif; cursor: default; }
+main { position: absolute; left: 0; top: 0; bottom: 0; width: 50.5vw; padding-top: calc(110 * var(--u)); }
+#clock { display: block; margin-left: calc(var(--side) - 8 * var(--u)); font: 900 calc(210 * var(--u)) / 1.05 "Noto Serif CJK JP", serif; color: var(--n-num); font-variant-numeric: tabular-nums; }
+#date { margin: calc(4 * var(--u)) 0 calc(42 * var(--u)) var(--side); font-size: calc(36 * var(--u)); letter-spacing: .12em; color: var(--n-line); }
+#ask { display: flex; align-items: center; gap: calc(16 * var(--u)); height: calc(80 * var(--u)); padding-left: var(--side); border: solid var(--n-line); border-width: 1px 0; color: var(--n-num); font-size: calc(36 * var(--u)); }
+#ask:focus-within { border-color: var(--n-num); }
+#words { flex: 1; min-width: 0; font: inherit; color: var(--n-ink); background: none; border: 0; outline: 0; caret-color: var(--n-num); }
+#words::placeholder { color: var(--n-line); opacity: .75; }
+h2 { margin: calc(38 * var(--u)) 0 calc(10 * var(--u)) var(--side); font: 600 calc(26 * var(--u)) "Barlow Condensed", sans-serif; letter-spacing: .1em; color: var(--n-line); }
+ol { list-style: none; }
+li { display: flex; gap: calc(24 * var(--u)); padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)) var(--side); }
+li span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+li small { font-size: inherit; color: var(--n-num); }
+li:hover, li.on { background: var(--n-line); color: var(--n-bg); }
+li:is(:hover, .on) small { color: var(--n-bg); }
+nav { position: absolute; right: 0; top: 0; bottom: 0; width: 49.5vw; }
+#sites { position: absolute; left: 47%; top: 48%; }
+.site { position: absolute; width: calc(232 * var(--u)); height: calc(201 * var(--u)); margin: calc(-100.5 * var(--u)) 0 0 calc(-116 * var(--u)); display: grid; place-content: center; text-align: center; color: var(--n-line); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: var(--n-line); border: 0; outline: 0; animation: grow .5s cubic-bezier(.2,.8,.2,1) backwards; }
+.site::before { content: ""; position: absolute; inset: 1.5px; background: var(--n-bg); clip-path: inherit; z-index: -1; }
+.site b { font: 600 calc(42 * var(--u)) "Barlow Condensed", sans-serif; max-width: calc(200 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site i { font: 900 calc(28 * var(--u)) "Noto Serif CJK JP", serif; color: var(--n-num); }
+.site.none { background: var(--n-dim); }
+.site:not(.none):is(:hover, :focus-visible), .site.on { color: var(--n-bg); }
+.site:not(.none):is(:hover, :focus-visible)::before, .site.on::before { display: none; }
+.site:not(.none):is(:hover, :focus-visible) i, .site.on i { color: var(--n-bg); }
+#note { position: absolute; left: 0; width: 94%; bottom: 3.5vh; text-align: center; }
+:root.still .site { animation: none; }
+@keyframes grow { from { transform: scale(0); } }
+/* A narrow window: the sites leave, and the list has the full width. */
+@media (max-aspect-ratio: 11/10) { :root { --u: min(calc(100vw / 1050), calc(100vh / 1000)); } main { width: 100vw; } nav { display: none; } }

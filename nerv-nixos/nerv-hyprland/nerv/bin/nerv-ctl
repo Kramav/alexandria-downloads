@@ -138,6 +138,7 @@ def apply(data, reload):
         return
     terminals()
     quiet("pkill", "-USR2", "-u", str(os.getuid()), "waybar")
+    quiet("pkill", "-USR2", "-u", str(os.getuid()), "-x", "btop")       # reads its colors again
     quiet("swaync-client", "--reload-css")
     quiet("hyprctl", "reload")
     quiet("dconf", "write", "/org/gnome/desktop/interface/gtk-theme", f"'Nerv-{theme(data)}'")

@@ -4,7 +4,7 @@
 
 > **Scope.** NixOS **26.11**, **x86_64**. It works alone or beside [kali.nix](../nixos-kali-workstation/README.md). Installing NixOS itself is in nixos-hyprland-rice-guide.md (not in this download). The design decisions are in PLAN.md (not in this download).
 
-> **Sourcing note (as of 2026-12-29).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **On a real computer:** one user runs the version of 2026-12-28 on a laptop, without measurements. **Still not tested by us:** speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
+> **Sourcing note (as of 2026-12-30).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **On a real computer:** one user runs the version of 2026-12-28 on a laptop, without measurements. **Still not tested by us:** real accounts (Steam, Discord, AI providers, paid streaming), speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
 
 ![The wall in Command orange](pictures/wall-orange.png)
 
@@ -165,6 +165,18 @@ nerv = {
   heat.yellow = 85;  heat.red = 95;  heat.after = 30;     # degrees and seconds
   battery.yellow = 20;  battery.red = 10;                 # percent left
   disk.yellow = 90;  disk.red = 95;                       # percent used; null = never
+  firefox.enable = true;          # Firefox in this style; false = the plain Firefox
+  firefox.sites = [ ];            # your sites on its start page; see section 9.4
+  tape.enable = true;             # the music deck; see section 9.5
+  tape.key = "SUPER + M";         # its key; null = no key
+  firefox.watch = true;           # our bar over a full-screen stream; see section 9.6
+  watch.enable = true;            # the film player; see section 9.6
+  watch.resume = false;           # true = go on where you stopped
+  launch.enable = true;           # your Steam games; see section 9.7
+  discord.enable = true;          # Discord, text and call; see section 9.8
+  ai.enable = true;               # the AI window; see section 9.9
+  # launch.key, discord.key, ai.key: "SUPER + G", "SUPER + D", "SUPER + C"; null = no key
+  tools.neovim = true;            # colors for one program; all names in section 9.10
   # all limits and times, with what they do: nerv-ctl list
   # alarms.services, alarms.network, alarms.git and warnings.firewall are on
   # (all four are yellow); false = never
@@ -255,7 +267,7 @@ Then do six tests by hand:
 5. **Writes.** Copy a large file to a slow USB stick and choose *Power off* at once. The MB left must go down to 0, and then the screen must say that the stick is safe to remove.
 6. **Settings.** Press **Super+F2** and change *Alarm after* with the right arrow key. In a terminal, `nerv-ctl heat.after` must give the same number. **Backspace** sets it back.
 
-**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts thirteen virtual machines and drives them with real key presses:
+**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts twenty-two virtual machines and drives them with real key presses:
 
 - **desktop:** login, all **144** script checks, both looks, both clocks, old-screen lines, keys, the volume display, a permission question refused and allowed, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
 - **codes:** each number on the wall compared with the system; the MAGI talk about a large new program; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; alerts while the screen is shared; the bar beside the wall; see-through terminals; no counting while locked.
@@ -265,10 +277,17 @@ Then do six tests by hand:
 - **guard:** a German keyboard at login and lock, Caps Lock, one warning for one fault, lock refuses and accepts, the debate gets longer with each wrong try, a planted fault in the drawing does not keep the person out, `motion off` skips the wait, a killed lock stays shut, choices survive a restart.
 - **boot** and **uefi:** the boot menu on old and new computers, the start-up picture, and the disk password.
 - **fallback** and **f3:** the text login appears when the login file is damaged, and on F3 after a log out.
+- **firefox:** all screens of §9.4 with real keys and a real mouse, a live change of the look, a website that must get nothing from us, your own home page, and **five kinds of broken style files**: each time, Firefox must still open and show a website.
+- **tape** and **tape-wall:** the music deck with a real sound card, a real player with songs of known loudness, and a pretend radio: levels compared with the songs, play, stop, next, back, a choice between two players, an empty tape in silence, a title and a cover that must load nothing, the song on the wall, and a deck with a fault that must not stop the wall.
+- **watch-files** and **watch-stream:** a film with chapters, two subtitles and two sound tracks, driven with real keys; a file with random data, an empty, a missing and a cut-off one; and a stream in Firefox on a pretend site that writes down everything it feels. It must feel no mouse and no key until you press **S**. With a broken bar, the site must work as before.
+- **colors:** btop, yazi, lazygit, Neovim, VSCodium and two window programs in both looks, checked by eye, and your own settings that must win.
+- **launch:** a pretend Steam with a complete, a half-loaded and a damaged game, a real start, and no changed file of Steam.
+- **discord:** a pretend Discord: no number, a refusal, text, a call, mute with a hidden window, and a secret that must stand in no file.
+- **ai:** pretend providers: a key that comes too early must not answer, a No must stop the command, the work must go on while the wall restarts, and a key must stand in no file. [tools/ai-bench.py](tools/ai-bench.py) tests the helper alone in about a minute, also with the real Claude Code.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
 - **together:** the desktop beside `kali.nix` with the tool group `top10`. All **144** checks pass there too.
 
-Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the thirteen.
+Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the twenty-two.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 
@@ -281,6 +300,15 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 - **Flashing light.** The red of an alarm fades slowly, far below three flashes a second. `nerv-ctl motion off` stops all motion on the wall, login, lock and alarm.
 - **The wall knows how fast you type.** It steps back while you type, so someone who sees the wall can see **that** you type. It never knows **which** key. A normal program may not read the keyboard, and that stays so: only the small service `nerv-keys` may. It has no network and no access to your files, and it gives the desktop one number, at most five times a second. **While the screen is locked it does not count,** so your password leaves no trace. To remove the service, set `nerv.keyPresses = false;` and rebuild.
 - **The wall shows program names.** Someone who sees your screen can read which program you use. It never shows window titles, file names or what you typed behind a program name.
+- **The style of Firefox runs inside Firefox.** Its code has the same rights as Firefox itself. It lies in the read-only Nix store, holds no address of any server, and writes nothing into your Firefox profile. The start page reads your history and your closed tabs to show them to you, and never in a private window. `nerv.firefox.enable = false;` removes all of it.
+- **The wall shows the song that plays,** so someone who sees your screen can read it. A film in Firefox can have a title there too. `nerv-ctl tape.wall off` hides it.
+- **Our bar over a stream touches nothing in the site.** It hides no part of the page and reads nothing in it. It covers the lower part of the film while you see it, and it keeps the mouse to itself until you press **S**. The rules of streaming services differ and are partly not clear: Netflix, for example, also forbids to "obscure" parts of its service (read on 2026-12-30). If that worries you, set `nerv.firefox.watch = false;`. **Not tested:** any real paid service, because the test machines have no account.
+- **Watch opens nothing on the internet by itself,** and keeps no list of your films. Only a web address that you give to it yourself, and that leads directly to a film file, is loaded. Pictures that you take with **S** go to `~/Pictures`.
+- **The AI window sends what you give it.** The text of a talk, and every file that the helper reads for it, go to the provider that you chose. Inside the folder of the talk it reads without a question, but never a hidden file such as `.env`. In your home folder itself, and in folders above it, every reading asks. Your key goes only to the address of its provider, and never over a connection without encryption, except on your own computer.
+- **A command that you allow runs with your rights.** It is not locked into the folder. Read it before you press **Enter**. If it needs administrator rights, the normal password question comes. Letters that are invisible or turn the text around are shown as codes such as `<U+202E>`.
+- **Claude models that can decline a request** get help from a second model of Anthropic (`fallbacks`), so a harmless question that is stopped by mistake still gets an answer. Claude Opus 5.6 and Claude Fable need an account that keeps data for 30 days.
+- **The Discord window** gets its text and faces from Discord only. Pictures are drawn again before you see them and are gone after a restart. Your number and the permission lie in the password store.
+- **Cover pictures are not loaded.** The address of a cover comes from the player and can lead to the internet. The music deck shows no covers. The music box of the message panel did load them, also with the panel closed, so it is gone while the deck is there. With `nerv.tape.enable = false;` it comes back, and with it the covers.
 - **"Safe to remove" has one limit.** It means that Linux wrote everything and let go of the drive. Some drives keep data in their own memory for a moment longer; no program can see that. Wait until the light of the drive is still.
 - **"Power off anyway" does what it says.** The refusing program is stopped. The owner of the desktop (`nerv.user`) gets no extra password question after that.
 - **"Solve" can close a program or empty the trash.** It never does so by itself: you see the exact command first, and only **Enter** runs it. A program with a window is asked to close, so it can offer to save.
@@ -309,6 +337,10 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 | Return            | minimize a large alarm   |
 | Super+I           | ignore, or hide a row    |
 | Super+Tab         | next alarm               |
+| Super+M           | the music deck           |
+| Super+G           | Launch: your Steam games |
+| Super+D           | Discord: text and call   |
+| Super+C           | the AI window            |
 | Super+Shift+G     | see-through terminals    |
 | Super+Shift+T     | change the look          |
 | Super+Shift+C     | change the clock         |
@@ -496,11 +528,179 @@ To switch one off: `nerv.alarms.network = false;`, and the same for `git` and `s
 
 **Included comforts:** messages (SwayNotificationCenter), our own volume and brightness display, our own permission window, clipboard history (`cliphist`), screenshots with drawing (`grimblast`, `satty`), color picker (`hyprpicker`), night light (`hyprsunset`), files with thumbnails and archives (Thunar), USB drives (`udiskie`), network and Bluetooth menus, sound mixer (`pavucontrol`), screen arrangement (`nwg-displays`), `btop`, `fastfetch` and Firefox.
 
+### 9.4 Firefox
+
+It is the normal Firefox of NixOS with our style on top, so its safety updates arrive as always. Your bookmarks, passwords and add-ons stay. **Websites keep their own colors.**
+
+![The start page of Firefox](pictures/firefox-start.png)
+
+- **One row:** tabs on the left, the address on the right.
+- **Start page,** also in each new tab. **Just type** to search your history; **Enter** opens an address or asks your search engine. **1 to 7** open your most visited sites. To type a search that begins with a number, click the field first. Below are the tabs that you closed last.
+- **Tab list:** push the mouse to the **left edge of the screen**, or press **F4**. **Arrows** and **Enter** choose, **Delete** closes a tab, **Esc** closes the list. The button beside the tabs opens it too.
+- **Private window** (**Ctrl+Shift+P**): another color and a broken frame. 隠密 means "covert".
+- **Error pages** show the real error name of Firefox. 通信不能 means "communication impossible". A certificate that does not fit says 警告, "warning", because that is no lost connection. The text and the buttons are those of Firefox.
+- **`nerv-ctl look`** and **`frame`** reach an open Firefox at once. A change of the large characters arrives when you next click into the window.
+
+![The tab list](pictures/firefox-tabs.png)
+
+![A site that does not exist](pictures/firefox-nolink.png)
+
+![The private window](pictures/firefox-private.png)
+
+(In these pictures, the small robot in the address row belongs to the test program. You do not see it.)
+
+**Your own sites** in place of the most visited ones, up to seven, in `/etc/nixos/configuration.nix`:
+
+```nix
+nerv.firefox.sites = [
+  { name = "Mail"; url = "https://mail.example.com/"; }
+  { name = "Code"; url = "https://code.example.org/"; }
+];
+```
+
+- **You chose a home page of your own in Firefox?** It stays. To get ours, open *Settings, Home* in Firefox and press *Restore Defaults*.
+- **You use Firefox from Home Manager,** or set `programs.firefox.package` yourself? Then that Firefox runs, without our style.
+
+### 9.5 Tape, the music deck
+
+**Super+M** opens and closes it. It shows and drives the player that you already use: Spotify, Firefox, mpv and every other program that speaks MPRIS, the common music interface of Linux. The player itself stays unchanged.
+
+![The deck plays a song](pictures/tape.png)
+
+- **The reels show the song.** The left reel holds what is still to come, the right one what you have heard. A small reel turns faster, as in a real recorder. At the next song the tape winds back.
+- **The marks on the tape** are the sound of the last seconds: the left channel above the line, the right one below it. In silence the tape stays empty.
+- **LEFT and RIGHT** show all sound that leaves the computer now, not only this player. 0 DB is the loudest that a sound card can play; the bar turns yellow above -6.
+- **Keys:** **Space** plays and stops, the **left and right arrows** go back and to the next song, the **up and down arrows** choose another player, **Esc** closes the deck. A key with an empty box does not work with this player.
+- **The music keys of your keyboard** drive the player of the deck, also when it is closed.
+- **Several players:** the one that starts comes to the deck. The one that you chose stays, as long as it plays.
+- **NO END KNOWN** means that the player gives no length, as with a radio. The reels then hold no tape.
+![The deck beside a terminal](pictures/tape-half.png)
+
+- **再生** means "playback", **停止** "halt", **沈黙** "silence".
+
+![The song on the wall](pictures/tape-wall.png)
+
+**On the wall** the song stands at the right edge while it plays. `nerv-ctl tape.wall off` hides it; the settings (**Super+F2**) have the same switch. `nerv.tape.enable = false;` removes the deck completely.
+
+### 9.6 Watch, films and streams
+
+One bar for both: time in large numbers, a scale with marks, and the keys. It goes away after three quiet seconds. 映像 means "picture on a screen".
+
+![A film with chapters](pictures/watch.png)
+
+**Films from your disk.** Double-click a film in the files window, or run `nerv-film` and the file name in a terminal.
+
+- **Keys:** **Space** plays and stops, the **left and right arrows** jump 10 s, the **up and down arrows** change the volume, **C** changes the subtitles, **A** the sound track, **F** fills the screen, **Esc** leaves the full screen and then closes the window. The mouse works too: click a place on the scale to jump there.
+- **Long marks** on the scale are the chapters of the film. The top line shows what the file really is: size, format, pictures a second.
+- **Subtitles** move up while the bar is there.
+- **Every other key is that of mpv,** the film engine inside, for example **S** for a picture of the film.
+- **A file that does not play** says why, with its name. A film that is cut off says how much is missing, instead of ending as if it were complete.
+- **Your own mpv settings** go in `~/.config/nerv/watch.conf`, one on each line. They are read last.
+
+![A file that is not a film](pictures/watch-fault.png)
+
+![A film that is not complete](pictures/watch-cut.png)
+
+**Streams.** Play the film in Firefox and use the full-screen button of the site. Our bar then lies over the page.
+
+![A stream in Firefox](pictures/watch-stream.png)
+
+- **Space** stops, the **arrows** jump, **Esc** leaves. A key with an empty box does not work on this site.
+- **S, or a click,** gives you the buttons of the site, for subtitles or the next part. The mouse and all keys then belong to the site. After five quiet seconds, our bar takes the mouse back.
+- **The other keys,** for example **F** and **M**, always belong to the site.
+- **Nothing is put into the site.** The bar is a part of the Firefox window. It uses the same buttons that Firefox gives to the music keys of a keyboard, so it needs nothing special for any site. See [Safety](#8-safety).
+- **Tape sees both,** films and streams.
+
+`nerv.firefox.watch = false;` removes the bar over streams, `nerv.watch.enable = false;` the film player. With `nerv.watch.resume = true;` a film goes on where you stopped; mpv then keeps the place of each film in `~/.local/state/nerv/watch`. It is off, because that folder tells what you watched.
+
+### 9.7 Launch, your Steam games
+
+**Super+G** opens it. Each installed game stands in a shaft of its own. 発進 means "launch".
+
+![Launch. The second game is not complete](pictures/launch.png)
+
+- **Left and right** choose, **Enter** launches, **S** opens Steam, **Esc** closes.
+- **Four checks** stand on the right: power, heat, updates and Steam. They warn you; only a game that is not complete, or that has a damaged file, cannot start.
+- **Steam starts the game,** in its normal way. The climb ends when the window of the game is there. **The game belongs to Steam:** it goes on when the wall restarts.
+- **Launch only reads.** It never writes a file of Steam. You need `programs.steam.enable = true;` in `configuration.nix`; Launch does not install Steam.
+
+![The climb](pictures/launch-climb.png)
+
+### 9.8 Discord, text and call
+
+**Super+D** opens it. The Discord program must run; it stays unchanged, because Discord forbids changes to it. Our window stands beside it and talks to it on your computer.
+
+![The text of a channel, and who speaks](pictures/discord-text.png)
+
+**First, once.** Discord allows such a window only for an application of your own. It is free:
+
+1. Press **Super+D**, then **Enter**. A terminal shows these same steps. (Or run `nerv-discord setup` in a terminal.)
+2. Open `https://discord.com/developers/applications` and press *New Application*. Any name is good.
+3. Open *OAuth2* on the left. Under *Redirects*, add exactly `http://localhost`
+4. Copy the *Client ID* into the terminal. Press *Reset Secret* and copy the *Client Secret* too.
+5. Open the window again. **Discord itself** now asks you for permission.
+
+- **Text:** the **up and down arrows** change the channel, **R** opens the real Discord in this channel, so that you can answer. Discord gives no way to send text from here.
+- **V** shows the call: each person is a stone. The one who speaks is lit. **M** mutes you, **D** makes you deaf, **T** goes back to the text.
+- **You stay muted when you hide the window.** Discord takes a mute back when our window lets go of it, so the helper stays while you are muted.
+- **`nerv-discord forget`** deletes your number and the permission.
+
+![The call](pictures/discord-call.png)
+
+> **Not yet proven with the real Discord.** Its documents (read on 2026-12-30) do not agree: one page allows 50 testers for a private application, another page keeps the call for "approved partners". We tested with a pretend Discord only. If the real one refuses the text, the call still works, and the window says so.
+
+### 9.9 The AI window
+
+**Super+C** opens it. You work with an AI helper in one folder: it reads files there, changes them and runs commands. **Every change and every command asks you first.** 対話 means "dialogue".
+
+![It asks before it changes a file](pictures/ai-ask.png)
+
+**First, once: add a provider.** Press **Super+C**, then **Enter**, or run `nerv-ai add` in a terminal. Choose one, paste your key, choose a model. You can add several and change between them inside one talk.
+
+- **In the list:** Anthropic (Claude), OpenAI, Google Gemini, Mistral, Groq, OpenRouter, DeepSeek, xAI, Together AI, Microsoft Azure, Amazon Bedrock, Ollama on your own computer, and Claude Code.
+- **Another provider:** almost all have the interface `/chat/completions`. Choose the last line and give its address.
+- **Anthropic** also works without a key, if you sign in with `ant auth login` (the `ant` program: `https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`).
+- **Claude Code** uses the real program `claude` with its own sign-in. It is not free software, so NERV does not install it. Add both lines to `configuration.nix`, rebuild, and start `claude` once in a terminal to sign in:
+
+  ```nix
+  nixpkgs.config.allowUnfree = true;
+  environment.systemPackages = [ pkgs.claude-code ];
+  ```
+
+**What it costs.** With a **key**, the provider bills each use. With **Claude Code** and a Claude plan, you sign in with the plan and need no key. The helper hides a forgotten `ANTHROPIC_API_KEY` from Claude Code, because Claude Code would prefer that key and bill each use. The dollar amount beside a Claude Code talk is an estimate, not your bill. The pages of Anthropic (read on 2026-12-30) do not say directly that work through another window counts against the plan in the same way: do one small task and type `/usage` in `claude`. **Ollama** on your own computer costs nothing.
+
+**Work.** Write and press **Enter**. To start in a certain folder, run `nerv-ai here` in a terminal in that folder.
+
+- **The red band asks.** **Enter** allows it once. **A** allows the same thing until this talk ends: the same command, or every change inside this folder. **Esc** refuses. **Tab** refuses with a reason that the helper can read. The band ignores your keys until your hands were still for a moment, so a letter of your text cannot say yes. A long command must be seen to its end first, with the **down arrow**.
+- **Esc** stops the work, and with it every command that it started. **Esc** again hides the window; the work goes on, and a message tells you when it is finished or asks something.
+- **Ctrl+N** new talk, **Ctrl+1 to 9** another talk, **Ctrl+M** another model, **Ctrl+O** another folder while the talk is empty.
+- **On the right** stand the facts: how full the memory of the model is, the cost if the provider names it, and the changed files.
+- **Rules of a folder:** a file `AGENTS.md` or `CLAUDE.md` in the folder is given to the helper.
+
+![A finished answer](pictures/ai-done.png)
+
+**Where things are.** Keys: in the password store. Names and addresses: `~/.config/nerv/ai.json`. Talks: `~/.local/state/nerv/ai`, readable only for you. `nerv-ai forget` deletes all talks, `nerv-ai remove NAME` a provider with its key. `nerv.ai.enable = false;` removes the window and saves up to **350 MB** of disk space.
+
+### 9.10 Colors for your other programs
+
+Nothing is installed here, and **your own settings always win**. If you use one of these programs, it has the colors of the desktop:
+
+![VSCodium with the theme of the desktop](pictures/colors-code.png)
+
+- **btop, yazi, lazygit:** by themselves. **Neovim:** the color scheme `nerv`. A program that is open takes a new look at its next start.
+- **VS Code and VSCodium:** press **Ctrl+K**, then **Ctrl+T**, and choose *NERV orange* or *NERV amber*. This works if NixOS sets the program up (`programs.vscode.enable = true;`). If not, install the file `/etc/nerv-look.vsix` in its *Extensions* page.
+- **Obsidian:** run `nerv-obsidian ~/Notes` with your folder of notes, then choose the theme *NERV* in its settings. Run it again after a change of the look.
+- **Newer GNOME programs (GTK 4) and Qt programs:** by themselves.
+
+`nerv.tools.btop = false;` switches one off. The names: `btop`, `yazi`, `lazygit`, `neovim`, `vscode`, `obsidian`, `gnome`, `qt`.
+
+### 9.11 Your own changes
+
 **Your own changes** go in `~/.config/nerv/user.lua`. It is read last, so it wins. For example:
 
 ```lua
 hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "0x0", scale = "1" })
-hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify"), { description = "Music" })
+hl.bind("SUPER + O", hl.dsp.exec_cmd("obsidian"), { description = "Notes" })
 ```
 
 **Your own colors** go in `/etc/nixos/configuration.nix`, so that an update keeps them. The names are in `/etc/nixos/nerv/themes/orange.json`. Every program follows after a rebuild:
@@ -540,7 +740,12 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 - **"NERV has its own login screen" stops the build.** Another login program is on; see §6.2, steps 3 and 4.
 - **Hyprland shows a settings error at the top of the screen.** The mistake is almost always in `~/.config/nerv/user.lua`.
 - **The wall uses too much power.** `nerv-ctl motion off`. It already slows down behind a see-through terminal and on battery, and stops behind a full-screen window. `nerv-ctl glass off` makes it stop as soon as any window is open on the workspace.
-- **Some newer programs keep their own colors.** GNOME programs made with libadwaita accept dark mode but not other themes.
+- **Firefox looks like the plain Firefox.** Close all its windows and start it again; the style loads only at a start. Still plain? An update of Firefox may have moved a part that we use. Firefox itself works. Look for "nerv" in its *Browser Console* (**Ctrl+Shift+J**).
+- **The bar over a stream does not come.** It comes only in full screen, and only when the site plays sound or film through the normal player of Firefox. Close all windows of Firefox once after an update.
+- **A program keeps its own colors.** Start it again. If you have settings of your own for it, they win; see [9.10](#910-colors-for-your-other-programs).
+- **The AI window shows an error of the provider.** It is shown in the words of the provider. 401 means that the key is wrong: run `nerv-ai add` again with the same name. For "no https", correct the address.
+- **"The password store did not accept it."** The store opens with the password of your login. Log out and in once.
+- **The Discord window says "Discord is not running".** Press **Enter** to start it. 待機 means "stand-by". Discord in a browser is not enough; it must be the program.
 - **`nerv-update` says that you changed files by hand.** See [6.4](#64-update).
 - **`kitty` ignores the colors.** Your own `~/.config/kitty/kitty.conf` is read after ours. Remove its color lines.
 

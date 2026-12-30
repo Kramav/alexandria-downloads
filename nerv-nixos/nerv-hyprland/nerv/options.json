@@ -33,5 +33,8 @@
     { "key": "bar.problems", "name": "Names of problems", "type": "bool", "start": true, "text": "The bar names everything that is wrong, red first. +2 means that two more have no room." },
     { "key": "bar.numbers", "name": "Three numbers", "type": "bool", "start": true, "text": "Disk work, memory and processor in percent." },
     { "key": "bar.mic", "name": "Microphone and camera", "type": "bool", "start": true, "text": "The bar names the program that listens or looks, as long as it does." }
+  ] },
+  { "group": "TAPE", "rows": [
+    { "key": "tape.wall", "name": "Song on the wall", "type": "bool", "start": true, "text": "The wall shows the song at its right edge while music plays. The deck itself opens with Super+M." }
   ] }
 ]

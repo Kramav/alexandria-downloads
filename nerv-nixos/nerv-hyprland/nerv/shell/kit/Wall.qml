@@ -10,6 +10,7 @@ Page {
     property bool hidden: false           // nothing of the wall can be seen: nothing is drawn again
     property bool full: true              // false on second monitors: the name and the clock only
     property bool red: s.alarms.length > 0
+    property var pieces: []               // small views of other programs. Each one knows its own place.
     property var s: Sense.s
     property var task: Sense.task
     property var net: Sense.net
@@ -209,6 +210,7 @@ Page {
         Network { x: w.wide - 3; y: w.head + 104; data18: w.net; lost: w.trouble("network") !== ""; hollow: w.dead }
         Mono { x: w.wide - 24 - width; base: w.head + 274; text: w.trouble("network") ? "NETWORK LOST" : "NETWORK"; color: w.trouble("network") ? Look.warn : Look.info; opacity: (w.trouble("network") ? 1 : 0.85) * w.still }
     }
+    Repeater { model: w.full ? w.pieces : []; Loader { required property var modelData; sourceComponent: modelData; onLoaded: item.wall = w } }
     Clock { x: w.wide - 22; y: w.head + 44; seconds: Look.motion && !w.hidden && !Sense.onBattery }
     Mono { x: w.wide - 24 - width; base: w.head + 80; text: w.dead && w.full ? "NO DATA " + Math.floor(Sense.age) + " S" : w.s.host.toUpperCase(); color: w.dead && w.full ? Look.warn : Look.ink; font.weight: w.dead ? Font.DemiBold : Font.Normal; opacity: 0.9 }
     Crt { width: w.wide; height: w.high; opacity: w.covered ? 0.5 : 1 }

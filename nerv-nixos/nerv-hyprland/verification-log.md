@@ -1,6 +1,31 @@
 # NERV desktop — verification log
 
-> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). Latest, pass 15: **2026-12-29** (§20, the new style of all screens). It records what was built, tested and measured, how, and with what result.
+> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). Pass 15: **2026-12-29** (§20, the new style of all screens). Pass 16: **2026-12-30** (§21, Firefox). Latest, pass 17: **2026-12-30** (§22, Tape). It records what was built, tested and measured, how, and with what result.
+
+## Contents
+
+1. [Method](#1-method)
+2. [Results](#2-results)
+3. [Measurements](#3-measurements)
+4. [Faults found by the tests, and fixed](#4-faults-found-by-the-tests-and-fixed)
+5. [Checks by reading or evaluation only](#5-checks-by-reading-or-evaluation-only)
+6. [Open items](#6-open-items)
+7. [Pass 2, 2026-12-27: NERV beside Kali, and the public download](#7-pass-2-2026-12-27-nerv-beside-kali-and-the-public-download)
+8. [Pass 3, 2026-12-27: changes after the first use on a real computer](#8-pass-3-2026-12-27-changes-after-the-first-use-on-a-real-computer)
+9. [Pass 4, 2026-12-27: updates with one command, and repairs from an independent review](#9-pass-4-2026-12-27-updates-with-one-command-and-repairs-from-an-independent-review)
+10. [Pass 5, 2026-12-27: round 3, release 1 (codes, graphs, glass, alerts, power vote)](#10-pass-5-2026-12-27-round-3-release-1-codes-graphs-glass-alerts-power-vote)
+11. [Pass 6, 2026-12-27: logo, numbers behind windows, small tools that close](#11-pass-6-2026-12-27-logo-numbers-behind-windows-small-tools-that-close)
+12. [Pass 7, 2026-12-27: the MAGI deliberate at login and lock](#12-pass-7-2026-12-27-the-magi-deliberate-at-login-and-lock)
+13. [Pass 8, 2026-12-27: a hook for separate modules, and what an update changed](#13-pass-8-2026-12-27-a-hook-for-separate-modules-and-what-an-update-changed)
+14. [Pass 9, 2026-12-28: a signal at each unlock, for modules](#14-pass-9-2026-12-28-a-signal-at-each-unlock-for-modules)
+15. [Pass 10, 2026-12-28: every name stays behind a see-through terminal](#15-pass-10-2026-12-28-every-name-stays-behind-a-see-through-terminal)
+16. [Pass 11, 2026-12-28: eight repairs after a critical design review](#16-pass-11-2026-12-28-eight-repairs-after-a-critical-design-review)
+17. [Pass 12, 2026-12-28: warning, red, breathing wall, no double code, unlock](#17-pass-12-2026-12-28-warning-red-breathing-wall-no-double-code-unlock)
+18. [Pass 13, 2026-12-28: three frame colors, live](#18-pass-13-2026-12-28-three-frame-colors-live)
+19. [Pass 14, 2026-12-28: ring of alarms, warnings on the wall, new limits, failure states, two languages](#19-pass-14-2026-12-28-ring-of-alarms-warnings-on-the-wall-new-limits-failure-states-two-languages)
+20. [Pass 15, 2026-12-29: the new style of all screens, Solve, settings](#20-pass-15-2026-12-29-the-new-style-of-all-screens-solve-settings)
+21. [Pass 16, 2026-12-30: Firefox](#21-pass-16-2026-12-30-firefox)
+22. [Pass 17, 2026-12-30: Tape](#22-pass-17-2026-12-30-tape)
 
 ## 1. Method
 
@@ -294,3 +319,83 @@ Decisions 52 to 59, drawn in mockups/screens.html (not in this download) (60 scr
 - **Open, cause not proven:** four times a key press did not arrive: twice the password at the login, once Esc, once Super+S. Each time, three test machines ran at once. It did not happen again in 24 new login pages, 21 cold starts, 24 Esc presses and 8 key presses after a reload. The likely cause is the keyboard of the test machine under load. The login test now waits for the picture of the page, and takes a picture after typing.
 - **`update`, and a step from the released round 8 to this version (`48c6657`), driven by the old `nerv-update`:** two faults found. (1) The old program restarts four services in one line. One of them, `nerv-osd`, no longer existed, so **nothing** restarted and the old wall stayed. Now the name still exists and ends the old helpers; the new wall and bar come without a new login. (2) Hyprland keeps the file that it found at login, so new keys never came before the next login, in any earlier update either. Now it starts from `hypr/start.lua`, and `update` checks that a new key works at once. **In the step from round 8, the new keys and the volume keys still need one restart.**
 - **Not tested:** real hardware, two real screens, real heat, a real battery that gets empty.
+
+## 21. Pass 16, 2026-12-30: Firefox
+
+Task 2 of PLAN-APPS.md (not in this download). Firefox **162.0** of the same nixpkgs commit. First tried in a small screen without a desktop, then in the test machine `firefox` with the complete desktop.
+
+- **How the style gets in, settled by trial:** Firefox 162 refuses to run a loose file ("Trying to load untrusted URI") when its setup file asks for one. It accepts a folder that is registered as a Firefox style package. So `loader.cfg` registers `/etc/nerv-firefox`, starts `nerv.js` and catches every fault. The setup file normally runs with few rights; the build sets `general.config.sandbox_enabled` to false for it.
+- **Private page and error pages:** a helper that runs only in these pages gives them our sheet. A website gets nothing: the test reads its style and its attributes, and both are as the site made them.
+- **All checks of `firefox` pass:** one row; the start page with visited sites, the closed tab and the clock; typing finds a page of the history; arrows, Enter and the key 1; an address; the tab list by F4 and by a real mouse; `dnsNotFound` and `nssBadCert` with the right words; the private window; a new private tab that never shows the start page; `nerv-ctl look amber` in an open Firefox; Chinese words; no line of ours in `prefs.js`; an own home page that wins.
+- **Broken on purpose, five times:** code that is no code, a missing part, a tab list that fails, a style sheet full of noise, and the whole folder gone. Firefox opened each time and showed a website.
+- **Processor use at rest,** plain Firefox against ours, one run each, 12 s, percent of one core: start page **3.3 / 2.8**, a website just opened **22.4 / 24.2**, error page **1.1 / 1.3**. No clear difference.
+- **Faults found and fixed:** a mouse that is pushed to the left edge stands on the 2-pixel border of Hyprland, outside Firefox, so the list did not open. Firefox now asks Hyprland where the mouse is, once each time it leaves to the left. **Control:** with a terminal on the left half, the mouse that passes over opens nothing. With a broken sheet, the word TABS stayed below the page.
+- **Words:** 隠密 "secret; clandestine; covert; stealthy", 不能 "impossible; incapable", 警告 "warning; caution" (jisho.org). 隐秘 "secret; hidden", 通信 "to send or receive messages through telecommunications", 中断 "to break off; to interrupt", 警告 "to warn" (CC-CEDICT at mdbg.net). 通信中断 has no entry of its own; it is made of the two words. Read on 2026-12-30.
+- **`nerv-update` failed at first** with this style: `cat: /etc/nixos.nerv-new/nerv/apps/firefox/loader.cfg: No such file`. A plain path in the list of setup files stays a path, and the build cannot see that folder. `"${./loader.cfg}"` copies the file into the Nix store. After that, all parts of the test `update` pass.
+- **`desktop`, alone on the computer:** 144 of 144. Beside three other machines, 12 of its checks failed: the real overload of the computer added its own warning to the planted one.
+- **Beside `kali.nix` (`together`):** 144 of 144.
+- **Not tested:** real hardware, a profile that is years old, many add-ons, two screens, and a later Firefox. A later Firefox can move parts; then the style can leave in part or fully.
+
+## 22. Pass 17, 2026-12-30: Tape
+
+Task 3 of PLAN-APPS.md (not in this download). Tested in two machines, `tape` and `tape-wall`, with a virtual sound card, mpv 0.42 with its MPRIS script, and a pretend radio ([tools/pretend-radio.py](tools/pretend-radio.py)).
+
+- **Levels against known songs:** a song made with **-12** decibels left and **-30** right shows **-12** and **-30**. A song at -0.2 shows 0. A silent song shows SILENCE and no mark on the tape.
+- **Controls checked at the player itself,** not only on the screen: `playerctl` says "Paused" after Space; the radio, which has no next song, gets no such order.
+- **Faults found and fixed:** the first levels were -4 and -10, one third of the true values, because Quickshell gives the cube root of the loudness. A folder that is loaded later needs a list of its files (`qmldir`); without it the wall ran and the deck was missing.
+- **An older fault, found by this test:** the cover picture of each song was loaded from the address that the player names, also with a closed message panel. The pretend server got `GET /cover.png` from `gvfsd-http`, the file service that the music box of SwayNotificationCenter uses. Its setting `show-album-art` "never" did not stop this. **Control:** without the music box, the server gets nothing. So the box is left out while the deck is there.
+- **All text on the wall is now plain text.** Before, Qt could read a name that contains code as a picture or as bold letters. The title `<img src=...>` shows letter by letter and loads nothing.
+- **A deck with a fault on purpose:** the wall starts, and only the deck is missing.
+- **The microphone sign** of the bar does not react to the level meter.
+- **When it listens:** only while the window is visible and a song plays. Not when stopped, closed, or on another workspace.
+- **Words:** 再生 "playback; regeneration (of video or sound)", fourth sense; 停止 "stoppage; coming to a stop; halt"; 沈黙 "silence; being silent; quiet; hush" (jisho.org). 停止 "to stop; to halt; to cease"; 寂静 "quiet" (CC-CEDICT). 播放: the dictionaries say "to broadcast; to transmit"; the Chinese manual of Apple Music heads its chapter on playing music with 播放音乐. Read on 2026-12-30. mdbg.net asks not to be read by programs; it was read once and will not be again.
+- **Processor use** in percent of one core, 10 s each, in a machine without a graphics chip, where the processor draws every picture. First the wall program, then Hyprland. Deck, alone on the computer: bare wall **21 / 41**, deck plays **43 / 70**, deck stands still **8 / 18**. Song on the wall, alone: bare wall **19 / 36**, with the song **19 / 41**, 25 s after the deck closed **16 / 34**. The deck draws 20 pictures in a second only while a song plays and you see it. A real graphics chip: not measured.
+- **The other machines** ran again, because the text part and the start of the wall changed: `firefox`, `codes`, `alarms`, `faults`, `guard`, `large`, `tall`, `desktop` (144 of 144), `together` (144 of 144) `vote`, `f3`, `fallback` and `update` all pass. Not run again: `boot` and `uefi`, because nothing in the boot menu or start-up picture changed.
+- **Not tested:** Spotify, Bluetooth headphones, a sound card with more than two channels (the first two are shown), two screens, and real hardware.
+
+## 23. Pass 18, 2026-12-30: Watch
+
+Task 4 of PLAN-APPS.md (not in this download). Two test machines: `watch-files` with real film files, `watch-stream` with Firefox and a pretend film site ([tools/film-site.py](tools/film-site.py)) that writes down each key and mouse move it feels.
+
+- **All 17 checks of `watch-files` and all 18 of `watch-stream` pass.** The site feels no mouse and no key until **S**, and nothing of our style. **Broken on purpose, three times** (code, drawing, switched off): the site keeps its mouse and keys.
+- **Faults found and fixed:** a Matroska film is `video/matroska` for the system, not only `video/x-matroska`, so a double click did not open Watch. Without a graphics chip, the first kind of picture output failed; there are now two more to fall back on.
+- **Not tested:** a real paid site.
+
+## 24. Pass 19, 2026-12-30: colors for other programs, and Launch
+
+Tasks 5 and 7.
+
+- **Colors,** machine `colors`: btop, yazi, lazygit, Neovim, VSCodium, GNOME Text Editor (GTK 4) and qpwgraph (Qt), checked by eye in both looks. **By reading only:** Obsidian, and the file for a VS Code that NixOS does not set up.
+- **Faults found and fixed:** lazygit does not start if a settings file that it was told to read is missing. A Qt program stayed white until it could find the list of window settings.
+- **Launch,** machine `launch`, **12 of 12:** a pretend Steam and five entries. The tools of Steam are left out; a half-loaded and a damaged game cannot start; Steam gets exactly one order; the game survives a restart of the wall; the checksums of all files of Steam are unchanged.
+- **Fault found and fixed:** **Esc** did not close the window, because a name in the drawing pointed to itself. "No reading" for heat was green; it is now neutral.
+- **Not tested:** the real Steam, and games that open a start window of their own first.
+
+## 25. Pass 20, 2026-12-30: Discord
+
+Task 6. Documents read on 2026-12-30: `https://docs.discord.com/developers/topics/rpc` and `/topics/oauth2`.
+
+- **Machine `discord`, 21 of 21,** with a pretend Discord ([tools/pretend-discord.py](tools/pretend-discord.py)) that also answers for `discord.com` inside the machine. Only addresses of Discord are asked. The secret stands in no file and in no log.
+- **A mute lasts only as long as the link:** the documents say that Discord takes the voice settings of an app back when it leaves. So the helper stays while you are muted. The test proves it with a hidden window.
+- **Open:** whether the real Discord accepts a private application. The scope page keeps `rpc` for "approved partners"; the RPC page allows 50 testers. The documents also say that the text of messages can be empty without a special permission (MESSAGE_CONTENT).
+
+## 26. Pass 21, 2026-12-30: the AI window
+
+Task 8, for any provider (user, 2026-12-30).
+
+- **The helper alone** ([tools/ai-bench.py](tools/ai-bench.py)): the interface `/chat/completions`, the interface of Anthropic, and the **real program Claude Code 2.1.331**, each against pretend servers ([tools/pretend-ai.py](tools/pretend-ai.py)). All checks pass for all three: a change and a command ask first, a No stops them, a hidden file and a link that leads out of the folder ask, Stop ends everything that was started, each provider gets only its own key.
+- **Machine `ai`,** with real keys: a key that comes too early does not answer; a long command needs its end on the screen; the work goes on while the wall restarts; keys stand in no file; talks are readable only for the owner.
+- **Faults found and fixed by the machine test:** the text line took **Enter** for itself, so nothing was ever sent. The large first word stayed over the talk. Unchanged lines in a change looked almost like deleted ones.
+- **Fault found by reading, fixed, and now a check of the helper test:** a talk in a folder above the home folder, such as `/home`, could read the whole home folder without a question.
+- **Faults found and fixed by the helper test:** the size of a model's memory was not asked again after a change of the model. The cost of Claude Code was added up twice, because it reports the sum of the whole session.
+- **Addresses, read at the source on 2026-12-30:** OpenAI, Google Gemini, Mistral, Groq, OpenRouter, DeepSeek, xAI (`api.grok.com`; the pages of docs.x.ai now lead to docs.grok.com), Together AI, Ollama, Microsoft Azure, Amazon Bedrock (`bedrock-mantle`). **Not stated on the pages read:** a list of models at OpenAI, Groq, xAI and Azure. If a provider gives no list, you type the name.
+- **Payment (user question, 2026-12-30):** read `https://code.claude.com/docs/en/authentication`, `/costs`, `/headless`, `/legal-and-compliance` and `/agent-sdk/overview`. `ANTHROPIC_API_KEY` stands above the sign-in of a plan, and is "always used when present" without a terminal. So the helper takes it out of the environment; the helper test proves with the real Claude Code that the sign-in is used and the key is not. The amount that Claude Code reports is an estimate, and the window now says so. **Not stated there:** whether work through the Agent SDK counts against a plan like work in the terminal.
+- **Not tested:** any real provider, any real key and any real sign-in.
+- **Words** of passes 19 to 21: 発進, 通話, 対話 (jisho.org); 发射, 通话, 对话 (CC-CEDICT). Read on 2026-12-30.
+
+### All machines again, with the parts of passes 18 to 21
+
+- **Pass:** `ai` (22 checks), `alarms`, `boot`, `uefi`, `codes`, `desktop` (144), `discord` (21), `f3`, `fallback`, `faults`, `firefox` (29), `guard`, `large`, `launch` (12), `tall`, `tape` (17), `tape-wall` (20), `together` (144 of the desktop; the five known lines of Kali tools that this machine does not install), `vote`, and `update` with all of its 17 cases. Not run again: `colors`, `watch-files` and `watch-stream`, which passed earlier on the same day.
+- **Fault found and fixed:** the violet of the Discord call stood in the drawing. It is now the list `stone` in both theme files, so `nerv.colors` can change it.
+- **`faults` failed once** at its processor limit (56.5% of one core, limit 55.2%) while the helper test of the AI window ran on the same computer. Alone: 45.5%, limit 49.1%.
+- **`desktop` failed once** with 8.2% of one core for the wall behind a full screen, beside another machine. Measured again alone, 24 times 4 seconds: **2.2 to 3.2%**. In view 20 to 25%. The complete `desktop` alone then passed: 19.8% in view, 10.9% behind glass, 2.9% behind a full screen, 2.9% with glass off.

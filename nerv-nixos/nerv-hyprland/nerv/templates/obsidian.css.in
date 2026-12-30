@@ -1,0 +1,11 @@
+/* NERV theme for Obsidian. "nerv-obsidian FOLDER" copies it into your notes. */
+.theme-dark {
+  --background-primary: @bg@; --background-primary-alt: @t0@; --background-secondary: @bg@; --background-secondary-alt: @t0@;
+  --background-modifier-border: @dim@; --background-modifier-border-hover: @line@; --background-modifier-border-focus: @line@; --background-modifier-hover: rgba(@line:rgb@, .12); --background-modifier-active-hover: rgba(@line:rgb@, .22); --background-modifier-error: @bad@; --background-modifier-success: @area@;
+  --text-normal: @ink@; --text-muted: @t8@; --text-faint: @dim@; --text-accent: @line@; --text-accent-hover: @num@; --text-on-accent: @bg@; --text-error: @bad@; --text-warning: @warn@; --text-success: @ok@; --text-selection: rgba(@line:rgb@, .35); --text-highlight-bg: rgba(@num:rgb@, .3);
+  --interactive-accent: @line@; --interactive-accent-hover: @num@; --interactive-normal: @t0@; --interactive-hover: @dim@; --caret-color: @num@;
+  --h1-color: @num@; --h2-color: @num@; --h3-color: @line@; --h4-color: @line@; --h5-color: @line@; --h6-color: @line@; --bold-color: @word@; --link-color: @info@; --link-external-color: @info@; --tag-color: @bg@; --tag-background: @line@; --code-normal: @name@; --code-background: @t0@; --hr-color: @line@; --blockquote-border-color: @line@; --checkbox-color: @line@; --table-border-color: @dim@; --list-marker-color: @line@;
+  --graph-node: @line@; --graph-line: @dim@; --graph-text: @ink@; --graph-node-focused: @num@; --graph-node-unresolved: @dim@; --graph-node-tag: @area@;
+  --titlebar-background: @bg@; --titlebar-background-focused: @bg@; --titlebar-text-color-focused: @num@; --tab-container-background: @bg@; --tab-text-color-focused-active-current: @num@; --ribbon-background: @bg@; --divider-color: @dim@; --nav-item-color-active: @bg@; --nav-item-background-active: @line@; --modal-border-color: @line@; --prompt-border-color: @line@;
+}
+body { --radius-s: 0px; --radius-m: 0px; --radius-l: 0px; --radius-xl: 0px; --tab-radius: 0px; --tab-curve: 0px; --button-radius: 0px; --font-interface-theme: "Barlow"; --font-monospace-theme: "IBM Plex Mono"; }

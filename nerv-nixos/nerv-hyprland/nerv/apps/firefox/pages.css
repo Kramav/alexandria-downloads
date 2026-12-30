@@ -1,0 +1,33 @@
+/* The private page and the error pages of Firefox. Loaded only by NervPageChild.sys.mjs, only into these pages. */
+:root { background: var(--n-bg) !important; color: var(--n-ink) !important; color-scheme: dark !important;
+  --u: min(calc(100vw / 1920), calc(100vh / 1000)); --n-font: "Barlow Condensed", "Noto Sans CJK JP", sans-serif;
+  --focus-outline-color: var(--n-num) !important; --link-color: var(--n-num) !important; --button-border-radius: 0px !important; --button-background-color-primary: var(--n-bad) !important; --button-text-color-primary: var(--n-bg) !important; --button-background-color: var(--n-low) !important; --button-text-color: var(--n-ink) !important; --border-radius-medium: 0px !important; --text-color: var(--n-ink) !important; }
+body { background: none !important; color: var(--n-ink) !important; font-family: var(--n-font) !important; }
+
+@-moz-document url-prefix("about:privatebrowsing") {
+  :root { overflow: hidden !important; }
+  body > * { display: none !important; }
+  :root::before, body::before, body::after { position: fixed !important; inset: auto 0 !important; text-align: center !important; background: none !important; pointer-events: none; white-space: pre; animation: none !important; opacity: 1 !important; transform: none !important; }
+  :root::before { content: attr(nerv-word); top: calc(230 * var(--u)) !important; color: var(--n-info); font: 900 calc(230 * var(--u)) / 1.1 "Noto Serif CJK JP", serif; }
+  :root[nerv-script="chinese"]::before { font-family: "Noto Serif CJK SC", serif; }
+  body::before { content: "PRIVATE WINDOW" !important; top: calc(505 * var(--u)) !important; color: var(--n-info) !important; font: 600 calc(56 * var(--u)) var(--n-font) !important; letter-spacing: .14em; }
+  body::after { content: "Firefox forgets this window when you close it.\A Your network and the site can still see you." !important; top: calc(610 * var(--u)) !important; font: 500 calc(32 * var(--u)) / 1.4 var(--n-font) !important; }
+}
+
+/* Errors: the real name of the error, the large word, then the text and the buttons of Firefox. */
+@-moz-document url-prefix("about:neterror"), url-prefix("about:certerror") {
+  :root { display: flex !important; flex-direction: column; min-height: 100vh; --t: max(16px, calc(27 * var(--u))); }
+  :root::before { content: attr(nerv-code); padding: calc(56 * var(--u)) 5vw 0 7.8vw; font: 700 max(26px, calc(74 * var(--u))) / 1.2 var(--n-font); overflow-wrap: anywhere; color: var(--n-bad); }
+  :root::after { content: attr(nerv-rows); order: 1; padding: calc(8 * var(--u)) 5vw 0 7.8vw; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 max(14px, calc(24 * var(--u))) / 1.4 "IBM Plex Mono", monospace; color: var(--n-bad); }
+  body::before { content: var(--nerv-word, "") !important; display: block !important; position: static !important; text-align: center; white-space: nowrap; font: 900 calc(200 * var(--u)) / 1.2 "Noto Serif CJK JP", serif !important; color: var(--n-bad) !important; }
+  :root[nerv-script="chinese"] body::before { font-family: "Noto Serif CJK SC", serif !important; }
+  body { order: 2; display: block !important; width: min(calc(1000 * var(--u) + 200px), 92vw) !important; min-height: 0 !important; height: auto !important; margin: 0 auto 4vh !important; padding: 0 !important; font-size: var(--t) !important; }
+  .img-container { display: none !important; }
+  .felt-privacy-container, .felt-privacy-container .container { display: block !important; max-width: none !important; width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+  h1, h2, h3, p, li, a, button, strong { font-family: var(--n-font) !important; font-size: var(--t) !important; color: var(--n-ink) !important; }
+  h1, .title-text { font-size: calc(var(--t) * 1.45) !important; font-weight: 600 !important; color: var(--n-bad) !important; }
+  h3, h2 { color: var(--n-num) !important; font-weight: 600 !important; }
+  button { background: var(--n-bad) !important; color: var(--n-bg) !important; border-radius: 0 !important; outline-color: var(--n-num) !important; }
+  a { color: var(--n-num) !important; }
+  p, ul { margin-block: calc(10 * var(--u)) !important; }
+}
