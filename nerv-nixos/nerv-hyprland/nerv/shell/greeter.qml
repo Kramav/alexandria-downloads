@@ -36,11 +36,11 @@ ShellRoot {
         Auth {
             id: page
             anchors.fill: parent
-            title: "NERV"; file: "LOGIN_SYS"
+            login: true
             who: root.users[root.pick] || ""
-            mode: trial.mode; note: root.note; tries: trial.tries; reel: trial.reel; need: trial.need; verdict: trial.verdict; whole: trial.whole; pace: trial.pace; order: trial.order
+            mode: trial.mode; note: root.note; tries: trial.tries; past: trial.past; took: trial.took; reel: trial.reel; scene: trial.scene; need: trial.need; verdict: trial.verdict; whole: trial.whole; pace: trial.pace
             onTextChanged: if (text.length === 1) facts.ask()
-            hint: (root.users.length > 1 ? "Tab: next person     " : "") + "F3: text login     F10: restart     F12: power off"
+            hints: (root.users.length > 1 ? ["TAB   next person"] : []).concat(["F3    text login", "F10   restart", "F12   power off"])
             onRetype: trial.retype()
             onSubmit: s => {
                 if (trial.mode !== "rest" && trial.mode !== "no") return;
@@ -50,7 +50,7 @@ ShellRoot {
             }
             onKey: code => {
                 if (trial.mode === "think" || trial.mode === "yes") return;
-                if (code === Qt.Key_Tab && root.users.length) { root.pick = (root.pick + 1) % root.users.length; trial.forget(); page.text = "" }
+                if (code === Qt.Key_Tab && root.users.length) { root.pick = (root.pick + 1) % root.users.length; page.text = "" }      // the wrong tries still count: one number for the whole screen
                 if (code === Qt.Key_F3) Qt.exit(3);
                 if (code === Qt.Key_F10) Quickshell.execDetached(["systemctl", "reboot"]);
                 if (code === Qt.Key_F12) Quickshell.execDetached(["systemctl", "poweroff"]);

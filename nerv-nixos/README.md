@@ -140,7 +140,7 @@ bash ~/nerv-nixos/nixos-kali-workstation/tools/test-system.sh
 
 It must end with **All checks passed** when all groups are installed. With `top10` only, exactly **five** checks fail, because they need other groups: the tool list, `hashcat`, `mimikatz`, `trufflehog` and `mat2`.
 
-**Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off. **Super+A** does what an alert advises, and **Super+Shift+G** turns see-through terminals on or off.
+**Super+F1** shows all keys. **Super+Enter** opens a terminal. **Super+Shift+T** changes the colors, **Super+Shift+C** the clock, and **Super+Shift+L** turns the old-screen lines on or off. **Super+A** shows ways to solve an alarm, **Super+F2** opens the settings, and **Super+Shift+G** turns see-through terminals on or off.
 
 ## 5. Undo
 
@@ -157,6 +157,8 @@ nerv-update
 ```
 
 It downloads the newest NERV (and `kali.nix` and SEELE, if you use them), builds it, and switches only if the build works. It never changes `configuration.nix`.
+
+**Your version is from before 2026-12-29?** Restart once after this update. The volume keys and the new keys need it.
 
 **You see `nerv-update: command not found`?** Your NERV is older than this command. Get it one time from the download:
 

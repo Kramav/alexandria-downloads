@@ -64,6 +64,28 @@ with subtest("key presses are counted, also behind a window"):
     machine.screenshot("wall-key-presses")
     machine.fail("su - nobody -s /bin/sh -c 'cat /run/nerv-keys/count'")
     print(machine.succeed("systemd-analyze security nerv-keys | tail -1"))
+with subtest("the volume keys change the volume and show it"):
+    heard = lambda: machine.succeed(user("wpctl get-volume @DEFAULT_AUDIO_SINK@")).strip()
+    machine.succeed(user("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"))
+    machine.sleep(1); machine.screenshot("volume-before")
+    machine.send_key("volumeup"); wait_state(lambda s: s["level"], "no volume display", 5); time.sleep(0.4); machine.screenshot("volume"); assert heard() == "Volume: 0.55", heard()
+    machine.send_key("volumedown"); machine.sleep(0.3); machine.send_key("audiomute"); machine.sleep(0.8); machine.screenshot("volume-off")
+    assert heard() == "Volume: 0.50 [MUTED]", heard()
+    machine.send_key("audiomute"); machine.sleep(5); machine.screenshot("volume-after")
+    from PIL import Image, ImageChops
+    def moved(a, b):       # share of the right edge that is not the same
+        pics = [Image.open(machine.out_dir / f"{n}.png").convert("L").crop((1500, 495, 1920, 650)) for n in (a, b)]
+        return sum(v > 60 for v in ImageChops.difference(*pics).tobytes()) / (420 * 155)
+    seen, gone = moved("volume-before", "volume"), moved("volume-before", "volume-after"); print(f"VOLUME: {seen:.4f} shown, {gone:.4f} after")
+    assert seen > 0.05 and gone < seen / 3, "the volume display does not come or does not go"
+with subtest("a program that wants the administrator must ask"):
+    machine.send_key("meta_l-ret"); machine.sleep(5)
+    def ask(): machine.send_chars("busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager RestartUnit ss nscd.service replace; echo answer $? > ~/permit\n"); machine.sleep(3)
+    def answer(): machine.wait_until_succeeds("grep -q answer /home/alice/permit", timeout=30); got = machine.succeed("cat /home/alice/permit; rm /home/alice/permit").split()[1]; machine.sleep(1); return got
+    ask(); machine.screenshot("permission"); assert "nscd.service" in wall_state()["permit"]; machine.send_key("esc"); assert answer() == "1", "Esc does not refuse"
+    ask(); machine.send_chars("wrong-word\n"); machine.sleep(5); machine.screenshot("permission-wrong"); machine.fail("test -e /home/alice/permit")
+    machine.send_chars("tokyo3\n"); assert answer() == "0", "the right password does not allow it"
+    machine.send_key("meta_l-shift-q"); machine.sleep(2)
 with subtest("keys work"):
     machine.send_key("print"); machine.sleep(4)
     machine.succeed("ls /home/alice/Pictures/*.png")

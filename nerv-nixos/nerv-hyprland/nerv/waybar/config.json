@@ -4,8 +4,7 @@
   "height": 44,
   "spacing": 0,
   "modules-left": [
-    "hyprland/workspaces",
-    "hyprland/window"
+    "hyprland/workspaces"
   ],
   "modules-center": [
     "clock"
@@ -45,10 +44,6 @@
       ]
     }
   },
-  "hyprland/window": {
-    "max-length": 60,
-    "separate-outputs": true
-  },
   "clock": {
     "format": "{:%H:%M}",
     "tooltip-format": "{:%A %d %B %Y}\n<tt>{calendar}</tt>"
@@ -72,30 +67,30 @@
     "tooltip-format-deactivated": "The screen may sleep"
   },
   "network": {
-    "format-wifi": "\uf1eb",
-    "format-ethernet": "\udb80\ude00",
-    "format-disconnected": "\uf127",
+    "format-wifi": "NET",
+    "format-ethernet": "NET",
+    "format-disconnected": "NO NET",
     "tooltip-format": "{ifname} {ipaddr}",
     "tooltip-format-wifi": "{essid} {signalStrength}%\n{ipaddr}",
     "on-click": "nerv-menu tool nm-connection-editor nm-connection-editor"
   },
   "bluetooth": {
-    "format": "\uf293",
+    "format": "BT",
     "format-disabled": "",
     "format-no-controller": "",
     "on-click": "nerv-menu tool '.*blueman-manager.*' blueman-manager"
   },
   "pulseaudio": {
-    "format": "\uf028 {volume}",
-    "format-muted": "\uf026",
+    "format": "VOL {volume}",
+    "format-muted": "VOL OFF",
     "on-click": "nerv-menu tool org.pulseaudio.pavucontrol pavucontrol",
-    "on-click-right": "swayosd-client --output-volume mute-toggle"
+    "on-click-right": "nerv-level volume mute"
   },
   "battery": {
-    "format": "\udb80\udc79 {capacity}",
-    "format-charging": "\udb80\udc84 {capacity}",
+    "format": "{capacity}%",
+    "format-charging": "+{capacity}%",
     "states": {
-      "warning": 25,
+      "warning": 20,
       "critical": 10
     }
   },

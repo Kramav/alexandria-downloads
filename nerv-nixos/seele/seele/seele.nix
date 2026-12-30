@@ -51,6 +51,13 @@ in
       "seele/shell".source = ./shell;
       "seele/logo.png" = mkIf (cfg.logo != null) { source = logo; };
       # NERV reads every file in this folder. Without NERV, nobody does.
+      "nerv-add/seele.json".text = builtins.toJSON {
+        group = "SEELE"; command = "seele"; nix = "seele."; file = "~/.local/state/seele/settings.json";
+        rows = [
+          { key = "calls"; name = "Calls by itself"; type = "bool"; start = cfg.calls; text = "SEELE may call after you log in or unlock: at most once a day, and only for something new."; }
+          { key = "motion"; name = "Motion"; type = "bool"; start = cfg.motion; text = "No: every call stands on the screen at once."; }
+        ];
+      };
       "nerv-add/seele.lua" = mkIf (cfg.key != null) {
         text = ''
           hl.bind(${builtins.toJSON cfg.key}, hl.dsp.exec_cmd("seele call"),
@@ -59,7 +66,7 @@ in
         '';
       };
     };
-    fonts.packages = [ pkgs.barlow pkgs.noto-fonts-cjk-serif archivo ];
+    fonts.packages = [ pkgs.barlow pkgs.ibm-plex pkgs.noto-fonts-cjk-serif archivo ];
     systemd.user.services = {
       seele-login = {
         description = "SEELE: set the timer for the next appointment";

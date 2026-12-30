@@ -34,8 +34,15 @@ def session_locked():
     return "true" in machine.succeed(user("hyprctl -j locked"))
 
 def login_ready():
+    """The page must be on the screen: keys that come before it reach nobody."""
+    from PIL import Image
     machine.wait_until_succeeds("journalctl -b -t nerv-login | grep -q 'Configuration Loaded'", timeout=90)
-    machine.sleep(6)
+    start, lit = time.time(), 0
+    while lit < 4000:
+        assert time.time() - start < 60, "the login page does not appear"
+        machine.sleep(1); machine.screenshot("login-now")
+        lit = sum(v > 90 for v in Image.open(machine.out_dir / "login-now.png").convert("L").tobytes())
+    print(f"LOGIN PAGE: on the screen after {time.time() - start:.1f} s, {lit} light points"); machine.sleep(2)
 
 def loads_well():
     """A mistake in a QML file: show it now, not after 90 seconds."""
@@ -53,6 +60,8 @@ def desktop_ready():
 def sign_in():
     login_ready()
     machine.send_chars(SECRET + "\n")
+    machine.sleep(3); machine.screenshot("login-now")
+    machine.wait_until_succeeds("journalctl -b -t nerv-login | grep -q create_session", timeout=15)      # else keys got lost
     desktop_ready()
 
 def going_down(verb):

@@ -9,8 +9,8 @@ active_border_color @line@
 inactive_border_color @dim@
 active_tab_background @line@
 active_tab_foreground @bg@
-inactive_tab_background @bg@
-inactive_tab_foreground @line@
+inactive_tab_background @dim@
+inactive_tab_foreground @ink@
 color0 @t0@
 color1 @t1@
 color2 @t2@
@@ -27,3 +27,4 @@ color12 @t12@
 color13 @t13@
 color14 @t14@
 color15 @t15@
+tab_bar_background @line@

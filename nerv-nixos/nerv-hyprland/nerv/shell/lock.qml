@@ -45,10 +45,9 @@ ShellRoot {
             Auth {
                 id: page
                 anchors.fill: parent
-                title: mode === "yes" && settled ? "UNLOCKED" : "LOCKED"
                 who: Quickshell.env("USER") || "user"
-                hint: "Enter: check     Esc: clear"
-                mode: trial.mode; note: root.note; tries: trial.tries; reel: trial.reel; need: trial.need; verdict: trial.verdict; whole: trial.whole; pace: trial.pace; order: trial.order
+                hints: ["ENTER  check     ESC  clear"]
+                mode: trial.mode; note: root.note; tries: trial.tries; past: trial.past; took: trial.took; reel: trial.reel; scene: trial.scene; need: trial.need; verdict: trial.verdict; whole: trial.whole; pace: trial.pace
                 onModeChanged: root.shown = mode
                 Component.onCompleted: root.shown = mode
                 onCapsChanged: root.caps = caps
@@ -66,5 +65,5 @@ ShellRoot {
             }
         }
     }
-    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: trial.mode, shown: root.shown, tries: trial.tries, need: trial.need, whole: trial.whole, order: trial.order, reel: trial.reel, look: Look.look, clock: Look.clock, caps: root.caps, layout: root.layout }) } }
+    IpcHandler { target: "lock"; function state(): string { return JSON.stringify({ secure: lock.secure, mode: trial.mode, shown: root.shown, tries: trial.tries, need: trial.need, whole: trial.whole, verdict: trial.verdict, scene: trial.scene, reel: trial.reel, look: Look.look, clock: Look.clock, caps: root.caps, layout: root.layout }) } }
 }

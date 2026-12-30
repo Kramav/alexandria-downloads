@@ -1,10 +1,10 @@
 # NERV Command Center desktop for NixOS and Hyprland (build guide)
 
-> **Takeaway:** copy one folder, [nerv/](nerv/), next to your NixOS configuration, add **two lines**, and rebuild. You get a complete Hyprland desktop in the style of the NERV control room from *Neon Genesis Evangelion*: a wall of live status shapes and **codes**, see-through terminals in front of it, a matching start-up, login and lock screen, alerts, and a **MAGI vote before power off** that shows every megabyte still being written. **Super+Shift+T** changes the look, **Super+Shift+C** changes the clock and **Super+Shift+L** switches the old-screen lines, while it runs, with **no rebuild**.
+> **Takeaway:** copy one folder, [nerv/](nerv/), next to your NixOS configuration, add **two lines**, and rebuild. You get a complete Hyprland desktop in the style of the NERV control room from *Neon Genesis Evangelion*: a dark wall that says what your computer does now, three **MAGI** that talk about it, see-through terminals in front of it, a matching boot menu, start-up, login and lock screen, large alarms with a list of ways to **solve** them, and a **MAGI vote before power off** that shows every megabyte still being written. **Super+Shift+T** changes the look, **Super+Shift+C** changes the clock and **Super+Shift+L** switches the old-screen lines, while it runs, with **no rebuild**.
 
 > **Scope.** NixOS **26.11**, **x86_64**. It works alone or beside [kali.nix](../nixos-kali-workstation/README.md). Installing NixOS itself is in nixos-hyprland-rice-guide.md (not in this download). The design decisions are in PLAN.md (not in this download).
 
-> **Sourcing note (as of 2026-12-27).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **On a real computer:** one user runs it on a laptop (2026-12-27), without measurements. **Still not tested by us:** speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
+> **Sourcing note (as of 2026-12-29).** **Built and run:** everything in [nerv/](nerv/) was built from NixOS 26.11 (commit `a70507a`) and tested in virtual machines; §7 lists the results. **On a real computer:** one user runs the version of 2026-12-28 on a laptop, without measurements. **Still not tested by us:** speed on a real graphics card, NVIDIA cards, laptop battery and brightness, Bluetooth, and sleep. A second screen was tested only as a virtual one. All pictures here come from the test machines. Ideas came from the projects in §12; all drawings are our own. Details: [verification-log.md](verification-log.md).
 
 ![The wall in Command orange](pictures/wall-orange.png)
 
@@ -27,19 +27,19 @@
 
 In *Neon Genesis Evangelion* (1995), the NERV headquarters runs on three computers named MELCHIOR, BALTHASAR and CASPER. Together they are the **MAGI**, and they vote on every large decision. Their screens use few words: black glass, orange lines, six-sided cells, and one red wall when something is wrong.
 
-This desktop uses that language for your own computer. **Color and pattern come first, words second, numbers last.**
+This desktop uses that language for your own computer. The wall is a dark instrument panel. Lists and bars grow from the left edge, the MAGI stand on the right, and urgent things lie at the bottom.
 
-| State   | Command orange   | Amber screen       | Meaning    |
-|---------|------------------|--------------------|------------|
-| Resting | dim outline      | dim outline        | not in use |
-| Working | filled orange    | filled amber       | normal use |
-| Good    | green, thin fill | bright, thin fill  | healthy    |
-| High    | yellow stripes   | amber stripes      | look soon  |
-| Fault   | red with a cross | white with a cross | act now    |
+| Color  | Meaning                            |
+|--------|------------------------------------|
+| Orange | lines, titles and bars             |
+| Green  | calm: the MAGI, and the task code  |
+| Yellow | a warning: look when you have time |
+| Red    | an alarm: act now                  |
+| Hollow | an old number: its source is quiet |
 
-Each state has its own pattern as well as its own color. The one-color amber look and color-blind readers lose nothing.
+In the amber look, calm things are amber and warnings are bright. Alarms are red in both looks. A word or a number always stands beside the color, so the colors are never the only sign.
 
-**Every shape and every number is a real reading.** The color of each MAGI block is its load: **green** is calm, **yellow** with a striped edge is a warning, **red** means that this part is at its limit. BALTHASAR is memory, CASPER is graphics and MELCHIOR is the processor. If no graphics reading exists, CASPER shows disk work instead, and its word changes from 描画 (graphics) to 記録 (recording). Section 9 explains each code.
+**Every shape and every number is a real reading.** Bars, cells and rings are drawn from the same numbers that you read beside them. When a reading does not exist on your computer, its row is missing; it is never invented. Section 9 explains each part.
 
 ## 2. Difficulty · time · cost
 
@@ -87,7 +87,7 @@ The login screen accepts only known words from that copy. A damaged file gives t
 
 **The power vote is a real check, not a picture.** `nerv-vote` asks three questions before power off, restart and sleep. Section 9 lists them. If the wall is not running, `nerv-power` acts directly, so a broken drawing can never keep the computer on.
 
-**The wall draws only when something changed.** That is five times a second for the graph in view, two times a second behind a see-through terminal, and once a second on battery or while a block is red. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **40%** of one core in view, **23%** behind a see-through terminal, **4%** behind a full-screen window. That machine has no graphics card, so the processor draws everything; a real computer needs less.
+**The wall draws only when something changed.** It reads the computer once a second and draws the parts that moved. Behind a full-screen window, or with see-through terminals switched off, it stops. Processor use in the test machine: **about 20% of one core** in view, 10 to 16% behind a see-through terminal, and 3% behind a full screen. That machine has no graphics card, so the processor draws everything; a real computer needs less.
 
 ## 6. Build
 
@@ -156,14 +156,16 @@ nerv = {
   dim = 50;               # how dark a see-through terminal is, 0 to 100
   behind = 85;            # brightness of the wall behind windows, 0 to 100
   typing = 50;            # the same while you type
-  keyPresses = true;      # the typing history on the wall; see section 8
+  keyPresses = true;      # the wall steps back while you type; see section 8
   lockAfter = 10;         # minutes
   startupTheme = true;    # the animated start-up picture
   bootTheme = false;      # section 6.3
   colors.orange = { };    # your own colors; see section 9
   # logo = ./my-logo.svg;   # your own picture; see section 9
-  alarms = { battery = 10; disk = 95; heat = 95; };                # red alarm; null = never
-  warnings = { battery = 20; disk = 90; heat = 85; };              # yellow; null = never
+  heat.yellow = 85;  heat.red = 95;  heat.after = 30;     # degrees and seconds
+  battery.yellow = 20;  battery.red = 10;                 # percent left
+  disk.yellow = 90;  disk.red = 95;                       # percent used; null = never
+  # all limits and times, with what they do: nerv-ctl list
   # alarms.services, alarms.network, alarms.git and warnings.firewall are on
   # (all four are yellow); false = never
   limits.memory = [ 75 90 ];      # yellow and red of a MAGI block, in percent
@@ -173,7 +175,7 @@ nerv = {
 };
 ```
 
-`look`, `frame`, `clock`, `script`, `lines`, `motion`, `sound`, `glass`, `dim`, `behind` and `typing` are only **starting values**, used at your first login. After that, `nerv-ctl` and its four keys decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`.
+`look`, `frame`, `clock`, `script`, `lines`, `motion`, `sound`, `glass`, `dim`, `behind` and `typing` are only **starting values**, used at your first login. After that, `nerv-ctl` and the settings page (**Super+F2**) decide, also after a rebuild. To take new values from `nerv.nix`, run `nerv-ctl reset`. The same holds for the limits and times. Older names such as `nerv.alarms.heat` still work.
 
 The keyboard layout comes from `services.xserver.xkb.layout`, the usual NixOS setting.
 
@@ -220,6 +222,7 @@ It downloads the newest files, builds them in a copy, and switches only if the b
 - `nerv-update --check` only tells you whether there is something new.
 - **Your configuration is not in `/etc/nixos`?** Write its folder in front: `NERV_CONFIG=~/my-config nerv-update`
 - The boot menu, start-up picture and login screen change at the next restart.
+- **You come from a version before 2026-12-29? Restart once after this update.** The new wall comes at once, but the volume keys and the new keys (such as **Super+F2**) need the restart. Later updates bring new keys at once.
 
 **Your NERV is older than this command** (you see `nerv-update: command not found`)? Get it one time from the download. After that, `nerv-update` is enough:
 
@@ -243,50 +246,52 @@ It takes less than a minute and changes the look a few times. The last line must
 - **"MAGI are red at 90%" fails:** the colors no longer say what the load is.
 - **"no color in shell, hypr or waybar" fails:** someone wrote a color outside the two theme files.
 
-Then do five tests by hand:
+Then do six tests by hand:
 
 1. **Lock.** Press **Super+L** and type a wrong password. After about 4 seconds it must say ACCESS DENIED and stay locked. Type a wrong password again: now the debate must take 2 seconds longer, and MELCHIOR must read out TRY 1.
-2. **Fault.** Run `sudo systemd-run --unit=demo-fault false`. Within about 12 seconds, the SERVICES part of the wall lights up in one yellow frame that says 1 FAILED. Behind a window, a yellow row appears at the bottom. **Super+A** opens the log of that service. Clear it with `sudo systemctl reset-failed`.
+2. **Fault.** Run `sudo systemd-run --unit=demo-fault false`. Within about 12 seconds, the wall and the bar name DEMO-FAULT in yellow. Behind a window, a yellow row stands at the bottom for 15 seconds. **Super+A** opens the log of that service. Clear it with `sudo systemctl reset-failed`.
 3. **Text login.** Log out and press **F3** on the login screen. The plain login must appear.
 4. **Vote.** Run `systemd-inhibit --what=shutdown --who="Demo" sleep 60` in a terminal. Then choose *Power off* in the power menu (**Super+Escape**). CASPER must refuse with "DEMO ASKS TO WAIT". Press **Esc**.
 5. **Writes.** Copy a large file to a slow USB stick and choose *Power off* at once. The MB left must go down to 0, and then the screen must say that the stick is safe to remove.
+6. **Settings.** Press **Super+F2** and change *Alarm after* with the right arrow key. In a terminal, `nerv-ctl heat.after` must give the same number. **Backspace** sets it back.
 
 **What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts thirteen virtual machines and drives them with real key presses:
 
-- **desktop:** login, all **133** script checks, both looks, both clocks, old-screen lines, the key press count, keys, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
-- **codes:** each number on the wall compared with the system; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; alerts while the screen is shared; the bar beside the wall; see-through terminals; no counting while locked.
+- **desktop:** login, all **144** script checks, both looks, both clocks, old-screen lines, keys, the volume display, a permission question refused and allowed, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
+- **codes:** each number on the wall compared with the system; the MAGI talk about a large new program; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; alerts while the screen is shared; the bar beside the wall; see-through terminals; no counting while locked.
 - **vote:** each of the three objections, Esc and Enter, quick presses that must not break a refusal, 200 MB to a slow USB drive with the numbers compared with the kernel, the complete file after the restart, a drive that does not answer, and power off without the wall.
-- **alarms:** four alarms at once: the ring in both directions, Return in the first five seconds and after them, the order of the rows, an ignored alarm, solved problems, an alarm without an answer, a warning that becomes an alarm, and a wall that stops in the middle of an alarm.
+- **alarms:** four alarms at once: the ring in both directions, large and small, Return in the first five seconds and after them, a window that never moves under an alarm, the order of the rows, an alarm that gets worse and comes a second time, the reminder, the list of ways to solve it, an ignored alarm, heat that must last 30 seconds, a change in the settings, and a wall that stops in the middle of an alarm.
 - **faults:** real failures: Linux kills a program for lack of memory, a planted file system error and a planted log line of the graphics chip. Then the rules for a wild and a growing program, with invented numbers.
 - **guard:** a German keyboard at login and lock, Caps Lock, one warning for one fault, lock refuses and accepts, the debate gets longer with each wrong try, a planted fault in the drawing does not keep the person out, `motion off` skips the wait, a killed lock stays shut, choices survive a restart.
 - **boot** and **uefi:** the boot menu on old and new computers, the start-up picture, and the disk password.
 - **fallback** and **f3:** the text login appears when the login file is damaged, and on F3 after a log out.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
-- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **133** checks pass there too.
+- **together:** the desktop beside `kali.nix` with the tool group `top10`. All **144** checks pass there too.
 
 Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the thirteen.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 
-![One failed service gives one warning](pictures/alarm.png)
+![One failed service gives one warning](pictures/warning.png)
 
 ## 8. Safety
 
 - **Do not lose your way in.** Know your boot menu's older entries before you restart. A text console is on **Ctrl+Alt+F2**.
 - **Changing the boot loader can leave a computer that does not start.** That is why `bootTheme` is off. Do §6.3 only with a USB stick that you have tested.
-- **Flashing light.** The alarm and a red MAGI block fade slowly, one time every two seconds, far below three flashes a second. `nerv-ctl motion off` stops all motion on the wall, login, lock and alarm.
-- **The wall counts your key presses.** It shows how fast you typed in the last 60 seconds, so someone who sees the wall can see **when** you typed. It never knows **which** key. A normal program may not read the keyboard, and that stays so: only the small service `nerv-keys` may. It has no network and no access to your files, and it gives the desktop one number, at most five times a second. **While the screen is locked it does not count,** so your password leaves no trace. To remove the service and the PILOT line, set `nerv.keyPresses = false;` and rebuild.
+- **Flashing light.** The red of an alarm fades slowly, far below three flashes a second. `nerv-ctl motion off` stops all motion on the wall, login, lock and alarm.
+- **The wall knows how fast you type.** It steps back while you type, so someone who sees the wall can see **that** you type. It never knows **which** key. A normal program may not read the keyboard, and that stays so: only the small service `nerv-keys` may. It has no network and no access to your files, and it gives the desktop one number, at most five times a second. **While the screen is locked it does not count,** so your password leaves no trace. To remove the service, set `nerv.keyPresses = false;` and rebuild.
 - **The wall shows program names.** Someone who sees your screen can read which program you use. It never shows window titles, file names or what you typed behind a program name.
 - **"Safe to remove" has one limit.** It means that Linux wrote everything and let go of the drive. Some drives keep data in their own memory for a moment longer; no program can see that. Wait until the light of the drive is still.
 - **"Power off anyway" does what it says.** The refusing program is stopped. The owner of the desktop (`nerv.user`) gets no extra password question after that.
-- **Super+A can close a program.** It does so only for "too hot" and "cores jammed", and the banner names the program first. A program with a window is asked to close, so it can offer to save.
+- **"Solve" can close a program or empty the trash.** It never does so by itself: you see the exact command first, and only **Enter** runs it. A program with a window is asked to close, so it can offer to save.
 - **A lock screen is not disk encryption.** Someone who takes the computer can read an unencrypted disk. The start-up picture has a field for the disk password, so encryption fits the look.
+- **The MAGI never decide about your password.** The system has its answer before the first vote shows. A MAGI that disagrees is only a scene.
 
 ## 9. Everyday use
 
 ![The shortcut sheet](pictures/key-sheet.png)
 
-**Super+F1** shows all shortcuts. The most useful:
+**Super+F1** shows all shortcuts, and **Super+F2** all limits and times. The most useful:
 
 | Key               | What it does             |
 |-------------------|--------------------------|
@@ -299,7 +304,8 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 | Super+Shift+S     | picture of an area       |
 | Super+L           | lock                     |
 | Super+Escape      | power menu               |
-| Super+A           | do what an alarm advises |
+| Super+F2          | settings                 |
+| Super+A           | solve an alarm           |
 | Return            | minimize a large alarm   |
 | Super+I           | ignore, or hide a row    |
 | Super+Tab         | next alarm               |
@@ -312,9 +318,7 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 
 ![Amber screen with status cells](pictures/wall-amber-cells.png)
 
-**Old-screen lines** are the thin dark lines and dark corners of the amber look. `auto` shows them only there. **Super+Shift+L** turns them on or off in either look, and your choice then counts for both. `nerv-ctl lines auto` goes back.
-
-![Orange look with old-screen lines](pictures/wall-orange-lines.png)
+**Old-screen lines** are the thin dark lines of the amber look. `auto` shows them only there. **Super+Shift+L** turns them on or off in either look, and your choice then counts for both. `nerv-ctl lines auto` goes back.
 
 **The command behind the keys:**
 
@@ -331,6 +335,8 @@ nerv-ctl behind 85         # brightness of the wall behind windows, 0 to 100
 nerv-ctl typing 50         # the same while you type
 nerv-ctl motion off        # no animation, and no debate at login and lock
 nerv-ctl sound on
+nerv-ctl list               # all limits and times, with their names
+nerv-ctl heat.after 45      # one of them; "start" goes back to nerv.nix
 nerv-ctl reset
 ```
 
@@ -342,7 +348,9 @@ Try `dim` and `behind` until you like them; the change is instant. To keep your 
 
 ![A terminal over the wall](pictures/terminal.png)
 
-**The MAGI:**
+**Top left: the programs** that use the most memory, with their memory and the processor cores that they keep busy. The bars grow from the left edge; the line beside the names is all of your memory. The last line can be a program that uses little memory but the most processor time.
+
+**Right: the MAGI.** Each block fills with cells, and its number stands under its word:
 
 | Block         | Japanese | Chinese | Meaning   |
 |---------------|----------|---------|-----------|
@@ -351,9 +359,21 @@ Try `dim` and `behind` until you like them; the change is instant. To keep your 
 | CASPER · 3    | 記録     | 记录    | disk work |
 | MELCHIOR · 1  | 演算     | 运算    | processor |
 
-**Yellow starts at 75%, red at 90%.** A block changes only after three readings in a row, about ten seconds. So a short, hard task does not color the wall. A yellow block also has a striped edge. In the amber look, dark is calm, stripes are a warning, and white is at its limit.
+If no graphics reading exists, CASPER shows disk work.
 
-![MELCHIOR gives a warning](pictures/wall-warning.png)
+**The MAGI talk when something real happens:** a program starts or stops, a large file is written, a build runs. The block that knows the fact lights its frame and says it, for example TAKES 1.4 GB, and a line goes to the program in the list. A fact that Linux does not give is left out. After the talk, the wall is quiet again.
+
+![The MAGI talk about a new program](pictures/talk.png)
+
+**Bottom left: the machine.** Battery with the time left, disks, heat and fan. Each bar has **two small marks: yellow and red**. They are the limits of the warning and of the alarm. Beside this group stands what is wrong, and only then: a failed service, FIREWALL OFF, SYSTEM 34 DAYS (time for an update) or RESTART NEEDED.
+
+**Middle left: the task code** is the program that your computer works on now. CODE is its process number, the same as in `ps` and `btop`. Then come its name, its memory, USER or ROOT, and its PRIORITY (20 is normal, a smaller number goes first). In a terminal, it is the program inside. When the terminal only waits for you, it is the busiest other program.
+
+**Top right:** the time, the name of your computer and the network. The bars beside it are the network traffic.
+
+**A block turns yellow at 75% and red at 90%,** after three readings in a row, about ten seconds. So a short, hard task does not color the wall.
+
+![A wall with many warnings](pictures/warnings.png)
 
 **Red also comes when programs must wait,** at any percentage. "Wait" is the share of the last ten seconds in which at least one program stood in line:
 
@@ -363,7 +383,9 @@ Try `dim` and `behind` until you like them; the change is instant. To keep your 
 
 A red block alone opens no large alarm. A computer that works hard is not broken. Each of these numbers is a setting (`nerv.limits`).
 
-**Failure states.** When one of the three really fails, its block shows how, and its word changes:
+**Old numbers say so.** When a reading stops, its number and bar turn hollow after 5 seconds, and the age counts up: `47 °C   7 S OLD`. After 60 seconds, two lines stand in its place. When all readings stop, NO DATA stands under the clock and in the bar.
+
+**Failure states.** When one of the three really fails, its cells show how, and its word changes:
 
 | Word | Chinese | Block     | What happened                                 |
 |------|---------|-----------|-----------------------------------------------|
@@ -374,92 +396,77 @@ A red block alone opens no large alarm. A computer that works hard is not broken
 | 過熱 | 过热    | MELCHIOR  | the processor is too hot                      |
 | 暴走 | 失控    | MELCHIOR  | an unused program takes a core for 10 minutes |
 
-"Growth" is a guess from ten minutes of readings: the memory of one program rose all the time, and at this speed the memory is full in less than 30 minutes. The memory, drive and chip failures are events that Linux itself reports. **Super+A** shows the report. After you close that window, the block is calm until it happens again.
+"Growth" is a guess from ten minutes of readings: the memory of one program rose all the time, and at this speed the memory is full in less than 30 minutes. The memory, drive and chip failures are events that Linux itself reports.
 
-![Memory ran out](pictures/failure.png)
+**The bar** shows three small cells for the same three blocks, the numbers `DISK`, `MEM` and `CPU`, and **the name of everything that is wrong**, red first. `+2` means that two more have no room. While a program uses the microphone or the camera, the bar names it. The line under the bar takes the worst color.
 
-A failure state moves in 15 pictures a second for one minute, then in 4. While a block is red, the wall draws once a second and does not breathe. Your programs need the processor more.
+**Behind a see-through terminal** the whole wall stays, only darker. Does it disturb your reading? Run `nerv-ctl behind 50`, or a higher `nerv-ctl dim`. **The wall steps back while you type** (brightness **50**) and returns to **85** about one and a half seconds after the last key. To keep it steady, set `typing` as high as `behind`: `nerv-ctl typing 85`.
 
-**The three small cells in the bar** are the same three blocks, from left to right CASPER, BALTHASAR and MELCHIOR. A full cell is busy. Point at them to read the numbers, and how many services failed.
+**The settings page, Super+F2,** lists all limits and times. The arrow keys choose and change, and a change works at once. Below the list you read the same change as a command, as a line for `nerv.nix`, and the file that it writes. **Backspace** goes back to the start value.
 
-**Behind a see-through terminal** the whole wall stays, with every name and number, only darker. The code moves beside BALTHASAR, away from the first lines of the terminal. Does the wall disturb your reading? Run `nerv-ctl behind 50`, or a higher `nerv-ctl dim`.
+![The settings page](pictures/settings.png)
 
-**The wall steps back while you type** (brightness **50**) and returns to **85** about one and a half seconds after the last key. It needs the key counter (`keyPresses`). To keep it steady, set `typing` as high as `behind`: `nerv-ctl typing 85`.
+### 9.2 Lock, warnings and alarms
 
-**The task code, top left,** is the program that your computer works on now. That is the window in use; in a terminal, it is the program inside. When the terminal only waits for you, the wall shows the **busiest other program**, with the word 背景 (background) in the box, because the terminal already shows its own code. Parts of this desktop do not count. A program that takes more than **40%** of the whole processor for **6 seconds** comes first, until it stays below that for 4 seconds.
+**A terminal** shows its process number, shell, terminal line (`PTS/3`), USER or ROOT, and priority. New splits and tabs in the same window stay clean.
 
-- **CODE:** the process number. `ps` and `btop` show the same number.
-- **FILE:** the program name. **EXTENSION:** the memory that it uses, without shared parts.
-- **EX_MODE:** USER, or ROOT if the program runs as administrator.
-- **PRIORITY:** its place in the queue for the processor. **20** is normal, a smaller number goes first.
-- **The box:** 待機中 (waiting), 稼働中 (at work, above 40%) or 限界 (at the limit, above 80%). Its color shows only **this program's own** share of the processor.
-
-**The graph** shows the last 60 seconds. **PILOT** is your typing; full height is **ten keys a second**. **UNIT** is processor use, 0 to 100%. It looks like a control-room plot, but it proves no link between the two. **SYNC** is 100 minus the share of time in which some program had to wait for the processor (the kernel calls this "pressure"). Near 100, your machine keeps up with you.
-
-**The rest:**
-
-- **Cores:** one cell per processor thread. Above 32 threads, one cell stands for two.
-- **Services:** network, message bus, permissions, login, system log, clock, Bluetooth. The eighth cell is everything else. A failed service shows its name beside the title.
-- **Shield:** firewall on · system less than 30 days old · Tor running. **FIREWALL OFF** stands beside the title only when it is off.
-- **Disks:** a name appears only above 90%.
-- **Heat and fan:** the last 60 seconds. Heat turns yellow above **85 °C** and red above **95 °C**. The fan is a share of its top speed. If the sensor does not say its top speed, the fastest speed seen so far counts as the top. No fan sensor: only heat shows. No heat sensor: neither shows.
-- **The name above the clock** is the name of your computer (`networking.hostName`).
-
-### 9.2 Codes on the other screens
-
-**A new terminal window** shows its shell: process number, name, terminal line (`PTS/3`), USER or ROOT, and priority. New splits and tabs in the same window stay clean.
-
-**Login and lock** use the known numbers of the web: **423** Locked, **401** Unauthorized, **200** OK. While the system checks, there is no number. EXTENSION counts wrong tries. PRIORITY is the level of the system log: 6 is information, 4 is a warning.
+**Login and lock** stand where the wall stands, so nothing jumps when you unlock. Below the password field is the language of your keyboard. When Caps Lock is on, **CAPS LOCK IS ON** takes its place.
 
 ![The MAGI deliberate after one wrong password](pictures/lock-debate.png)
 
-**The MAGI deliberate before they answer.** They sleep until your first letter. After Enter, they read out facts in turn, and the block that speaks glows. Each line answers the line before it: "ANY WRONG TRIES?", then "WRONG TRIES: 0". Then the three answer **one after the other**, green or red. All three give the one real answer.
+**The MAGI deliberate before they answer.** They sleep until your first letter. After Enter, they read out real facts, and the three then vote **one after the other**.
 
 - **Length, from Enter to the desktop:** **4.5 seconds** if you locked by hand. If the screen locked by itself: **2.5 seconds** in the first 5 minutes, **4.5 seconds** in the first hour, then **7.5 seconds**. The login takes 7.5 seconds.
-- **Each wrong password adds 2 seconds** until the debate is 12 seconds long. A right password sets the count back to zero.
-- **The order follows from the facts.** Normally CASPER (who is here?) answers first, then BALTHASAR (what happened before?), then MELCHIOR (is the password right?). After a wrong try, BALTHASAR doubts and answers last. After a new USB device, CASPER doubts and answers last. A refusal starts with MELCHIOR. A doubt never changes the answer.
-- **The extra time has content:** the MAGI read out each earlier wrong try, with its time and how long ago it was. If you see tries that you did not make, somebody else typed at your computer.
-- **Nothing gives the answer away** before the first vote. After a refusal, you can type again at once.
+- **Each wrong password adds 2 seconds** until the debate is 12 seconds long. A right password sets the count back to zero. Another person at the login does not.
+- **Sometimes they disagree.** One of the three votes against the other two. Then the two convince the one, or MELCHIOR alone convinces the two. This adds about 5 seconds. It happens when a fact gives doubt, such as a new USB device, and else about **1 time in 6** with a right password and **1 time in 4** with a wrong one. Not after an absence of less than 5 minutes. All three numbers are on the settings page.
+- **A vote never opens the lock.** The system checked your password before the first vote shows. A wrong password always ends in ACCESS DENIED.
+- **The extra time has content:** the MAGI read out each earlier wrong try, with its time. If you see tries that you did not make, somebody else typed at your computer.
 - **No patience today?** `nerv-ctl motion off` answers at once.
-- **Below the password field** stands the language of your keyboard. When Caps Lock is on, **CAPS LOCK IS ON** takes its place.
 
-**Warnings are yellow. Alarms are red,** in both looks.
+![BALTHASAR remembers two wrong tries and disagrees; MELCHIOR and CASPER say yes](pictures/lock-doubt.png)
 
-**A warning** changes nothing in your work. The thing itself lights up on the wall, and a small tag beside it shows one value. Each tag has its own place, so two warnings never compete for space. The rest of the wall steps back to **65%**. When windows cover the wall, the warning is a yellow row (注意, attention) at the bottom, and your windows get a little shorter for it. Only the two newest have a row; the first one counts the others ("AND 3 MORE").
+**Warnings are yellow. Alarms are red,** in both looks. Nothing here ever moves the wall or a window: warnings and alarms lie **on top**.
 
-![Every warning at once](pictures/warnings.png)
+**A warning** lights up on the wall and in the bar. When windows cover the wall, a yellow row (注意, attention) lies at the bottom for **15 seconds**. Only the two newest have a row; the first one counts the others ("AND 3 MORE"). The bar keeps the name until the problem is solved.
 
-**An alarm** is one large banner (警報, alarm) in the middle of the screen. You have three answers:
+**An alarm** (警報, alarm) is large for **6 seconds**, with a picture that is drawn from the real numbers. Then it lies as a band over the bottom of the screen. You have three answers:
 
-1. **Super+A** does what the banner advises, and minimizes it.
-2. **Return** minimizes it. The alarm becomes a red row at the bottom, the newest lowest. This also happens by itself after **15 seconds**.
-3. **Super+I** ignores it. The alarm flies off the screen, but the wall stays red until the problem is solved.
+1. **Super+A** opens **Solve**: up to four ways out, what each one gives, and the exact command. The arrow keys choose, **Enter** runs it, and **Esc** goes back. Nothing runs without Enter.
+2. **Return** minimizes the alarm. It becomes a red row at the bottom. This also happens by itself after **15 seconds**.
+3. **Super+I** ignores it. The alarm leaves the screen, but the wall stays red until the problem is solved.
 
-**In the first five seconds of an alarm, Return still belongs to your program,** so an alarm never swallows a line that you type. The button counts down. After that, Return belongs to the alarm until you answer.
+![A full disk](pictures/alarm.png)
 
-**Several alarms** stand in a ring, one on the screen at a time. The next one looks around the right corner. **Super+Tab** goes to it, **Super+Shift+Tab** goes back, and the ring has no end. A click on a red row makes it large again. With no large alarm on the screen, Super+A and Super+I work on the newest row.
+![Ways to solve it](pictures/solve.png)
 
-![Four alarms in a ring](pictures/alarm-ring.png)
+**In the first five seconds of an alarm, Return still belongs to your program,** so an alarm never swallows a line that you type. The button counts down.
 
-| Problem         | Color           | CODE                         | Super+A                    |
-|-----------------|-----------------|------------------------------|----------------------------|
-| No network      | yellow          | 101, "network unreachable"   | opens the network menu     |
-| Service failed  | yellow          | its real exit code or signal | opens its log              |
-| Git failed      | yellow, 10 s    | its real exit code           | no advice                  |
-| Firewall off    | yellow          | none                         | no advice                  |
-| Too hot         | yellow, red     | degrees Celsius              | closes the cause, if clear |
-| Battery low     | yellow, red     | percent left                 | no key: connect power      |
-| Disk full       | yellow, red     | percent used                 | lists the largest files    |
-| Cores jammed    | red             | programs in line per core    | closes the cause, if clear |
-| A failure state | red, or yellow  | how often it happened        | shows the report           |
+**An alarm that you minimized speaks again.** If the problem gets worse, the alarm comes back large and says SECOND TIME, once at each step: a disk at 97 and 99%, a battery at 7, 5 and 3%. If it only stays, the row grows to a band for 5 seconds, after 10 minutes and then every 30 minutes. An ignored alarm comes back only when the problem gets worse.
 
-**Cores jammed** means that for one minute at least four programs stood in line for each core. Every alarm that you answered stays in the list of messages.
+**Several alarms** stand in a ring, the most urgent first: battery, heat and damaged data, then cores and memory, then graphics and disk. **Super+Tab** goes to the next one, **Super+Shift+Tab** goes back. A click on a red row makes it large again.
 
-**203** means that a service could not be started, often because the file is missing. **128** is every fatal error of Git. PRIORITY is again the level of the system log: 2 critical, 3 error, 4 warning. Nothing happens without that key.
+![Several alarms in a ring](pictures/alarm-ring.png)
+
+| Problem         | Color          | Its number                    | Super+A                  |
+|-----------------|----------------|-------------------------------|--------------------------|
+| No network      | yellow         | 101, "network unreachable"    | opens the network menu   |
+| Service failed  | yellow         | its real exit code or signal  | opens its log            |
+| Git failed      | yellow, 10 s   | its real exit code            | no advice                |
+| Firewall off    | yellow         | none                          | no advice                |
+| Too hot         | yellow, red    | degrees Celsius               | Solve                    |
+| Battery low     | yellow, red    | percent left                  | Solve                    |
+| Disk full       | yellow, red    | percent used                  | Solve                    |
+| Cores jammed    | red            | programs in line per core     | Solve                    |
+| A failure state | red, or yellow | how often it happened         | Solve, or the report     |
+
+- **Too hot** needs **30 seconds** above 95 °C without a break, or a chip that slows itself down. One short peak is no alarm; the row counts `3 OF 30 S`. The alarm ends after 60 seconds at 90 °C or less.
+- **Cores jammed** means that for one minute at least four programs stood in line for each core.
+- **203** means that a service could not be started, often because the file is missing. **128** is every fatal error of Git.
+- Every alarm that you answered stays in the list of messages.
 
 **While you share or record the screen,** yellow rows wait until you stop, because they name services and programs. An alarm still comes at once, but it names no program. This sees every program that takes the picture through PipeWire, as browsers and OBS do. A tool that copies the screen in another way is not seen. The wall itself still shows program names.
 
-To switch one off: `nerv.alarms.network = false;`, and the same for `git` and `services`. `nerv.warnings.firewall = false;` does it for the firewall. In `alarms` and `warnings`, `null` switches off `battery`, `disk` and `heat`.
+To switch one off: `nerv.alarms.network = false;`, and the same for `git` and `services`. `nerv.warnings.firewall = false;` does it for the firewall. The limits of battery, disk and heat can be `null`: never.
 
 **Japanese or Chinese.** `nerv-ctl script chinese` changes all large characters at once to simplified Chinese; `japanese` goes back. The boot menu and the start-up picture follow `script` in `configuration.nix` at the next rebuild. Each word is a true label; the sources are in [verification-log.md](verification-log.md).
 
@@ -487,7 +494,7 @@ To switch one off: `nerv.alarms.network = false;`, and the same for `git` and `s
 
 **Small tools have no title bar.** Volume, network, Bluetooth and `btop` open from the bar. **Click the same icon again** to close one, or press **Super+Shift+Q**. **Esc** also closes volume, network and Bluetooth; in `btop`, press **q**.
 
-**Included comforts:** messages (SwayNotificationCenter), volume and brightness display (SwayOSD), clipboard history (`cliphist`), screenshots with drawing (`grimblast`, `satty`), color picker (`hyprpicker`), night light (`hyprsunset`), files with thumbnails and archives (Thunar), USB drives (`udiskie`), network and Bluetooth menus, sound mixer (`pavucontrol`), permission questions (`hyprpolkitagent`), screen arrangement (`nwg-displays`), `btop`, `fastfetch` and Firefox.
+**Included comforts:** messages (SwayNotificationCenter), our own volume and brightness display, our own permission window, clipboard history (`cliphist`), screenshots with drawing (`grimblast`, `satty`), color picker (`hyprpicker`), night light (`hyprsunset`), files with thumbnails and archives (Thunar), USB drives (`udiskie`), network and Bluetooth menus, sound mixer (`pavucontrol`), screen arrangement (`nwg-displays`), `btop`, `fastfetch` and Firefox.
 
 **Your own changes** go in `~/.config/nerv/user.lua`. It is read last, so it wins. For example:
 
@@ -539,9 +546,9 @@ nerv = { enable = true; user = "alice"; colors.orange = { line = "#ff5511"; num 
 
 ## 11. What it unlocks
 
-- **A council that remembers:** the separate module [SEELE](../seele/README.md) adds **Super+S**, a staged call that tells you what happened since you last asked. Any module can add a key like this: NERV reads each file in `/etc/nerv-add/` that ends in `.lua`. A service of a module can also wait for `nerv-unlocked.target`, which starts at each unlock.
+- **A council that remembers:** the separate module [SEELE](../seele/README.md) adds **Super+S**, a staged call that tells you what happened since you last asked. Any module can add a key like this: NERV reads each file in `/etc/nerv-add/` that ends in `.lua`. A file that ends in `.json` adds a group to the settings page. A service of a module can also wait for `nerv-unlocked.target`, which starts at each unlock.
 - **A security workstation with this face:** add [kali.nix](../nixos-kali-workstation/README.md). The Shield cells then show its firewall and Tor.
-- **Your own panels:** each shape is a small file in `nerv/shell/kit/`. Add a reading to `nerv/bin/nerv-sense`, then draw it with `Cluster` or `Cell` in `Wall.qml`.
+- **Your own panels:** each shape is a small file in `nerv/shell/kit/`. Add a reading to `nerv/bin/nerv-sense`, then draw it in `Wall.qml`.
 - **A third look:** add a JSON file in `nerv/themes/`, and its name in `nerv.nix`, `nerv-ctl` and `Look.qml`.
 
 ## 12. Further reading

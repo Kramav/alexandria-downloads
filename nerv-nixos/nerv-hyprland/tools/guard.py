@@ -5,14 +5,15 @@ sign_in()
 with subtest("a failed service gives one yellow warning, no alarm, and it stays until it is solved"):
     machine.execute("systemd-run --unit=demo-fault false")
     s = wait_state(lambda s: s["warnings"] == ["service demo-fault"], "no warning")
-    assert s["alarm"] == "" and not s["red"] and s["tags"]["services"]["value"] == "1", s
+    assert s["alarm"] == "" and not s["red"] and s["signals"] == [["DEMO-FAULT FAILED", "yellow"]], s
     machine.sleep(2); machine.screenshot("warning")
     machine.sleep(12); assert wall_state()["warnings"] == ["service demo-fault"], "the warning left by itself"
     machine.succeed("systemctl reset-failed"); wait_state(lambda s: s["warnings"] == [], "the warning stays")
     machine.succeed(user("swaync-client -C"))
 with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
-    machine.send_key("meta_l-l")
-    lock_ready()
+    machine.send_key("meta_l-l"); start = time.time()
+    while not session_locked(): assert time.time() - start < 7, "the screen locks too late"
+    print(f"LOCKED after {time.time() - start:.1f} s"); lock_ready()
     assert lock_state()["secure"]
     machine.screenshot("lock")
     assert lock_state()["layout"] == "German" and not lock_state()["caps"], lock_state()
@@ -23,10 +24,9 @@ with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
         machine.send_chars("wrong"); start = time.time(); machine.send_chars("\n"); time.sleep(0.8)
         machine.screenshot(f"lock-debate-{n}")
         state = lock_state()
-        assert state["mode"] == "think" and abs(state["need"] - least * 1000) <= 1 and len(state["reel"]) >= 12, state
-        print("REEL", state["order"], state["reel"])
-        assert sum("TRY " in line for who, line in state["reel"]) == n - 1 and any(line == f"WRONG TRIES: {n - 1}" for who, line in state["reel"]), state
-        assert state["order"] == ([1, 0, 2] if n == 1 else [1, 2, 0]), state
+        assert state["mode"] == "think" and abs(state["need"] - least * 1000) <= 1 and len(state["reel"]) >= 6, state
+        print("REEL", state["reel"])
+        assert sum("TRY " in line for who, line in state["reel"]) == n - 1 and any(line == (f"WRONG TRIES: {n - 1}" if n > 1 else "NO WRONG TRIES") for who, line in state["reel"]), state
         if n == 2: machine.sleep(1); machine.screenshot("lock-debate-2-late")
         lock_says("no"); took = time.time() - start
         print(f"LOCK: try {n} took {took:.1f} s, wanted {least}")
@@ -51,20 +51,20 @@ with subtest("lock refuses, thinks longer after each wrong try, and accepts"):
     assert not session_locked()
     machine.screenshot("lock-left")
 with subtest("a lock by itself: short after a short time, long after a long time; a new device brings a doubt"):
-    for name, back, least, order in (("short", 0, 2.5, [1, 0, 2]), ("middle", 1800, 4.5, [1, 0, 2]), ("long", 7200, 7.5, [1, 0, 2])):
+    for name, back, least in (("short", 0, 2.5), ("middle", 1800, 4.5), ("long", 7200, 7.5)):
         # The clock moves instead of the test waiting for hours.
         machine.succeed(user("nerv-lock away")); lock_ready()
         if back: machine.succeed(f"date -s '+{back} seconds'")
         machine.send_chars(SECRET[:-1]); machine.sleep(1); machine.send_chars(SECRET[-1]); time.sleep(0.5); machine.send_chars("\n"); start = time.time()
         for i in range(3): machine.screenshot(f"away-{name}-{i}")
-        s = lock_state(); assert abs(s["need"] + s["whole"] - least * 1000) <= 2 and s["order"] == order, s
+        s = lock_state(); assert abs(s["need"] + s["whole"] - least * 1000) <= 2, s
         print("AWAY", name, s["need"], s["whole"], s["reel"]); machine.wait_until_fails("pgrep -f '[l]ock.qml'", timeout=20); print(f"AWAY {name}: {time.time() - start:.1f} s")
 with subtest("a fault in the drawing cannot keep a person out"):
     machine.succeed("rm -rf /tmp/broken; cp -rL /etc/nerv/shell /tmp/broken; chmod -R u+w /tmp/broken")
     machine.succeed("grep -q 'function blocks() {' /tmp/broken/kit/Auth.qml && sed -i 's/function blocks() {/function blocks() { throw new Error(\"planted\");/; s/onTriggered: a.now = .*/onTriggered: { throw new Error(\"planted\") }/' /tmp/broken/kit/Auth.qml; chmod -R a+rX /tmp/broken")
     machine.succeed(user("systemd-run --user -q --collect --unit=broken-lock quickshell -p /tmp/broken/lock.qml"))
     machine.wait_until_succeeds("pgrep -f '[b]roken/lock.qml'"); machine.sleep(6)
-    assert session_locked()
+    assert session_locked(), "a fault in the drawing stops the lock"
     machine.send_chars("wrong\n"); machine.sleep(9); machine.screenshot("broken-drawing")
     assert session_locked()
     machine.send_chars(SECRET + "\n")

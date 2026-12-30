@@ -1,6 +1,6 @@
 # SEELE — verification log
 
-> Working log for [README.md](GUIDE.md) and PLAN.md (not in this download). Pass 1: **2026-12-27**. Pass 2, the call on the screen: **2026-12-28**, section 3d. It records what was built and tested, how, and with what result.
+> Working log for [README.md](GUIDE.md) and PLAN.md (not in this download). Pass 1: **2026-12-27**. Pass 2, the call on the screen: **2026-12-28**, section 3d. Pass 3, the new style: **2026-12-29**, section 3e. It records what was built and tested, how, and with what result.
 
 ## 1. Method
 
@@ -71,6 +71,18 @@ Programs: Quickshell 0.3.2, Qt 6.12.1, Hyprland 0.57.2. Where section 2 says tha
 - **After a critical review (same day):** the key says "Mark all as read", because Enter always marked every finding. Messages of other programs wait during the call. `call` checks that they wait, and that they come back afterwards. **Not tested:** a call page that is killed; the messages must come back then too, by reading.
 - **Two languages (2026-12-28):** the large words follow `nerv-ctl script`. `call` and `daily` pass, and the Chinese call was looked at. The yellow and red rows of NERV wait while a call is on the screen.
 - **Not tested:** a real graphics chip, two screens, a scaled screen, Sway and Niri.
+
+## 3e. The new style of the call (2026-12-29)
+
+Decisions 28 to 33. Drawn in NERV's screens.html (not in this download) and approved by the user. Where section 3d describes how the call looks, this section replaces it.
+
+- **All eight machines ran again:** `call`, `daily`, `nerv`, `waits`, `never`, `alone`, `tall` and `small`. The checks of section 3d still pass: keys, sentences, planted failures, "NOT SAVED", appointments, the pause for lock, full screen and shared screen, and the controls where no call may come.
+- **New check (`nerv`):** NERV's settings page switches the calls of SEELE off and on again, and `seele calls` gives the same answer. A wrong word is refused.
+- **By eye only:** a second stone speaks and gives the time at which it read its fact. **By reading only:** `seele motion on|off|start`; the picture without motion was tested through `nerv-ctl motion off`.
+- **Logos (`logos`):** an SVG and a photo with its own colors build. **Control:** a photo without a clear background stops the build with a sentence that says what to do.
+- **By eye:** every scene at 1920 x 1080, 1920 x 1200 and 1360 x 768, in orange, amber, without motion, and in Chinese.
+- **Found by eye, and fixed:** NERV's yellow and red rows covered the band of a call. They now stand above it.
+- **Not tested:** real hardware, two screens, Sway and Niri.
 
 ## 4. By reading only
 

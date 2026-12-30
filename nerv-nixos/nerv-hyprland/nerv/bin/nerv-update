@@ -113,7 +113,8 @@ fi
 # --- 5. Refresh the desktop ---
 if systemctl --user is-active -q nerv-session.target 2>/dev/null; then
   systemctl --user daemon-reload
-  systemctl --user try-restart nerv-wall nerv-bar swaync nerv-osd || true
+  # One by one: a single unknown name would stop the whole line.
+  for part in nerv-wall nerv-bar swaync; do systemctl --user try-restart "$part" || true; done
   hyprctl reload >/dev/null 2>&1 || true
 fi
 # Programs only: no service files, no settings, no names that are only a store number.

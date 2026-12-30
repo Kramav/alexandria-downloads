@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Small menus and actions behind the shortcut keys.
 look="${XDG_STATE_HOME:-$HOME/.local/state}/nerv/look"
-menu() { rofi -theme "$look/rofi.rasi" "$@"; }
+menu() { local title=$1; shift; rofi -theme "$look/rofi.rasi" -theme-str "textbox-title { content: \"$title\"; }" "$@"; }
 
 case "$1" in
-  apps) menu -show drun -show-icons -display-drun ">" ;;
+  apps) menu PROGRAMS -show drun ;;
   tool)      # tool CLASS command...: open a small window, or close it when it is open
     open="$(hyprctl clients -j | python3 -c 'import json, re, sys
 print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], w["class"])])' "$2")"
     if [ -z "$open" ]; then exec "${@:3}"; fi
     for w in $open; do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$w\" })" >/dev/null; done ;;
-  keys | act | minimize | ignore | next | before) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$1" ;;
+  keys | settings | act | minimize | ignore | next | before) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$1" ;;
   clipboard)
-    pick="$(cliphist list | menu -dmenu -display-columns 2 -p "CLIPBOARD")" || exit 0
+    pick="$(cliphist list | menu CLIPBOARD -dmenu -display-columns 2)" || exit 0
     printf '%s' "$pick" | cliphist decode | wl-copy ;;
   night)
     if systemctl --user is-active -q nerv-night; then systemctl --user stop nerv-night
@@ -24,7 +24,7 @@ print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], 
     grimblast copysave "$2" "$file" >/dev/null || exit 0
     if [ "$(notify-send -a NERV -i "$file" -A edit="Draw on it" "Picture saved" "$file")" = edit ]; then satty -f "$file"; fi ;;
   power)
-    case "$(printf '%s\n' Lock Sleep "Log out" Restart "Power off" "Update NERV" | menu -dmenu -p "POWER" -l 6)" in
+    case "$(printf '%s\n' Lock Sleep "Log out" Restart "Power off" "Update NERV" | menu POWER -dmenu)" in
       Lock) nerv-lock ;;
       Sleep) nerv-power sleep ;;
       "Log out") hyprctl dispatch 'hl.dsp.exit()' ;;
@@ -32,5 +32,5 @@ print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], 
       "Power off") nerv-power off ;;
       "Update NERV") kitty --class nerv-float -o background_opacity=0.95 --hold nerv-update ;;
     esac ;;
-  *) echo "nerv-menu act | minimize | ignore | next | before | apps | clipboard | keys | night | power | shot area|screen | tool CLASS COMMAND" >&2; exit 2 ;;
+  *) echo "nerv-menu settings | act | minimize | ignore | next | before | apps | clipboard | keys | night | power | shot area|screen | tool CLASS COMMAND" >&2; exit 2 ;;
 esac

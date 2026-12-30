@@ -1,92 +1,80 @@
 .pragma library
-// The hexagons inside the MAGI blocks, and the color that each one wants.
-// Block 0 is BALTHASAR (memory), 1 is CASPER (graphics or drives), 2 is MELCHIOR (processor).
+// The hexagons inside the MAGI blocks. Block 0 is BALTHASAR (memory), 1 is CASPER (graphics or drives), 2 is MELCHIOR (processor).
+// All places are measured from the middle of the MAGI, before the size k.
 var SHAPE = [
-    { x: 435, y: 117, p: [245, 2, 625, 2, 625, 182, 545, 262, 325, 262, 245, 182], box: [245, 2, 380, 260], from: [435, 0] },
-    { x: 160, y: 522, p: [5, 362, 245, 362, 345, 462, 345, 632, 5, 632], box: [5, 362, 340, 270], from: [0, 640] },
-    { x: 710, y: 522, p: [865, 362, 625, 362, 525, 462, 525, 632, 865, 632], box: [525, 362, 340, 270], from: [870, 640] }
+    { name: "BALTHASAR · 2", p: [[-190, -330], [190, -330], [190, -150], [110, -70], [-110, -70], [-190, -150]], x: 0, y: -215, side: 0 },
+    { name: "CASPER · 3", p: [[-430, 30], [-190, 30], [-90, 130], [-90, 300], [-430, 300]], x: -275, y: 180, side: -6 },
+    { name: "MELCHIOR · 1", p: [[430, 30], [190, 30], [90, 130], [90, 300], [430, 300]], x: 275, y: 180, side: 6 }
 ];
-var R = 23, made = [null, null, null];
+// The lines between the blocks: from, to, and the two places.
+var LINKS = [[0, 1, -150, -110, -240, 30], [0, 2, 150, -110, 240, 30], [1, 2, -90, 230, 90, 230]];
+var R = 15.5, made = {};
 function clamp(x) { return Math.max(0, Math.min(1, x)) }
+function soft(x) { x = clamp(x); return x * x * (3 - 2 * x) }
+function chance(n) { var x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x) }
 function inside(p, x, y) {
     var r = false;
-    for (var i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
-        if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) r = !r;
+    for (var i = 0, j = p.length - 1; i < p.length; j = i++)
+        if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r;
     return r
 }
-// Every cell gets its numbers once: turn (its place in the infection), hot (distance from the middle), up (from the middle of the bottom), gap (distance
-// from the nearest hole), text (it lies behind the words) and two fixed chances. The same picture on every computer.
-function cells(n) {
-    if (made[n]) return made[n];
-    var s = SHAPE[n], b = s.box, list = [], seed = 7 + n * 13;
-    function chance() { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
-    for (var j = 0; j * R * 1.5 < b[3] + R; j++) for (var i = 0; i * R * 1.732 < b[2] + 2 * R; i++) {
-        var x = b[0] + i * R * 1.732 + (j % 2) * R * 0.866, y = b[1] + j * R * 1.5, near = inside(s.p, x, y);
-        for (var a = 0; a < 6 && !near; a++) near = inside(s.p, x + 21 * Math.cos(a * Math.PI / 3), y + 21 * Math.sin(a * Math.PI / 3));
-        if (near) list.push({ x: x, y: y });
+// One block in the size k, measured from its own upper left corner. Every cell gets its numbers once:
+//   j: its place in the filling, from the bottom up. z: a fixed chance. co: distance from the outer corner. di: from the inner corner.
+//   dx, dy: from the middle of the words. way: its place in the walk of a runaway program.
+function block(n, k) {
+    var id = n + " " + Math.round(k * 1000);
+    if (made[id]) return made[id];
+    var s = SHAPE[n], p = s.p.map(function (q) { return [q[0] * k, q[1] * k] }), xs = p.map(function (q) { return q[0] }), ys = p.map(function (q) { return q[1] });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    p = p.map(function (q) { return [q[0] - x0, q[1] - y0] });
+    var mx = s.x * k + s.side - x0, my = s.y * k - y0, list = [], w = R * Math.sqrt(3), count = 0;
+    for (var j = 0; j * R * 1.5 < y1 - y0 + R; j++) for (var i = 0; i * w < x1 - x0 + w; i++, count++) {
+        var x = i * w + (j % 2) * w / 2, y = j * R * 1.5, all = true;
+        for (var a = 0; a < 6 && all; a++) all = inside(p, x + 13.4 * Math.cos(Math.PI / 3 * a + Math.PI / 6), y + 13.4 * Math.sin(Math.PI / 3 * a + Math.PI / 6));
+        if (all) list.push({ x: x, y: y, n: count, z: chance(count + n * 99), way: -1 });
     }
-    var N = list.length, beside = list.map(function (c) { return list.map(function (d, k) { return k }).filter(function (k) { var d = Math.hypot(c.x - list[k].x, c.y - list[k].y); return d > 1 && d < 44 }) });
-    // The infection starts at the outer corner. Each step into a cell has its own price, so it grows in branches.
-    var price = list.map(function () { return 0.15 + Math.pow(chance(), 3) * 6 }), at = list.map(function () { return 1e9 }), open = list.map(function (c, k) { return k });
-    var first = open.reduce(function (m, k) { return Math.hypot(list[k].x - s.from[0], list[k].y - s.from[1]) < Math.hypot(list[m].x - s.from[0], list[m].y - s.from[1]) ? k : m }, 0);
-    at[first] = 0;
-    while (open.length) {
-        var m = open.reduce(function (p, q) { return at[q] < at[p] ? q : p });
-        open.splice(open.indexOf(m), 1);
-        beside[m].forEach(function (k) { at[k] = Math.min(at[k], at[m] + price[k]) });
-    }
-    list.map(function (c, k) { return k }).sort(function (p, q) { return at[p] - at[q] }).forEach(function (k, turn) { list[k].turn = (turn + 0.5) / N });
-    var holes = [[b[0] + 70, b[1] + 60, 62], [b[0] + 300, b[1] + 95, 54], [b[0] + 170, b[1] + 225, 46]];
-    list.forEach(function (c) {
-        c.r = chance(); c.g = chance(); c.way = -1;
-        c.hot = Math.hypot(c.x - s.x, c.y - s.y - 5) / 230;
-        c.up = Math.hypot((c.x - s.x) * 0.8, c.y - (b[1] + b[3] * 0.98)) / 250;
-        c.gap = Math.min.apply(null, holes.map(function (h) { return Math.hypot(c.x - h[0], c.y - h[1]) / h[2] }));
-        c.text = Math.abs(c.x - s.x) < 112 && c.y > s.y - 62 && c.y < s.y + 44;
+    var co = n === 0 ? [0, 0] : n === 1 ? [0, y1 - y0] : [x1 - x0, y1 - y0], di = n === 0 ? [190 * k, y1 - y0] : n === 1 ? [290 * k, 50 * k] : [50 * k, 50 * k];
+    list.sort(function (a, b) { return b.y - a.y || a.x - b.x });
+    list.forEach(function (c, at) {
+        c.j = at / list.length; c.co = Math.hypot(c.x - co[0], c.y - co[1]) / (430 * k); c.di = Math.hypot(c.x - di[0], c.y - di[1]) / (300 * k);
+        c.dx = Math.abs(c.x - mx); c.dy = c.y - my;
     });
-    // The snake of a runaway program walks around the words. It always takes the neighbor with the fewest ways on.
-    var here = list.reduce(function (p, c, k) { return !c.text && (p < 0 || c.turn < list[p].turn) ? k : p }, -1), steps = 0;
-    function free(k) { return beside[k].filter(function (q) { return !list[q].text && list[q].way < 0 }) }
+    // The walk goes around the words, always to the neighbor with the fewest ways on.
+    var free = list.map(function (c) { return !(c.dx < 112 && c.dy > -46 && c.dy < 88) }), near = list.map(function (c, a) {
+        return list.map(function (d, b) { return b }).filter(function (b) { return b !== a && free[b] && Math.hypot(c.x - list[b].x, c.y - list[b].y) < w * 1.1 }) });
+    var here = free.indexOf(true), steps = 0;
+    function open(q) { return near[q].filter(function (b) { return list[b].way < 0 }) }
     while (here >= 0) {
         list[here].way = steps++;
-        var next = free(here).sort(function (p, q) { return free(p).length - free(q).length || p - q });
+        var next = open(here).sort(function (a, b) { return open(a).length - open(b).length || a - b });
         here = next.length ? next[0] : -1;
     }
-    made[n] = { list: list, steps: steps };
-    return made[n]
+    made[id] = { p: p, x: x0, y: y0, w: x1 - x0, h: y1 - y0, mx: mx, my: my, list: list, steps: steps };
+    return made[id]
 }
-// kind: load, growth, runaway, meltdown, amnesia, corruption or betrayal. much: 0 to 1, how bad.
-// yellow and red: how much of the block they hold, only for load. T: seconds, for the kinds that move.
-// Gives back one letter: g calm, y warning, r red, h white-hot, d dead.
-function want(c, steps, kind, much, yellow, red, T) {
-    if (kind === "load") {
-        if (c.text) return red > 0.5 ? "r" : yellow > 0.5 ? "y" : "g";
-        return c.turn < red * 1.02 && red ? "r" : c.turn < yellow * 1.02 && yellow ? "y" : "g"
-    }
-    if (kind === "growth") {      // the cells multiply from inside, and the newest ones still flicker
-        var height = c.text ? 0.62 : c.up + c.r * 0.16, edge = much * 0.95;
-        return height < edge - 0.1 || height < edge && Math.sin(T * 3.2 + c.g * 20) > -0.2 ? "y" : "g"
-    }
-    if (kind === "amnesia") {
-        if (c.text) return "r";
-        var o = c.gap / (0.25 + much * 0.95);
-        return o < 1 ? "d" : o < 1.45 ? "r" : o < 1.9 ? "y" : "g"
-    }
+// How a block shows its own failure: [color, strength], strength 0 = only a faint outline. Colors: r red, y yellow, h hot.
+//   amnesia: lost cells. corruption: cells flip. betrayal: cut in slices. meltdown: hot from the middle. full: at its limit.
+//   growth: yellow from the middle of the bottom. runaway: a yellow snake that never stops.
+function fail(kind, much, c, T, steps) {
+    if (kind === "amnesia") return chance(c.n * 5.3) < 0.1 + 0.3 * much ? ["r", 0] : ["r", 0.55 + 0.35 * c.z];
     if (kind === "corruption") {
-        if (c.text) return "r";
-        if (c.r > much) return "g";
-        var f = Math.sin(Math.floor(T * (1 + much * 2) + c.g * 9) * 12.9 + c.r * 78) * 0.5 + 0.5;
-        return f < 0.5 ? "r" : f < 0.75 ? "y" : f < 0.86 ? "d" : "g"
+        var f = chance(c.n * 3.7 + Math.floor(T * 1.6 + c.z * 3));
+        return f < 0.3 ? ["r", 0.95] : f < 0.5 ? ["y", 0.8] : f < 0.6 ? ["r", 0] : ["r", 0.35]
     }
-    if (kind === "betrayal") return c.text || c.turn < much * 0.95 ? "r" : c.turn < much * 1.6 ? "y" : "g";
+    if (kind === "betrayal") return ["r", 0.5 + 0.35 * c.z];
+    if (kind === "meltdown") {
+        var d = Math.min(1, Math.hypot(c.dx, c.dy) / 210) + 0.08 * Math.sin(T * 3 + c.z * 6), w = 0.35 + 0.4 * much;
+        return d < w ? ["h", 0.85] : ["r", 0.8 - 0.35 * d]
+    }
+    if (kind === "full") return ["r", 0.6 + 0.3 * c.z];
+    if (kind === "growth") {
+        var up = c.di * 0.95 + c.z * 0.16, edge = 0.1 + much * 1.1;
+        return up < edge - 0.12 || up < edge && Math.sin(T * 3.2 + c.z * 20) > -0.2 ? ["y", 0.6 + 0.3 * c.z] : null
+    }
     if (kind === "runaway") {
-        if (c.text) return "y";
-        var behind = ((T * (5 + much * 9)) % steps - c.way + steps) % steps;
-        return c.way >= 0 && behind < Math.min(4 + much * 22, steps * 0.8) ? "y" : "g"
+        var behind = ((T * (5 + much * 9)) % steps - c.way + steps) % steps, long = Math.min(5 + much * 30, steps * 0.8);
+        return c.way >= 0 && behind < long ? ["y", 0.9 - 0.5 * behind / long] : null
     }
-    var h = c.text ? 0 : c.hot + 0.04 * Math.sin(T * 2.4 + c.r * 6), w = much * 1.05;
-    return h < w * 0.5 ? "h" : h < w * 0.78 ? "r" : h < w * 0.95 ? "y" : "g"
+    return null
 }
-// The slices of CASPER when the graphics chip was restarted: top, height and place to the side.
-var CUT = [[-3, 52, -16], [49, 30, 26], [79, 66, -34], [145, 40, 14], [185, 90, -8]];
-function aside(i, much, T) { return (CUT[i][2] + (i % 2 ? 1 : -1) * (Math.sin(Math.floor(T * (2 + much * 3) + i * 3) * 7.1) > 0.55 ? 22 : 0)) * much * 1.3 }
+var CUT = [0, 26, -20];       // the slices of a chip that was restarted

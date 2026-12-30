@@ -1,15 +1,25 @@
-* { font-family: "Barlow Condensed", "Noto Sans CJK JP"; font-weight: 600; font-size: 18px; border-radius: 0; box-shadow: none; text-shadow: none; }
-.notification-row { outline: none; }
-.notification { background: @line@; border: none; margin: 8px; padding: 0; }
-.notification-background, .notification-content { background: transparent; padding: 8px 10px; }
-.notification-content .summary { color: @bg@; font-size: 22px; font-weight: 700; }
-.notification-content .body, .notification-content .time { color: @bg@; }
-.critical .notification, .notification.critical { background: @bad@; }
-.close-button { background: @bg@; color: @line@; }
-.notification-action { color: @bg@; border: 1px solid @bg@; }
-.control-center { background: rgba(@bg:rgb@, 0.96); border: 2px solid @line@; color: @ink@; }
-.widget-title, .widget-dnd, .widget-label { color: @line@; margin: 10px; }
-.widget-title button { background: transparent; color: @line@; border: 1px solid @line@; }
+* { font-family: "Barlow Condensed", "Noto Sans CJK JP"; font-weight: 500; font-size: 21px; border-radius: 0; box-shadow: none; text-shadow: none; }
+.notification-row { outline: none; background: transparent; }
+.notification { background: @bg@; border: solid @line@; border-width: 1px 8px 1px 0; margin: 8px 0; padding: 0; }
+.notification-background, .notification-content { background: transparent; padding: 8px 14px; }
+.notification-content .app-name, .notification-content .time { font-family: "IBM Plex Mono"; font-weight: 400; font-size: 18px; color: @line@; }
+.notification-content .summary { color: @ink@; font-size: 26px; font-weight: 600; }
+.notification-content .body { color: alpha(@ink@, 0.75); }
+.critical .notification, .notification.critical { border-color: @bad@; }
+.close-button { background: @line@; color: @bg@; }
+.notification-action { color: @num@; border: 1px solid alpha(@line@, 0.6); }
+.notification-action:hover { background: @line@; color: @bg@; }
+.control-center { background: @bg@; border: solid @line@; border-width: 0 0 0 1px; color: @ink@; padding: 30px 0 0 0; }
+.control-center .notification { border-width: 0 0 1px 0; border-color: alpha(@line@, 0.4); margin: 0; }
+.widget-title, .widget-dnd, .widget-label { margin: 0; padding: 14px 24px; border-bottom: 1px solid alpha(@line@, 0.6); }
+.widget-title > label { font-family: "Noto Serif CJK JP"; font-weight: 900; font-size: 44px; color: @line@; }
+.widget-title button { font-family: "IBM Plex Mono"; font-weight: 400; font-size: 19px; background: transparent; color: @num@; border: none; }
+.widget-title button:hover { background: @line@; color: @bg@; }
+.widget-dnd > label { font-family: "IBM Plex Mono"; font-weight: 400; font-size: 19px; color: @ink@; }
 .widget-dnd switch { background: @dim@; }
+.widget-dnd switch slider { background: @bg@; }
 .widget-dnd switch:checked { background: @line@; }
-.widget-mpris-player { background: @dim@; }
+.widget-mpris { border-bottom: 1px solid alpha(@line@, 0.6); }
+.widget-mpris-player { background: @bg@; padding: 14px 24px; }
+.widget-mpris-title { font-size: 26px; font-weight: 600; color: @ink@; }
+.widget-mpris-subtitle { color: @line@; }

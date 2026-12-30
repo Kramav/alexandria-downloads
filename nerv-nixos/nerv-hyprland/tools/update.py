@@ -53,7 +53,7 @@ with subtest("a build that fails changes nothing"):
     assert status == 1 and "The build failed" in out, out
     assert files() == before and machine.succeed("readlink /run/current-system") == system; clean()
 with subtest("a good update"):
-    pack("v2", mark.format("two"))
+    pack("v2", mark.format("two") + "; sed -i 's/Settings: limits and times/NEW KEY/' hypr/hyprland.lua")
     assert "There is an update" in update("v2", "--check")[1]
     config = machine.succeed(f"sha256sum {C}/configuration.nix")
     wall = machine.succeed("systemctl --user -M alice@ show -P MainPID nerv-wall")
@@ -65,6 +65,7 @@ with subtest("a good update"):
     assert machine.succeed(f"sha256sum {C}/configuration.nix") == config
     desktop_ready()
     assert machine.succeed("systemctl --user -M alice@ show -P MainPID nerv-wall") != wall, "the wall still shows the old files"
+    machine.succeed(user("hyprctl binds -j | grep -q 'NEW KEY'"))      # the keys are new too, without a new login
     machine.screenshot("after-update"); clean()
     machine.fail(f"ls {C}/seele")            # never added by itself
     assert "No program changed" in out or "Changed programs" in out, out

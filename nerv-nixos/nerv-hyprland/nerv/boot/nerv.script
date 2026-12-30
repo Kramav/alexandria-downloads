@@ -1,71 +1,87 @@
-// Start-up, restart and power-off picture: cells light up as the system starts. Colors are filled in by make-boot.py.
+// Start-up, restart and power-off picture: the MAGI blocks fill as the system starts. Colors are filled in by make-boot.py.
+// The places are those of the desktop, see shell/kit/Page.qml.
 Window.SetBackgroundTopColor(@BG@);
 Window.SetBackgroundBottomColor(@BG@);
 motion = @MOTION@;
 W = Window.GetWidth(); H = Window.GetHeight();
-k = Math.Min(W / 1920, H / 1080);
+k = Math.Min(W / 1920, H / 1000);
+wide = W / k; high = H / k;
+size = Math.Min(1, (high - 44) / 1180 / 0.98);
+cx = 830 + (wide - 830) * 0.468; cy = 44 + (high - 58) / 2 + 8;
 
-fun pic(name) { i = Image(name); return i.Scale(Math.Int(i.GetWidth() * k), Math.Int(i.GetHeight() * k)); }
-off = pic("cell-off.png"); on = pic("cell-on.png"); hot = pic("cell-hot.png");
+fun pic(name, s) { i = Image(name); return i.Scale(Math.Int(i.GetWidth() * k * s), Math.Int(i.GetHeight() * k * s)); }
+fun put(image, x, y, z) { s = Sprite(image); s.SetPosition(Math.Int(x * k), Math.Int(y * k), z); return s; }
+mode = Plymouth.GetMode();
+going = 0;
 which = "title.png";
-if (Plymouth.GetMode() == "shutdown") which = "stop.png";
-if (Plymouth.GetMode() == "reboot") which = "again.png";
-titleImg = pic(which); lockedImg = pic("locked.png");
-title = Sprite(titleImg);
-title.SetPosition(W / 2 - titleImg.GetWidth() / 2, H * @TITLE@, 10);
-stripe = pic("stripe.png");
-top = Sprite(stripe); bottom = Sprite(stripe);
+if (mode == "shutdown") { which = "stop.png"; going = 1; }
+if (mode == "reboot") { which = "again.png"; going = 1; }
+titleImg = pic(which, 1); lockedImg = pic("locked.png", 1);
+title = put(titleImg, 0, 50, 10);
+line = Image("line.png");
+rule = put(line.Scale(Math.Int(790 * k), Math.Max(1, Math.Int(1.2 * k))), 0, 202, 10);
+rule2 = put(line.Scale(Math.Int(790 * k), Math.Max(1, Math.Int(1.2 * k))), 0, 278, 10); rule2.SetOpacity(0);
+bar = put(line.Scale(1, 1), 0, 206, 10); bar.SetOpacity(0);
 
-n = 24;
-for (i = 0; i < n; i++) {
-  row = Math.Int(i / 12);
-  cell[i] = Sprite(off);
-  cell[i].SetPosition(W / 2 + ((i % 12) - 6.25 + (row % 2) * 0.5) * 82 * k, H * @CELLS@ + row * 72 * k, 10);
+left = cx - 440 * size; up = cy - 340 * size;
+emptyImg = pic("magi.png", size); waitImg = pic("wait.png", size);
+magi = put(emptyImg, left, up, 5);
+top[0] = @TOP0@; top[1] = @TOP1@; top[2] = @TOP2@;
+end[0] = @END0@; end[1] = @END1@; end[2] = @END2@;
+for (i = 0; i < 3; i++) { fill[i] = pic("fill" + i + ".png", size); full[i] = Sprite(); had[i] = 0; }
+
+// Fills block i from the bottom up, 0 to 1. Twelve steps, one for each line of cells.
+fun show(i, u) {
+  if (u < 0) u = 0;
+  if (u > 1) u = 1;
+  n = Math.Int(u * 12);
+  if (n == had[i]) return;
+  had[i] = n;
+  if (n == 0) { full[i].SetOpacity(0); return; }
+  y = Math.Int((end[i] - (end[i] - top[i]) * n / 12) * k * size);
+  part = fill[i].Crop(0, y, fill[i].GetWidth(), fill[i].GetHeight() - y);
+  full[i].SetImage(part);
+  full[i].SetPosition(Math.Int(left * k), Math.Int(up * k) + y, 6);
+  full[i].SetOpacity(1);
 }
-global.progress = 0; global.t = 0; global.asking = 0;
+fun level(u) {
+  w = Math.Int(790 * k * u);
+  if (w != global.drawn) {
+    global.drawn = w;
+    if (w > 0) { bar.SetImage(line.Scale(w, Math.Int(14 * k))); bar.SetOpacity(0.85); } else bar.SetOpacity(0);
+  }
+  show(2, u * 3); show(0, u * 3 - 1); show(1, u * 3 - 2);
+}
+global.drawn = 0; global.progress = 0; global.t = 0; global.asking = 0;
 fun on_progress(time, p) { global.progress = p; }
 Plymouth.SetBootProgressFunction(on_progress);
 
 fun refresh() {
-  global.t++;
-  slide = 0;
-  if (motion) slide = (global.t % 60) * k;
-  top.SetPosition(-slide, 0, 5);
-  bottom.SetPosition(-slide, H - stripe.GetHeight(), 5);
   if (global.asking) return;
-  lit = Math.Int(global.progress * n);
-  wave = Math.Int(global.t / 5) % (n + 6);
-  for (i = 0; i < n; i++) {
-    if (motion && i == wave) cell[i].SetImage(hot);
-    else if (i < lit) cell[i].SetImage(on);
-    else cell[i].SetImage(off);
-  }
+  global.t++;
+  if (going) {
+    if (motion) level(1 - Math.Min(1, global.t / 180));      // 50 pictures a second: empty after 3.6 seconds
+  } else level(global.progress);
 }
 Plymouth.SetRefreshFunction(refresh);
 
-boxImg = pic("box.png"); box = Sprite(boxImg);
-box.SetPosition(W / 2 - boxImg.GetWidth() / 2, H * @BOX@, 10); box.SetOpacity(0);
-small = on.Scale(Math.Int(38 * k), Math.Int(43 * k));
-for (i = 0; i < 14; i++) {
-  dot[i] = Sprite(small); dot[i].SetOpacity(0);
-  dot[i].SetPosition(W / 2 - boxImg.GetWidth() / 2 + (30 + i * 50) * k, H * @BOX@ + 28 * k, 11);
-}
+dotImg = pic("dot.png", 1);
+for (i = 0; i < 10; i++) { dot[i] = put(dotImg, 298 + i * 46, 220, 11); dot[i].SetOpacity(0); }
 fun ask(prompt, bullets) {
-  global.asking = 1; title.SetImage(lockedImg); box.SetOpacity(1);
-  for (i = 0; i < n; i++) cell[i].SetOpacity(0);
-  for (i = 0; i < 14; i++) { if (i < bullets) dot[i].SetOpacity(1); else dot[i].SetOpacity(0); }
+  if (!global.asking) { level(0); title.SetImage(lockedImg); magi.SetImage(waitImg); rule2.SetOpacity(1); global.asking = 1; }
+  for (i = 0; i < 10; i++) { if (i < bullets) dot[i].SetOpacity(1); else dot[i].SetOpacity(0); }
 }
 Plymouth.SetDisplayPasswordFunction(ask);
 fun normal() {
-  global.asking = 0; title.SetImage(titleImg); box.SetOpacity(0);
-  for (i = 0; i < n; i++) cell[i].SetOpacity(1);
-  for (i = 0; i < 14; i++) dot[i].SetOpacity(0);
+  if (!global.asking) return;
+  global.asking = 0; title.SetImage(titleImg); magi.SetImage(emptyImg); rule2.SetOpacity(0);
+  for (i = 0; i < 10; i++) dot[i].SetOpacity(0);
 }
 Plymouth.SetDisplayNormalFunction(normal);
 
 // Messages, for example a disk check. They must stay readable.
 note = Sprite();
-fun message(text) { m = Image.Text(text, @INK@); note.SetImage(m); note.SetPosition(W / 2 - m.GetWidth() / 2, H * 0.85, 12); }
+fun message(text) { m = Image.Text(text, @INK@); note.SetImage(m); note.SetPosition(Math.Int(300 * k), H - 80 * k, 12); }
 fun hide(text) { note.SetImage(Image.Text("", @INK@)); }
 Plymouth.SetMessageFunction(message);
 Plymouth.SetHideMessageFunction(hide);

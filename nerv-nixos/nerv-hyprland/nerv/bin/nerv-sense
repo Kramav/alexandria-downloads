@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Read this computer's state and print JSON lines: everything every two seconds,
-the typing and processor curves five times a second, and the main task when it changes.
+the main task when it changes, and that you type (only that, never what).
 
 nerv-sense           for the desktop wall
-nerv-sense --bar     for Waybar
+nerv-sense --bar     for Waybar: names of problems, who listens, and the three blocks
 nerv-sense --once    print one reading and stop
 nerv-sense --shared      stop with 0 when a program records or shares the screen, else with 1
 nerv-sense --pids NAME   process numbers of your own program NAME
@@ -19,19 +19,64 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 ETC = os.environ.get("NERV_ETC", "/etc/nerv")
 FAKE = os.environ.get("NERV_FAKE", "")
 WATCH = "/run/nerv-watch/log"            # written by the service nerv-watch
 SEEN = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nerv", "seen.json")
-LIMITS = {"battery": 10, "disk": 95, "heat": 95, "services": True, "network": True}
-WARNINGS = {"battery": 20, "disk": 90, "heat": 85, "firewall": True}
+MINE = os.environ.get("NERV_SETTINGS") or os.path.join(os.path.dirname(SEEN), "settings.json")
+SWITCHES = {"services": True, "network": True, "firewall": True}
 # Percent at which a MAGI block turns yellow and red, and the share of time in which programs may wait.
 LOADS = {"memory": [75, 90], "graphics": [75, 90], "processor": [75, 90], "waits": {"memory": 20, "drive": 80, "processor": 50}}
-# One cell each on the wall. The last cell stands for every other service.
-UNITS = ["NetworkManager", "dbus-broker", "polkit", "systemd-logind",
-         "systemd-journald", "systemd-timesyncd", "bluetooth"]
+
+
+class Options(dict):
+    """Limits and times by name, for example heat.after. The start values come from nerv.nix, and nerv-ctl changes them live."""
+
+    def __init__(self):
+        super().__init__()
+        self.when = self.start = None
+        self.fresh()
+
+    def fresh(self):
+        """Read the files again when nerv-ctl has written."""
+        try:
+            when = os.stat(MINE).st_mtime_ns
+        except OSError:
+            when = 0
+        if when == self.when:
+            return
+        self.when = when
+        if self.start is None:
+            self.rows = {row["key"]: row for g in table(ETC + "/options.json", []) for row in g["rows"]}
+            # Without the installed file, as in a test: the one beside this program.
+            self.rows = self.rows or {row["key"]: row for g in table(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../options.json"), []) for row in g["rows"]}
+            told = table(ETC + "/defaults.json", {})
+            self.start = {k: told.get(k, row["start"]) for k, row in self.rows.items()}
+        mine = table(MINE, {})
+        self.clear()
+        self.update(self.start)
+        self.update({k: mine[k] for k, row in self.rows.items() if k in mine and self.fits(row, mine[k])})
+
+    @staticmethod
+    def fits(row, v):
+        """The same rule as in nerv-ctl. A damaged file can never switch an alarm off."""
+        if row["type"] == "bool":
+            return type(v) is bool
+        if row["type"] == "list":
+            return type(v) is list and all(type(n) is int for n in v)
+        return v is None and row.get("off") is True or type(v) is int and row["min"] <= v <= row["max"]
+
+
+def table(path, default):
+    try:
+        with open(path) as f:
+            d = json.load(f)
+        return d if type(d) is type(default) else default
+    except (OSError, ValueError):
+        return default
 
 
 def read(path, default=""):
@@ -47,12 +92,6 @@ def run(*cmd):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=4).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ""
-
-
-def free_memory():
-    """Bytes that programs can still get."""
-    m = re.search(r"^MemAvailable:\s+(\d+)", read("/proc/meminfo"), re.M)
-    return int(m[1]) * 1024 if m else 0
 
 
 def level(use):
@@ -135,6 +174,12 @@ def disks():
 def disk_ticks():
     return sum(int(l.split()[12]) for l in read("/proc/diskstats").splitlines()
                if re.match(r"(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)$", l.split()[2]))
+
+
+def disk_written():
+    """Bytes that all drives have written since the start."""
+    return 512 * sum(int(l.split()[9]) for l in read("/proc/diskstats").splitlines()
+                     if re.match(r"(sd[a-z]+|vd[a-z]+|nvme\d+n\d+|mmcblk\d+)$", l.split()[2]))
 
 
 def net_bytes():
@@ -230,8 +275,8 @@ class Tasks:
     """
     HEAVY, WAIT, LEAVE = 0.4, 6, 4
     SHELLS = {"bash", "zsh", "fish", "sh", "nu"}
-    OURS = SHELLS | {"Hyprland", "quickshell", "waybar", "nerv-sense", "nerv-keys", "kitty", "swaync", "swayosd-server", "hypridle", "hyprsunset",
-                     "hyprpolkitagent", "hyprpolkitagen", "wl-paste", "udiskie", "nm-applet", "start-hyprland", "Xwayland"}
+    OURS = SHELLS | {"Hyprland", "quickshell", "waybar", "nerv-sense", "nerv-keys", "kitty", "swaync", "hypridle", "hyprsunset",
+                     "wl-paste", "udiskie", "nm-applet", "start-hyprland", "Xwayland"}
 
     def __init__(self):
         self.old, self.total, self.hot, self.heavy, self.low = {}, 0, {}, None, 0.0
@@ -354,18 +399,6 @@ def pressure(what="cpu"):
     return float(m[1]) if m else None
 
 
-def fan(top={}):
-    """Fan speed as a share of its top speed, or None. Without a known top speed, the fastest seen so far counts."""
-    best = None
-    for f in glob.glob("/sys/class/hwmon/hwmon*/fan*_input"):
-        speed = read(f)
-        if speed.isdigit():
-            limit = read(f.replace("_input", "_max"))
-            top[f] = int(limit) if limit.isdigit() and int(limit) > 0 else max(top.get(f, 1500), int(speed))
-            best = max(best or 0, min(1, int(speed) / top[f]))
-    return best
-
-
 def online():
     """The network device with the way out, or an empty text."""
     for line in read("/proc/net/route").splitlines()[1:]:
@@ -416,13 +449,62 @@ def heat():
     return best
 
 
-def battery():
-    for p in glob.glob("/sys/class/power_supply/*"):
-        if read(p + "/type") == "Battery" and read(p + "/scope") != "Device":
-            c = read(p + "/capacity")
-            if c.isdigit():
-                return {"level": int(c), "draining": read(p + "/status") == "Discharging"}
-    return None
+def battery(memo=[]):
+    """All batteries of the computer as one: percent, and minutes until empty or full. None = there is no battery."""
+    found, now, full, power, draining, charging = [], 0, 0, 0, False, False
+    for p in sorted(glob.glob("/sys/class/power_supply/*")):
+        if read(p + "/type") != "Battery" or read(p + "/scope") == "Device":
+            continue
+        n = lambda f: int(v) if (v := read(f"{p}/{f}").lstrip("-")).isdigit() else 0
+        if not read(p + "/capacity").isdigit():
+            continue
+        found.append(n("capacity"))
+        volt = n("voltage_now") / 1e6
+        now += n("energy_now") or n("charge_now") * volt
+        full += n("energy_full") or n("charge_full") * volt
+        power += n("power_now") or n("current_now") * volt
+        draining |= read(p + "/status") == "Discharging"
+        charging |= read(p + "/status") == "Charging"
+    if not found:
+        return None
+    t, way = time.monotonic(), draining or charging and "in"
+    memo[:] = [m for m in memo if t - m[0] < 60 and m[1] == way] + [(t, way, power)]
+    use = sum(m[2] for m in memo) / len(memo)
+    left = (now if draining else full - now) / use * 60 if use > 0 and full and way else None
+    level = found[0] if len(found) == 1 or not full else round(100 * now / full)
+    return {"level": min(100, level), "draining": draining, "charging": charging, "minutes": None if left is None or left > 6000 else round(left)}
+
+
+def spin():
+    """Turns of the fastest fan in one minute, or None."""
+    turns = [int(v) for f in glob.glob("/sys/class/hwmon/hwmon*/fan*_input") if (v := read(f)).isdigit()]
+    return max(turns, default=None)
+
+
+def hours(minutes):
+    return f"{minutes // 60}:{minutes % 60:02}"
+
+
+class Fresh:
+    """Remembers when each reading last came. A sensor that stops keeps its last number, but the number gets an age."""
+
+    def __init__(self):
+        self.last = {}
+
+    def keep(self, name, value, forget=600):
+        now = time.monotonic()
+        if value is not None:
+            self.last[name] = (now, value)
+            return value
+        when, old = self.last.get(name, (0, None))
+        if old is not None and now - when > forget:      # the part is gone, for example a battery that you took out
+            del self.last[name]
+            return None
+        return old
+
+    def ages(self):
+        now = time.monotonic()
+        return {n: round(now - when, 1) for n, (when, _) in self.last.items() if now - when > 0.5}
 
 
 def failed_units():
@@ -434,85 +516,117 @@ def failed_units():
     return out
 
 
-def services(failed):
-    states = run("systemctl", "is-active", *UNITS).split()
-    states += ["inactive"] * (len(UNITS) - len(states))
-    cells = ["bad" if u in failed else "ok" if s == "active" else "idle" for u, s in zip(UNITS, states)]
-    return cells + ["bad" if set(failed) - set(UNITS) else "ok"]
-
-
 def shield():
-    fw, nft, tor = (run("systemctl", "is-active", "firewall", "nftables", "tor").split() + ["", "", ""])[:3]
-    age = "idle"
-    m = re.search(r"\.(20\d{6})\.", read("/run/current-system/nixos-version"))
+    """Is the firewall on? How many days old is the system? Does a new kernel wait for a restart?"""
+    fw, nft = (run("systemctl", "is-active", "firewall", "nftables").split() + ["", ""])[:2]
+    days, m = 0, re.search(r"\.(20\d{6})\.", read("/run/current-system/nixos-version"))
     if m:
-        built = time.mktime(time.strptime(m[1], "%Y%m%d"))
-        age = "ok" if time.time() - built < 30 * 86400 else "warn"
-    return ["ok" if "active" in (fw, nft) else "bad", age, "ok" if tor == "active" else "idle"]
+        days = int((time.time() - time.mktime(time.strptime(m[1], "%Y%m%d"))) // 86400)
+    parts = [[os.path.realpath(f"/run/{system}-system/{part}") for part in ("kernel", "initrd", "kernel-modules")] for system in ("booted", "current")]
+    return {"firewall": "active" in (fw, nft), "days": days, "restart": os.path.exists("/run/booted-system/kernel") and parts[0] != parts[1]}
 
 
 class Alarms:
     """What is wrong now. Red entries are alarms, yellow ones are warnings. Each one stays until it clearly went away.
 
     place: the thing on the wall that it belongs to (memory, graphics, cores, services, shield, network, disk, heat, battery).
-    value: what its tag shows. note and sub: small words beside it. title, code, file, unit: the words of the banner.
+    value: what its row shows. title, line: the words of the large alarm. show: which picture. u: its reading from 0 to 1, m: its count.
+    level: 1 comes first. step: when it grows, the alarm comes back large. since: when it began. short: its name in the bar.
     """
 
     # Meltdown has no alarm of its own: the heat alarm speaks for it.
-    FAULTS = {"amnesia": ("memory", "MEMORY RAN OUT", "PROGRAMS KILLED", "SHOW WHAT WAS KILLED", "{n} KILLED"),
-              "corruption": ("disk", "DATA DAMAGED", "ERRORS", "SHOW THE ERRORS", "{n} ERRORS"),
-              "betrayal": ("graphics", "CHIP RESTARTED", "RESTARTS", "SHOW THE LOG", "{n} RESTARTS")}
+    FAULTS = {"amnesia": ("memory", "memory", "2", "MEMORY RAN OUT", "Show what was stopped"),
+              "corruption": ("disk", "drive", "1", "DATA DAMAGED", "Show the errors"),
+              "betrayal": ("graphics", "graphics", "3", "CHIP RESTARTED", "Show the log")}
 
-    def __init__(self, limits, soft):
-        self.lim, self.soft, self.on, self.why = limits, soft, set(), {}
+    def __init__(self, options, switches=SWITCHES):
+        self.opt, self.switch, self.on, self.why, self.began = options, switches, set(), {}, {}
+        self.past = {}                           # the use of each disk in the last ten minutes
+        self.above = self.below = None           # since when the heat is above its limit, or clearly below it
 
-    def check(self, s):
-        now, keep = {}, set()
+    def speed(self, name, use, now):
+        """How fast a disk fills up: percent in one minute. 0 when it does not grow, or when that is not known yet."""
+        line = self.past[name] = [x for x in self.past.get(name, []) if now - x[0] <= 600] + [(now, use)]
+        span = (now - line[0][0]) / 60
+        return max(0, (use - line[0][1]) * 100 / span) if span >= 1 else 0
+
+    def hot(self, degrees, slows, now):
+        """The heat alarm needs a time above the limit without a break, or a chip that really slows down. Gives back that time in seconds."""
+        red, was = self.opt["heat.red"], "heat" in self.on
+        if red is None or degrees is None:
+            self.above = self.below = None
+            return False, 0
+        self.above = (now if self.above is None else self.above) if degrees > red else None
+        calm = degrees <= red - 5 and not slows
+        self.below = (now if self.below is None else self.below) if calm else None
+        long = 0 if self.above is None else now - self.above
+        return (slows or self.above is not None and long >= self.opt["heat.after"] or was and not (calm and now - self.below >= self.opt["heat.clear"])), long
+
+    def check(self, s, now=None):
+        clock, now = now, time.monotonic() if now is None else now
+        found, opt = {}, self.opt
 
         def add(key, red, place, value, title, **more):
-            now[key] = {"red": red, "place": place, "value": value, "title": title, "text": f"{title}   {value}".strip(), **more}
+            found[key] = {"red": red, "place": place, "value": value, "title": title, "text": f"{title}   {value}".strip(), **more}
 
-        def rule(key, value, red, yellow, slack, place, shown, title, soft_title, **more):
+        def rule(key, value, red, yellow, slack, place, shown, title, soft_title, short, **more):
             """Above "red" it is an alarm, above "yellow" a warning. None = never."""
             for name, limit in ((key, red), ("soft " + key, yellow)):
                 if limit is None or value is None:
                     continue
                 if value > limit or name in self.on and value > limit - slack:
                     if name == key:
-                        add(key, True, place, shown, title, level="2", **more)
+                        add(key, True, place, shown, title, short=short, **more)
                     else:
-                        add(name, False, place, shown, soft_title, **{k: v for k, v in more.items() if k in ("name", "advice", "act")})
+                        add(name, False, place, shown, soft_title, short=short, **{k: v for k, v in more.items() if k in ("advice", "act")})
                     return
 
         for d in s["disks"]:
-            use = math.floor(d["use"] * 100)
-            rule("disk " + d["name"], use, self.lim["disk"], self.soft["disk"], 3, "disk", f"{use}%", "DISK FULL", "DISK " + d["name"].upper(),
-                 name="DISK " + d["name"].upper(), code=str(use), file=d["name"], unit="PERCENT USED", advice="SHOW THE LARGEST FILES", act=["disk", d["name"]])
-        if s["heat"] is not None:
-            rule("heat", s["heat"], self.lim["heat"], self.soft["heat"], 5, "heat", f"{s['heat']:.0f} °C", "TOO HOT", "HEAT",
-                 name="HEAT", code=f"{s['heat']:.0f}", file="PROCESSOR", unit="DEGREES C", **(s.get("culprit") or {}))
+            use, name = math.floor(d["use"] * 100), d["name"]
+            fast = self.speed(name, d["use"], now)
+            grows = "" if fast * 60 < 1 else f"+1% IN {round(1 / fast)} MIN" if fast < 0.7 else f"+{round(fast)}% EACH MIN"
+            full = f" Full in about {max(1, round((100 - d['use'] * 100) / fast))} min." if grows else ""
+            rule("disk " + name, use, opt["disk.red"], opt["disk.yellow"], 3, "disk", f"{use}%", "DISK FULL", "DISK " + name.upper(), f"{name.upper()} {use}%",
+                 level="3", code=str(use), show="disk", u=d["use"], step=sum(use >= n for n in opt["disk.again"]), line=f"{use}% of {name} is used.{full}",
+                 more=f"OF {name.upper()}" + (f"   {grows}" if grows else ""), advice="Solve", act=["solve", "disk", name])
+        slows = any(f and f["kind"] == "meltdown" for f in s.get("faults") or [])
+        red, long = self.hot(s["heat"], slows, now)
+        s["heatFor"] = round(long) if long and not red else None
+        if red:
+            close = s.get("culprit") or {}
+            add("heat", True, "heat", f"{s['heat']:.0f} °C", "TOO HOT", level="1", code=f"{s['heat']:.0f}", show="heat", u=min(1, s["heat"] / 100), step=int(s["heat"] >= 100),
+                line=f"{s['heat']:.0f} °C. " + ("The chip slows itself down." if slows else f"The limit is {opt['heat.red']} °C."), short=f"HEAT {s['heat']:.0f} °C",
+                more=f"LIMIT {opt['heat.red']} °C", who=close.get("who", ""), advice="Solve", act=["solve", "heat", close.get("who", "")])
+        elif s["heat"] is not None and opt["heat.yellow"] is not None and s["heat"] > opt["heat.yellow"] - (5 if "soft heat" in self.on else 0):
+            add("soft heat", False, "heat", f"{s['heat']:.0f} °C", "HEAT", short=f"HEAT {s['heat']:.0f} °C")
         b = s["battery"]
         if b and b["draining"]:
             # One more: at the limit itself it already counts.
             below = lambda limit: None if limit is None else -limit - 1
-            rule("battery", -b["level"], below(self.lim["battery"]), below(self.soft["battery"]), 0, "battery", f"{b['level']}%", "BATTERY LOW", "BATTERY",
-                 name="BATTERY", code=str(b["level"]), file="BATTERY", unit="PERCENT LEFT", advice="CONNECT POWER")
+            left = f"{hours(b['minutes'])} LEFT" if b.get("minutes") is not None and opt["battery.time"] else ""
+            rule("battery", -b["level"], below(opt["battery.red"]), below(opt["battery.yellow"]), 0, "battery", f"{b['level']}%", "BATTERY LOW", "BATTERY", f"BATTERY {b['level']}%",
+                 level="1", code=str(b["level"]), show="battery", u=b["level"] / 100, step=sum(b["level"] <= n for n in opt["battery.again"]), more=left,
+                 line=f"{b['level']}% is left." + (f" That is {hours(b['minutes'])} at this use." if left else ""), advice="Solve", act=["solve", "battery"])
         for f in s.get("faults") or []:
             if f and f["kind"] in self.FAULTS:
-                place, title, unit, advice, value = self.FAULTS[f["kind"]]
-                if f["count"] == 1:
-                    unit, value = [re.sub(r"(ERROR|RESTART|PROGRAM)S", r"\1", w) for w in (unit, value)]
-                add("fault " + f["kind"], True, place, value.format(n=f["count"]), title, level="2", name={"disk": "DRIVE"}.get(place, place.upper()),
-                    code=str(f["count"]), file=f["file"], unit=unit, advice=advice, act=["fault", f["kind"]])
+                place, show, level, title, advice = self.FAULTS[f["kind"]]
+                n = f["count"]
+                line, short = {"amnesia": (f"Linux stopped {f['file'].upper()}." if n == 1 else f"Linux stopped {n} programs. The last one was {f['file'].upper()}.", f"{n} KILLED"),
+                               "corruption": (f"{n} counted error{'s' * (n > 1)}. Save your important files first.", f"{n} DISK ERROR{'S' * (n > 1)}"),
+                               "betrayal": (f"The graphics chip hung and restarted {'one time' if n == 1 else f'{n} times'}.", "CHIP RESTARTED")}[f["kind"]]
+                add("fault " + f["kind"], True, place, str(n), title, level=level, code=str(n), show=show, m=n, step=n, line=line, more=f["file"].upper(), short=short,
+                    advice=advice, act=["solve", show, f["file"]])
         q = s.get("queue") or {"line": 0}
         if q["line"] >= 4 or "cores" in self.on and q["line"] > 3:
-            add("cores", True, "cores", f"{q['line']:.1f} PER CORE", "CORES JAMMED", level="2", name="CORES", tag=f"{s['load']['cpu']:.0%}", sub="IN USE",
-                code=f"{q['line']:.1f}", file="CORES", unit="PER CORE",
-                **({"advice": f"CLOSE {q['name'].upper()}, {q['copies']} COPIES RUN", "act": ["close", q["name"]]} if q.get("name") else {}))
+            add("cores", True, "cores", f"{q['line']:.1f}", "CORES JAMMED", level="2", code=f"{q['line']:.1f}", show="cores", m=max(1, int(q["line"])), step=(q["line"] >= 6) + (q["line"] >= 8),
+                line=f"{q['line']:.1f} programs wait for each core." + (f" {q['copies']} copies of {q['name'].upper()} run." if q.get("name") else ""), more="WAIT FOR EACH CORE",
+                short=f"CORES {q['line']:.1f}", who=q.get("name", ""), advice="Solve", act=["solve", "cores", q.get("name", "")])
         self.warn(s, add)
-        self.on = set(now)
-        # A warning whose alarm has come is not said twice.
-        return [{"id": k, **v} for k, v in now.items() if not (k.startswith("soft ") and k[5:] in now)]
+        self.on = set(found)
+        self.began = {k: self.began.get(k, round(time.time() if clock is None else now)) for k in found}
+        # A warning whose alarm has come is not said twice. The most urgent alarm stands first.
+        out = [{"id": k, "since": self.began[k], **v} for k, v in found.items() if not (k.startswith("soft ") and k[5:] in found)]
+        return sorted(out, key=lambda a: (not a["red"], a.get("level", "9"), a["since"]))
 
     def warn(self, s, add):
         """Warnings that have no alarm. The load of a MAGI block may be red here: that is a red light, but not an alarm."""
@@ -525,33 +639,34 @@ class Alarms:
             share = min(1, wait * limit / 100) if waits else use
             if waits and i == 1:
                 name = "DRIVE"
-            add("load " + place, False, place, f"{share:.0%}", name + (" WAITS" if waits else ""), name=name + (" WAITS" if waits else ""),
-                sub="WAIT" if waits else "IN USE", limit=level == "full")
+            add("load " + place, False, place, f"{share:.0%}", name + (" WAITS" if waits else ""), limit=level == "full", waits=waits, short=name + " WAITS" if waits else "")
         mem, _, cpu = s.get("faults") or [None] * 3
         if mem and mem["kind"] == "growth" and s["magi"][0] == "low":
-            add("growth", False, "memory", f"FULL IN {mem['count']} MIN", mem["file"].upper() + " GROWS", name=mem["file"].upper(),
+            add("growth", False, "memory", f"FULL IN {mem['count']} MIN", mem["file"].upper() + " GROWS", who=mem["file"], short=mem["file"].upper() + " GROWS",
                 advice=f"CLOSE {mem['file'].upper()}", act=["close", mem["file"]])
         if cpu and cpu["kind"] == "runaway" and s["magi"][2] == "low":
-            add("runaway", False, "cores", f"{cpu['count']} MINUTES", cpu["file"].upper() + " RUNS WILD", tag=str(cpu["count"]), sub="MINUTES", note=cpu["file"],
+            add("runaway", False, "cores", f"{cpu['count']} MINUTES", cpu["file"].upper() + " RUNS WILD", who=cpu["file"], short=cpu["file"].upper() + " RUNS WILD",
                 advice=f"CLOSE {cpu['file'].upper()}", act=["close", cpu["file"]])
-        if self.lim["services"]:
+        if self.switch["services"]:
             for u in s["failed"]:
                 if "service " + u not in self.on:
                     self.why[u] = why_failed(u)
                 code, unit, mine = self.why.get(u, ("0", "EXIT CODE", False))
-                add("service " + u, False, "services", u.upper(), "SERVICE FAILED", tag=str(len(s["failed"])), sub="FAILED", note="  ".join(s["failed"]),
-                    code=code, file=u, unit=unit, advice="OPEN THE LOG", act=["log", u, "user" if mine else "system"])
-        if self.lim["network"] and s.get("lost"):
-            add("network", False, "network", "LOST", "NETWORK", name="NETWORK", code="101", file=s["lost"], unit="UNREACHABLE", advice="NETWORK MENU", act=["network"])
-        if self.soft["firewall"] and s.get("shield", ["ok"])[0] == "bad":
-            add("firewall", False, "shield", "OFF", "FIREWALL", tag="OFF", sub="FIREWALL")
+                add("service " + u, False, "services", u.upper(), "SERVICE FAILED", short=u.upper() + " FAILED", code=code, more=f"{unit} {code}", advice="OPEN THE LOG", act=["log", u, "user" if mine else "system"])
+        if self.switch["network"] and s.get("lost"):
+            add("network", False, "network", "LOST", "NETWORK", short="NO NETWORK", more=s["lost"].upper(), advice="NETWORK MENU", act=["network"])
+        if self.switch["firewall"] and not s.get("firewall", True):
+            add("firewall", False, "shield", "OFF", "FIREWALL", short="FIREWALL OFF")
 
 
-def tags(found):
-    """One tag for each thing on the wall. An alarm comes before a warning, red before yellow, and then the first one."""
-    out = {}
-    for a in sorted(found, key=lambda a: (not a["red"], not a.get("limit"))):
-        out.setdefault(a["place"], {"alarm": a["red"], "red": a["red"] or bool(a.get("limit")), "name": a.get("name", ""), "value": a.get("tag", a["value"]), "sub": a.get("sub", ""), "note": a.get("note", "")})
+def signals(s, found, options):
+    """The names of all problems for the bar, red first: [text, "red" or "yellow"]."""
+    out = [[a["short"], "red" if a["red"] else "yellow"] for a in found if a.get("short")]
+    out += [[("HEAT" if n == "HEAT" else n) + " NOT READ", "yellow"] for n, age in s["old"].items() if age >= options["frozen.after"]]
+    if s.get("restart"):
+        out.append(["RESTART NEEDED", "yellow"])
+    if s.get("days", 0) > 30:
+        out.append([f"SYSTEM {s['days']} DAYS", "yellow"])
     return out
 
 
@@ -594,7 +709,7 @@ def culprit(tasks):
             return None
     except OSError:
         return None
-    return {"advice": f"CLOSE {name.upper()}, IT USES {use:.0%}", "act": ["close", name]}
+    return {"who": name, "use": round(use, 2)}
 
 
 def drive_errors():
@@ -757,18 +872,186 @@ class Faults:
         return out
 
 
-def curves(tasks, step, memo={"task": None, "keys": [], "cpu": None}):
-    """Two seconds of the graph: key presses per second and processor use, and the main task once a second."""
+class Programs:
+    """The programs of the computer by name: their own memory, and how many cores they use. Helpers of a program count with it."""
+
+    def __init__(self):
+        self.names, self.groups = {}, {}
+
+    def name(self, tasks, pid):
+        """Firefox starts many helpers with names of their own. They run the same program file, so the first of them gives the name."""
+        d = tasks.procs[pid]
+        key = (pid, d["born"], d["name"])
+        if key not in self.names:
+            here, up, first = self.file(pid), d["up"], d
+            while here and up in tasks.procs and self.file(up) == here and tasks.procs[up]["name"] not in Tasks.SHELLS:
+                first, up = tasks.procs[up], tasks.procs[up]["up"]
+            self.names[key] = first["name"]
+        return self.names[key]
+
+    @staticmethod
+    def file(pid):
+        try:
+            return os.readlink(f"/proc/{pid}/exe")
+        except OSError:
+            return ""                            # it belongs to another user
+
+    def look(self, tasks, cores, total):
+        """At most eight rows, the largest first. The last row belongs to the program that uses the most cores, if it is not there already."""
+        groups = {}
+        for pid, d in tasks.procs.items():
+            if pid == 2 or d["up"] == 2:         # the kernel itself
+                continue
+            g = groups.setdefault(self.name(tasks, pid), {"pids": [], "rss": 0, "use": 0.0, "born": 1e18})
+            g["pids"].append(pid)
+            g["rss"] += d["rss"]
+            g["use"] += tasks.share.get(pid, 0) * cores
+            g["born"] = min(g["born"], int(d["born"]))
+        if len(self.names) > 4000:
+            self.names = {}
+        for name, g in groups.items():           # a little smoothed, so that the numbers do not jump
+            g["cores"] = 0.6 * self.groups[name]["cores"] + 0.4 * g["use"] if name in self.groups else g["use"]
+        self.groups = groups
+        busy = max(groups, key=lambda n: groups[n]["cores"], default=None)
+        for name in sorted(groups, key=lambda n: -groups[n]["rss"])[:14] + [busy] * (busy is not None):
+            # Memory of its own only. Shared parts, such as fonts, would count many times.
+            own = [re.search(r"^RssAnon:\s+(\d+)", read(f"/proc/{p}/status"), re.M) for p in groups[name]["pids"]]
+            groups[name]["own"] = sum(int(m[1]) for m in own if m) * 1024
+        rows = sorted((n for n in groups if groups[n].get("own", 0) > 2 ** 20), key=lambda n: -groups[n]["own"])[:8]
+        if busy and busy not in rows and groups[busy]["cores"] >= 0.1:
+            rows = rows[:7] + [busy]
+        return [{"name": n, "bytes": groups[n].get("own", 0), "share": round(groups[n].get("own", 0) / total, 4), "cores": round(groups[n]["cores"], 1)} for n in rows]
+
+
+def size(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+
+
+class Talk:
+    """What the MAGI say to each other. Each line is a fact that was read in this moment, and nothing is guessed.
+
+    Block 0 is BALTHASAR (memory), 1 CASPER (disk work), 2 MELCHIOR (processor). look() gives [[block, text], ...], and how it ended.
+    """
+    MAKERS = Faults.WORKERS | {"cc1obj", "rustdoc", "javac", "tsc", "gradle", "cmake", "node-gyp"}
+
+    def __init__(self):
+        self.known, self.fresh, self.job, self.wrote, self.quiet = None, {}, None, [], 0.0
+
+    @staticmethod
+    def io(pids):
+        """Bytes that these programs read and wrote on drives. Only for programs of this user."""
+        got = [0, 0]
+        for p in pids:
+            text = read(f"/proc/{p}/io")
+            for i, word in enumerate(("read_bytes", "write_bytes")):
+                m = re.search(rf"^{word}: (\d+)", text, re.M)
+                got[i] += int(m[1]) if m else 0
+        return got
+
+    def look(self, groups, s, free, written, dirty, now=None):
+        now = time.monotonic() if now is None else now
+        names = set(groups)
+        rest = f"{size(free)} FREE"
+        idle = sum(t == "idle" for t in s["threads"])
+        self.wrote = self.wrote[-3:] + [written]
+        speed = min(self.wrote[-2:]) if len(self.wrote) > 1 else 0
+        if self.known is None:
+            self.known = names
+        for n in names - self.known:
+            self.fresh[n] = now
+        self.known = names
+        self.fresh = {n: t for n, t in self.fresh.items() if n in names and now - t < 12}
+        if self.job is None:
+            self.begin(groups, names, speed, now)
+            if self.job is None:
+                return [], None
+        j = self.job
+        j["step"] += 1
+        g, step = groups.get(j["name"]), j["step"]
+        load = round(s["cpu"] * 100)
+        if j["kind"] == "start":
+            title, took = j["name"].upper()[:9], self.io(g["pids"]) if g else [0, 0]
+            if step == 1:
+                return [[2, title + " STARTS"]], None
+            if step == 2 and g:
+                return [[1, f"READS {size(took[0])}"]] * (took[0] > 1e6) + [[0, "TAKES " + size(g.get("own", g["rss"]))]] + [[2, f"{g['cores']:.0f} CORES WORK"]] * (g["cores"] >= 1.5), None
+            if step == 3 and g:
+                return [[0, f"NOW {s['mem']:.0%} FULL"], [0, rest], [2, f"{idle} CORES REST"]], None
+            self.stop(now)
+            return [], "calm"
+        if j["kind"] == "build":
+            if names & self.MAKERS:
+                j["last"] = now
+            elif now - j["last"] > 4:
+                self.stop(now)
+                return [[2, "THE BUILD ENDS"], [2, f"IT TOOK {round(j['last'] - j['at'])} S"]], "calm"
+            busy = sum(t != "idle" for t in s["threads"])
+            return {1: [[2, "A BUILD RUNS"]], 2: [[2, f"{busy} CORES WORK"], [0, rest]], 3: [[1, f"WRITES {size(speed)}/S"]] if speed > 1e6 else [], 5: [[2, f"{load}% BUSY"]], 7: [[0, f"NOW {s['mem']:.0%} FULL"]]}.get(step, []), None
+        if j["kind"] == "copy":
+            done = self.io(g["pids"])[1] - j["from"] if g else j.get("done", 0)
+            j["done"] = max(done, j.get("done", 0))
+            if speed < 10e6 or not g:
+                self.stop(now)
+                return [[1, f"{size(j['done'])} WRITTEN"], [0, f"{size(dirty)} WAIT"] if dirty > 20e6 else [0, "ALL ON DISK"]], "calm"
+            return {1: [[1, j["name"].upper()[:9] + " WRITES"]], 2: [[1, f"{size(speed)} EACH S"], [0, f"HOLDS {size(dirty)}"]], 4: [[1, f"{size(done)} DONE"]], 6: [[2, f"{load}% BUSY"]]}.get(step, [[1, f"{size(done)} DONE"]] if step % 6 == 0 else []), None
+        # nerv-update: is there room, is there a way back, and does the new system run?
+        profile = re.search(r"system-(\d+)-link", self.link("/nix/var/nix/profiles/system"))
+        if "nerv-update" not in names:
+            self.stop(now)
+            if self.link("/run/current-system") != j["was"]:
+                return [[2, "THE NEW ONE RUNS"], [0, "OLD ONE IS KEPT"]], "yes"
+            return [[2, "NOTHING CHANGED"]], "calm"
+        try:
+            v = os.statvfs("/nix/store")
+            room = [[1, f"{size(v.f_bavail * v.f_frsize)} FREE"]]
+        except OSError:
+            room = []
+        kept = [[0, f"KEEPS SYSTEM {profile[1]}"]] if profile else []
+        return {1: [[2, "UPDATE RUNS"]], 2: room + kept, 4: [[2, f"{load}% BUSY"]], 6: [[0, rest]]}.get(step, []), None
+
+    @staticmethod
+    def link(path):
+        try:
+            return os.readlink(path)
+        except OSError:
+            return ""
+
+    def begin(self, groups, names, speed, now):
+        def job(kind, name, **more):
+            self.job = {"kind": kind, "name": name, "at": now, "last": now, "step": 0, **more}
+        if "nerv-update" in names:
+            return job("update", "nerv-update", was=self.link("/run/current-system"))
+        if now - self.quiet < 6:
+            return
+        makers = [n for n in names & self.MAKERS if groups[n]["cores"] >= 0.8]
+        if makers:
+            return job("build", makers[0])
+        if speed > 60e6:
+            pids = [(self.io(g["pids"])[1], n) for n, g in groups.items() if g["cores"] > 0.02]
+            now_wrote = {n: b for b, n in pids}
+            grown = {n: b - self.before.get(n, b) for n, b in now_wrote.items()} if hasattr(self, "before") else {}
+            self.before = now_wrote
+            if grown and max(grown.values()) > 30e6:
+                name = max(grown, key=grown.get)
+                return job("copy", name, **{"from": now_wrote[name] - grown[name]})
+        for n in self.fresh:
+            if n not in Tasks.OURS and (groups[n]["rss"] > 120e6 or groups[n]["cores"] >= 0.8):
+                del self.fresh[n]
+                return job("start", n)
+
+    def stop(self, now):
+        self.job, self.quiet = None, now
+
+
+def between(tasks, typing, memo={"task": None, "keys": 0}):
+    """The two seconds until the next reading: the main task once a second, and five times a second whether you type."""
     end = time.monotonic() + 2
     while time.monotonic() < end:
-        time.sleep(max(0, min(step, end - time.monotonic())))
-        now, keys, cpu = time.monotonic(), key_presses() or 0, cpu_counters()["cpu"]
-        memo["keys"] = [k for k in memo["keys"] if now - k[0] < 1.05] + [(now, keys)]
-        old = memo["cpu"] or cpu
-        memo["cpu"] = cpu
-        busy = 1 - (cpu[1] - old[1]) / (cpu[0] - old[0]) if cpu[0] > old[0] else 0.0
-        first = memo["keys"][0]
-        print(json.dumps({"curve": [max(0, keys - first[1]) / max(1.0, now - first[0]), round(max(0, busy), 3)], "step": step}), flush=True)
+        time.sleep(max(0, min(0.2 if typing else 1.0, end - time.monotonic())))
+        now, keys = time.monotonic(), key_presses() or 0
+        if keys != memo["keys"]:
+            memo["keys"] = keys
+            print('{"typed": true}', flush=True)
         if now - memo.get("asked", 0) >= 0.9:
             memo["asked"] = now
             task = tasks.now()
@@ -788,6 +1071,72 @@ def shared():
         if p.get("media.class") == "Video/Source" and not p.get("device.api"):
             return True
     return False
+
+
+def listening():
+    """The programs that listen to the microphone or look through the camera now: [["MIC", "FIREFOX"], ...]"""
+    out = []
+    if any("RUNNING" in read(f) for f in glob.glob("/proc/asound/card*/pcm*c/sub*/status")) or run("pactl", "list", "short", "source-outputs").strip():
+        try:
+            nodes = json.loads(run("pw-dump") or "[]")
+        except ValueError:
+            nodes = []
+        for node in nodes:
+            info = node.get("info") or {}
+            p = info.get("props") or {}
+            # A meter that shows the loudness of your own speakers does not listen to you.
+            if p.get("media.class") == "Stream/Input/Audio" and info.get("state") == "running" and not p.get("stream.monitor") and p.get("stream.capture.sink") not in (True, "true"):
+                out.append(["MIC", tidy(p.get("application.name") or p.get("application.process.binary") or p.get("node.name") or "A PROGRAM")])
+    if (n := read("/sys/module/uvcvideo/refcnt")).isdigit() and int(n):
+        for fd in glob.glob("/proc/[0-9]*/fd/*"):
+            try:
+                if os.readlink(fd).startswith("/dev/video"):
+                    name = tidy(read("/proc/" + fd.split("/")[2] + "/comm"))
+                    if name not in ("pipewire", "wireplumber"):
+                        out.append(["CAM", name])
+            except OSError:
+                pass
+    seen = []
+    for kind, name in out:
+        if [kind, name.upper()] not in seen:
+            seen.append([kind, name.upper()])
+    return seen
+
+
+def bar_colors(memo={}):
+    """The colors of the look that you use now."""
+    mine = {**table(ETC + "/defaults.json", {}), **table(MINE, {})}
+    look, frame = mine.get("look", "orange"), mine.get("frame", "orange")
+    name = look if look != "orange" or frame == "orange" else "orange-" + frame
+    if name not in memo:
+        memo[name] = {"ok": "#39ff6a", "warn": "#ffd400", "bad": "#ff2a1a", "line": "#ff7a00", "num": "#ffb000", "ink": "#dcdcd8", "bg": "#000000", **table(f"{ETC}/themes/{name}.json", {})}
+    return memo[name]
+
+
+def bar_line(s, options, room, age=0.0):
+    """One part of the bar: the names of all problems, who listens, and the three blocks with their numbers."""
+    c, out = bar_colors(), []
+    esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;")
+    box = lambda t, color: f'<span background="{color}" foreground="#000000"> {esc(t)} </span>'
+    names = s["signals"] if options["bar.problems"] else [x for x in s["signals"] if x[1] == "red"]
+    if age >= options["frozen.after"]:
+        names = [[f"NO DATA {age:.0f} S", "yellow"]]
+    parts = [[f"{kind}  {who}", "mic"] for kind, who in (s.get("mic") or [])] + names
+    left, shown = room, []
+    for i, (t, kind) in enumerate(parts):
+        if len(t) + 3 > left and i:
+            shown.append(f'<span foreground="{c["warn"]}">+{len(parts) - i}</span>')
+            break
+        left -= len(t) + 3
+        shown.append(f'<span foreground="{c["num"]}">[ {esc(t)} ]</span>' if kind == "mic" else box(t, c["bad"] if kind == "red" else c["warn"]))
+    for i in (1, 0, 2):
+        color = c[{"low": "ok", "high": "warn", "full": "bad"}[s["cells"][i]]]
+        word = ["MEM", "GPU" if s["gpuKind"] == "graphics" else "DISK", "CPU"][i]
+        value = [s["load"]["mem"], s["load"]["gpu"], s["load"]["cpu"]][i]
+        cell = f'<span foreground="{color}">{"⬡" if s["cells"][i] == "low" else "⬢"}</span>'
+        plain = s["cells"][i] == "low"
+        out.append(cell + (f' <span foreground="{c["line"] if plain else color}">{word}</span> <span foreground="{c["ink"] if plain else color}">{value * 100:.0f}</span>' if options["bar.numbers"] else ""))
+    return "  ".join(shown + ["   ".join(out)])
 
 
 def main():
@@ -811,81 +1160,115 @@ def main():
             with open(SEEN, "w") as f:
                 f.write(json.dumps({**seen, "boot": read("/proc/sys/kernel/random/boot_id")}) + "\n")
         return
-    try:
-        mine = json.loads(read(ETC + "/defaults.json", "{}"))
-        LIMITS.update(mine.get("alarms", {}))
-        WARNINGS.update(mine.get("warnings", {}))
-        LOADS.update(mine.get("limits", {}))
-    except ValueError:
-        pass
-    alarms, rates, cpu, slow, tick = Alarms(LIMITS, WARNINGS), Rates(), cpu_counters(), {}, 0
-    tasks, network, bar, calm, faults, queue = Tasks(), Network(), "--bar" in sys.argv, [], Faults(), Queue()
+    told, options = table(ETC + "/defaults.json", {}), Options()
+    SWITCHES.update({k: v for part in ("alarms", "warnings") for k, v in (told.get(part) or {}).items() if k in SWITCHES and type(v) is bool})
+    LOADS.update(told.get("limits") or {})
+    bar = "--bar" in sys.argv
+    if not bar:
+        for s in readings(options, bar):
+            print(json.dumps(s), flush=True)
+            if "--once" in sys.argv:
+                return
+        return
+    # The bar has a second thread: if a reading hangs, the bar still says how old its numbers are.
+    box = {"s": None, "at": time.monotonic()}
+
+    def work():
+        for s in readings(options, bar):
+            box.update(s=s, at=time.monotonic())
+    threading.Thread(target=work, daemon=True).start()
+    while box["s"] is None:
+        time.sleep(0.1)
+    while True:
+        s = box["s"]
+        tip = f"CASPER {s['gpuKind']} {s['load']['gpu']:.0%}\nBALTHASAR memory {s['load']['mem']:.0%}\nMELCHIOR processor {s['load']['cpu']:.0%}"
+        tip += "".join("\n" + t for t, _ in s["signals"])
+        worst = "bad" if any(k == "red" for _, k in s["signals"]) or "full" in s["cells"] else "warn" if s["signals"] or "high" in s["cells"] else "ok"
+        print(json.dumps({"text": bar_line(s, options, room(), time.monotonic() - box["at"]), "class": worst, "tooltip": tip}), flush=True)
+        if "--once" in sys.argv:
+            return
+        time.sleep(1 if time.monotonic() - box["at"] > 3 else 2)
+
+
+def room(memo=[0, 60]):
+    """How many letters of problem names fit in the bar, on the smallest screen."""
+    if memo[0] % 15 == 0:
+        wide = [m["width"] / m["scale"] if m.get("transform", 0) % 2 == 0 else m["height"] / m["scale"] for m in hyprland("j/monitors") or [] if m.get("scale")]
+        memo[1] = max(16, round((min(wide, default=1920) / 2 - 540) / 10.5))
+    memo[0] += 1
+    return memo[1]
+
+
+def readings(options, bar):
+    """One dictionary with everything, every two seconds."""
+    alarms, rates, cpu, slow, tick = Alarms(options), Rates(), cpu_counters(), {}, 0
+    tasks, network, calm, faults, queue = Tasks(), Network(), [], Faults(), Queue()
+    fresh, programs, talk, said = Fresh(), Programs(), Talk(), 0
     tasks.look(cpu["cpu"][0])
-    rates.update({"net": net_bytes(), "disk": disk_ticks()})
+    rates.update({"net": net_bytes(), "disk": disk_ticks(), "written": disk_written()})
     time.sleep(0.3)
     while True:
+        options.fresh()
         new = cpu_counters()
         use, cpu = cpu_use(cpu, new), new
         keys = key_presses()
-        r = rates.update({"net": net_bytes(), "disk": disk_ticks(), **({} if keys is None else {"keys": keys})})
+        r = rates.update({"net": net_bytes(), "disk": disk_ticks(), "written": disk_written()})
         threads = [v for k, v in use.items() if k != "cpu"]
-        while len(threads) > 32:      # big processors: one cell for each pair
-            threads = [max(threads[i:i + 2]) for i in range(0, len(threads), 2)]
         if tick % 5 == 0:             # these change slowly
-            bad = failed_units()
-            slow = {"failed": bad, "services": services(bad), "shield": shield(), "disks": disks()}
+            slow = {"failed": failed_units(), **shield(), "disks": disks()}
         gpu = graphics()
-        if not bar:
-            tasks.look(new["cpu"][0])
+        tasks.look(new["cpu"][0])
         # The blocks answer to the last six seconds, so one short peak does not turn them red.
         now = {"cpu": use.get("cpu", 0), "mem": memory(), "gpu": gpu if gpu is not None else min(1, r["disk"] / 1000)}
         calm = calm[-2:] + [now]
+        cores, m = len(use) - 1, dict(re.findall(r"^(\w+):\s+(\d+)", read("/proc/meminfo"), re.M))
+        total = int(m.get("MemTotal", 1)) * 1024
         s = {
             "load": {k: sum(c[k] for c in calm) / len(calm) for k in now},
-            "sync": None if pressure() is None else 100 - pressure(),
-            "fan": fan(), "lost": "" if bar else network.lost(), "culprit": None if bar else culprit(tasks),
-            "host": os.uname().nodename.split(".")[0],
-            "cpu": now["cpu"], "threads": [level(t) for t in threads], "mem": now["mem"],
-            "gpu": now["gpu"],
+            "lost": network.lost(), "culprit": culprit(tasks), "host": os.uname().nodename.split(".")[0],
+            "cpu": now["cpu"], "threads": [level(t) for t in threads], "mem": now["mem"], "gpu": now["gpu"], "total": total,
             "gpuKind": "graphics" if gpu is not None else "disk",
             # log scale: 1 kB/s is nearly flat, 100 MB/s is full height
             "net": min(1, max(0, math.log10(max(r["net"], 1) / 1000) / 5)),
-            "heat": heat(), "battery": battery(),
-            "keys": keys is not None, **slow,
+            "heat": heat(), "battery": battery(), "fan": spin(), "keys": keys is not None, **slow,
             # 1 = as long as LOADS allows. The order of the blocks: BALTHASAR, CASPER, MELCHIOR.
             "waits": [(pressure(k) or 0) / LOADS["waits"][w] for k, w in (("memory", "memory"), ("io", "drive"), ("cpu", "processor"))],
             "limits": [LOADS[k] for k in ("memory", "graphics", "processor")],
-            "queue": {"line": 0} if bar else queue.look(tasks.procs, len(use) - 1),
+            "queue": queue.look(tasks.procs, cores),
         }
-        s["faults"] = faults.look(tasks, len(use) - 1, s["heat"], free_memory())
+        s["faults"] = faults.look(tasks, cores, s["heat"], int(m.get("MemAvailable", 0)) * 1024)
+        s["programs"] = [] if bar else programs.look(tasks, cores, total)
+        if bar and options["bar.mic"] and tick % 2 == 0:
+            slow["mic"] = s["mic"] = listening()
         if FAKE:
-            try:
-                s.update(json.loads(read(FAKE, "{}")))
-            except ValueError:
-                pass
-        s["magi"] = loads(s["load"], s["waits"])
-        found = alarms.check(s)
-        s["alarms"], s["warnings"], s["tags"] = [a for a in found if a["red"]], [a for a in found if not a["red"]], tags(found)
-        if "--bar" in sys.argv:
-            # The same three blocks as on the wall, from left to right: CASPER, BALTHASAR, MELCHIOR.
-            cells = [s["magi"][i] for i in (1, 0, 2)]
-            for i, f in enumerate(s["faults"][k] for k in (1, 0, 2)):
-                if f:
-                    cells[i] = "full" if f["red"] else "high" if cells[i] == "low" else cells[i]
-            worst = "bad" if "full" in cells else "warn" if "high" in cells else "ok"
-            tip = (f"CASPER {s['gpuKind']} {s['load']['gpu']:.0%}\nBALTHASAR memory {s['load']['mem']:.0%}\nMELCHIOR processor {s['load']['cpu']:.0%}"
-                   f"\nfailed services {len(s['failed'])}")
-            print(json.dumps({"text": "".join("⬡" if c == "low" else "⬢" for c in cells),
-                              "class": worst, "tooltip": tip}), flush=True)
-        else:
-            print(json.dumps(s), flush=True)
-        if "--once" in sys.argv:
-            return
+            s.update(table(FAKE, {}))
+        # An old number is still shown, with its age. An alarm needs a number of now.
+        live = dict(s)
+        s["heat"], s["battery"], s["fan"] = fresh.keep("HEAT", s["heat"]), fresh.keep("BATTERY", s["battery"]), fresh.keep("FAN", s["fan"])
+        s["old"] = fresh.ages()
+        live["magi"] = s["magi"] = loads(s["load"], s["waits"])
+        found = alarms.check(live)
+        s["heatFor"], s["options"] = live["heatFor"], dict(options)
+        s["alarms"], s["warnings"] = [a for a in found if a["red"]], [a for a in found if not a["red"]]
+        s["signals"] = signals(s, found, options)
+        # Other people may see the screen. Then the bar says how many problems there are, and names none.
+        if bar and s["signals"] and shared():
+            n, red = len(s["signals"]), any(k == "red" for _, k in s["signals"])
+            s["signals"] = [["1 PROBLEM" if n == 1 else f"{n} PROBLEMS", "red" if red else "yellow"]]
+        s["cells"] = list(s["magi"])
+        for i, f in enumerate(s["faults"]):
+            if f:
+                s["cells"][i] = "full" if f["red"] else "high" if s["cells"][i] == "low" else s["cells"][i]
+        if not bar and "talk" not in s:
+            lines, end = talk.look(programs.groups, s, int(m.get("MemAvailable", 0)) * 1024, r["written"], (int(m.get("Dirty", 0)) + int(m.get("Writeback", 0))) * 1024)
+            said += bool(lines or end)
+            s["talk"] = {"n": said, "lines": lines, "end": end, "job": (talk.job or {}).get("name", "")}
+        yield s
         tick += 1
         if bar:
             time.sleep(2)
         else:
-            curves(tasks, 1.0 if (s["battery"] or {}).get("draining") else 0.2)
+            between(tasks, keys is not None and not (s["battery"] or {}).get("draining"))
 
 
 if __name__ == "__main__":

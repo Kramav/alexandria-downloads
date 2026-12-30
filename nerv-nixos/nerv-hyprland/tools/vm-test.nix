@@ -37,7 +37,7 @@ let
   };
 in
 {
-  desktop = test "desktop" ./desktop.py [ (base 1920 1080) ];
+  desktop = test "desktop" ./desktop.py [ (base 1920 1080) { users.users.alice.extraGroups = [ "wheel" ]; } ];
   codes = test "codes" ./codes.py [
     (base 1920 1080)
     ({ pkgs, ... }: { environment.systemPackages = [ pkgs.git ]; })

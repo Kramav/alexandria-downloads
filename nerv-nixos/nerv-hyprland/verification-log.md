@@ -1,6 +1,6 @@
 # NERV desktop — verification log
 
-> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). It records what was built, tested and measured, how, and with what result.
+> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). Latest, pass 15: **2026-12-29** (§20, the new style of all screens). It records what was built, tested and measured, how, and with what result.
 
 ## 1. Method
 
@@ -272,3 +272,25 @@ Decisions 48 to 51, drawn in mockups/round-8.html (not in this download) and app
 - **Cost of a moving failure state:** 134 to 142% of one core at 15 pictures a second, 60% after its first minute. The test machine draws with the processor alone; a computer with a graphics chip needs less. **That number was not measured.**
 - **Run on this change:** `alarms`, `faults`, `codes`, `guard`, `desktop`, `vote`, `tall`, `boot`, `uefi`, `together` (133 checks beside `kali.nix`), `update`, and SEELE's `call` and `daily`. Not repeated: `large`, `fallback`, `f3`. After the last run of the others, only the number of yellow rows and their pause during a SEELE call changed; `alarms`, `codes`, `call` and `daily` ran again on that.
 - **Not tested:** real hardware, and two screens at once.
+
+## 20. Pass 15, 2026-12-29: the new style of all screens, Solve, settings
+
+Decisions 52 to 59, drawn in mockups/screens.html (not in this download) (60 screens) and approved by the user. Every screen of NERV changed, so every machine ran again. Where an older section describes how a screen looks, this section replaces it.
+
+- **Script checks:** 144 of 144 pass, alone and beside `kali.nix`.
+- **After the last code changes** (start file for Hyprland, names in `nerv-update`), these ran again: `desktop`, `f3`, `update`, and SEELE's `call` and `nerv`. The other machines ran shortly before that.
+- **Alarms (`alarms`, real key presses):** large, then a band, then a red row; the ring turns both ways and comes back to its start; Return belongs to the terminal in the first five seconds. **A window never moves under an alarm:** its place is compared before, during and after. A disk that gets fuller gives SECOND TIME. The reminder comes. Heat must last: with the setting at 30 s, the alarm came after 34 s, and yellow came first. Ignored alarms stay away.
+- **Solve (`alarms`):** the list shows real sizes and the exact command, and nothing runs without Enter.
+- **Settings (`alarms`):** a value changed with the arrow keys is the value that `nerv-ctl` gives, and it is in the file that the page names.
+- **Lock (`guard`):** a wrong password never unlocks, also when one of the MAGI votes for it. Each wrong try takes longer (2.3 s, then 4.5 s in this test). The way to the desktop takes 3.7, 5.8 and 7.8 s after a short, middle and long absence. **Control:** with a planted fault in the drawing, a plain field appears and the right password opens it.
+- **The lock now holds after 1.9 s; before, it needed 13 s.** Cause: the page had no size in its first moment and drew thousands of cells. The planted fault found it.
+- **The MAGI talk (`codes`):** a program that takes 600 MB starts. MELCHIOR says TAIL STARTS, BALTHASAR says TAKES 648 MB, and then they are quiet.
+- **Volume keys and permission window (`desktop`):** new checks. The volume is read back from the sound server, and the display comes and goes. Esc refuses a request to restart a service, a wrong password does not allow it, the right one does. **Found:** `pkexec` has no rights in NixOS 26.11, so the test sends the request over D-Bus, as programs do.
+- **Cost of the wall, one core of the test machine:** 19 to 22% in view, 10 to 16% behind glass, 3% behind a full screen, 3% with glass off (six runs; one more run beside two busy machines gave 35%). Round 8 had 31.4, 17.3, 3.5 and 3.6%.
+- **Cost of a moving failure picture (`faults`):** 42 to 44% of one core, 20% when calm. Round 8 had 134 to 142%.
+- **Screens:** 1920 x 1080, 2560 x 1440 and 1080 x 1920. **By eye:** all of them, both looks, both languages.
+- **Faults found by eye, and fixed:** on the tall screen, the words of an alarm crossed its buttons while it moved down. In the boot menu, long names were cut off on a 1024 pixel screen. Rows covered the band of a SEELE call.
+- **Other faults found and fixed:** the Tab key (found by reading) at the login set the count of wrong tries back to zero. The title strip of a terminal lost its process number, because bash wrote its own title. While the screen is shared, the bar named a program; it now says only how many problems there are.
+- **Open, cause not proven:** four times a key press did not arrive: twice the password at the login, once Esc, once Super+S. Each time, three test machines ran at once. It did not happen again in 24 new login pages, 21 cold starts, 24 Esc presses and 8 key presses after a reload. The likely cause is the keyboard of the test machine under load. The login test now waits for the picture of the page, and takes a picture after typing.
+- **`update`, and a step from the released round 8 to this version (`48c6657`), driven by the old `nerv-update`:** two faults found. (1) The old program restarts four services in one line. One of them, `nerv-osd`, no longer existed, so **nothing** restarted and the old wall stayed. Now the name still exists and ends the old helpers; the new wall and bar come without a new login. (2) Hyprland keeps the file that it found at login, so new keys never came before the next login, in any earlier update either. Now it starts from `hypr/start.lua`, and `update` checks that a new key works at once. **In the step from round 8, the new keys and the volume keys still need one restart.**
+- **Not tested:** real hardware, two real screens, real heat, a real battery that gets empty.

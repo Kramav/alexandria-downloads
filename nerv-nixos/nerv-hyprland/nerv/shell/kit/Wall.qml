@@ -1,241 +1,215 @@
 import QtQuick
-import QtQuick.Shapes
 import qs.kit
 import "Geo.js" as Geo
 // The desktop wall. Every shape and every number is a real reading from Sense.
-Item {
+//   left edge, above: the largest programs. left edge, below: the machine itself. All bars have one scale, the thin line stands at 100%.
+//   middle: the three MAGI. right edge: clock and network.
+Page {
     id: w
-    property bool covered: false          // windows are on top: everything stays, but darker (nerv-ctl behind) and drawn less often
+    property bool covered: false          // windows are on top: the words of the lists leave, the bars stay
     property bool hidden: false           // nothing of the wall can be seen: nothing is drawn again
     property bool full: true              // false on second monitors: the name and the clock only
-    readonly property bool move: Look.motion && !covered && !hidden && !Sense.onBattery
-    readonly property bool tall: height > width
-    readonly property real cx: tall ? 540 : 960          // the middle of the MAGI; the lock screen glides here
-    readonly property real cy: tall ? 790 : 455
-
-    property bool red: s.alarms.length > 0          // an alarm runs, also when you minimized or ignored it
-    property bool big: false                        // a large alarm is on the screen
-    // Every thing with a problem has its own place for a tag, so two tags never meet. The rest of the room steps back.
-    readonly property var tags: s.tags || ({})
-    readonly property bool soft: (s.warnings || []).length > 0
-    readonly property real rest: big ? 0.3 : red ? 0.45 : soft ? 0.65 : 1
-    function shine(key) { return tags[key] ? 1 : rest }
-    function hue(key) { const t = tags[key]; return !t ? Look.line : t.alarm ? Look.alert : t.red ? Look.bad : Look.warn }
-
+    property bool red: s.alarms.length > 0
     property var s: Sense.s
     property var task: Sense.task
     property var net: Sense.net
-    property var heat: Sense.heat
-    property var fan: Sense.fan
-    property var pilot: Sense.pilot
-    property var unit: Sense.unit
-    property double drawn: 0
-    // Red breathes slowly, about once in two seconds. It moves in the same steps as the graph:
-    // a free animation would draw the whole wall 60 times a second, and so keep a slow computer red.
-    property int beat: 0
-    // At the limit, the computer has better things to do than to draw: one picture a second, and nothing breathes.
+    readonly property bool move: Look.motion && !covered && !hidden && !Sense.onBattery
+    readonly property bool dead: Sense.age >= Look.option("frozen.after")     // no reading comes any more
     readonly property bool strained: s.magi.indexOf("full") >= 0
     // Behind a terminal the wall steps back while you type, and comes back soon after the last key.
     property bool typing: false
     Timer { id: quiet; interval: 500; onTriggered: w.typing = false }
-    function listen() { if (covered && !hidden && Look.motion && Sense.pilot[Sense.pilot.length - 1] > 0) { typing = true; quiet.restart() } }
-    readonly property real glow: move && !strained ? 0.8 + 0.2 * Math.cos(beat * Math.PI / 5) : 1
-    function refresh() { if (!hidden) { s = Sense.s; task = Sense.task; net = Sense.net; heat = Sense.heat; fan = Sense.fan } }
-    function graph() {
-        // Behind windows two steps a second are enough.
-        const now = Date.now();
-        if (hidden || !full || now - drawn < (strained ? 950 : covered ? 450 : 0)) return;
-        drawn = now; pilot = even(Sense.pilot); unit = even(Sense.unit); beat++;
+    Connections {
+        target: Sense
+        function onSChanged() { w.refresh() }
+        function onTaskChanged() { w.refresh() }
+        function onTyped() { if (w.covered && !w.hidden && Look.motion) { w.typing = true; quiet.restart() } }
+        function onTalk(lines, end) { if (w.full && !w.hidden) debate.add(lines, end) }
     }
-    // Round off the steps between two readings.
-    function even(d) {
-        return d.map((v, i) => { let a = 0, n = 0; for (let k = -3; k <= 3; k++) if (d[i + k] !== undefined) { a += d[i + k] * (4 - Math.abs(k)); n += 4 - Math.abs(k) } return a / n });
-    }
-    onHiddenChanged: { refresh(); graph() }
-    onCoveredChanged: refresh()
-    Connections { target: Sense; function onSChanged() { w.refresh() } function onTaskChanged() { w.refresh() } function onTickChanged() { w.listen(); w.graph() } }
+    function refresh() { if (!hidden) { s = Sense.s; task = Sense.task; net = Sense.net } }
+    onHiddenChanged: { refresh(); if (hidden) debate.clear() }
+    readonly property var said: debate.said
+    Debate { id: debate; on: Look.motion; pause: w.covered || Sense.onBattery ? 125 : 66 }
 
-    readonly property string own: task ? task.load : "low"
-    readonly property color mark: own === "low" ? Look.ok : own === "high" ? Look.warn : Look.bad
-    // What one block shows. A red failure comes first, then the load, then a yellow failure.
+    light: !covered ? 1 : typing ? Math.min(Look.typing, Look.behind) : Look.behind
+    Behavior on light { enabled: Look.motion; NumberAnimation { duration: !w.covered ? 240 : w.typing ? 300 : 900; easing.type: Easing.InOutQuad } }
+
+    // The most serious trouble at one place: "", yellow or red.
+    function trouble(place, id) {
+        const hit = l => (l || []).some(a => a.place === place && (!id || a.id.replace("soft ", "") === id));
+        return hit(s.alarms) ? "red" : hit(s.warnings) ? "yellow" : "";
+    }
+    function hue(st, calm) { return dead ? Look.ink : st === "red" ? Look.alert : st === "yellow" ? Look.warn : calm }
     readonly property var words: ({ growth: "増殖", amnesia: "喪失", corruption: "破損", betrayal: "否定", meltdown: "過熱", runaway: "暴走" })
-    function block(i, word) {
-        const l = s.magi[i], f = s.faults ? s.faults[i] : null, use = s.load ? [s.load.mem, s.load.gpu, s.load.cpu][i] : 0, line = s.waits ? s.waits[i] : 0;
-        if (f && words[f.kind] && (f.red || l === "low")) return { text: Look.tr(words[f.kind]), level: f.red ? "full" : "high", cells: { kind: f.kind, much: f.much, yellow: 0, red: 0 } };
-        const part = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a))), [low, high] = (s.limits ? s.limits[i] : [75, 90]).map(v => v / 100);
-        // Yellow grows up to the red limit. Red grows from there, or with the time that programs wait (1 = the limit).
-        const yellow = l === "low" ? 0 : l === "full" ? 1 : 0.12 + 0.88 * part(low, high, use), red = l === "full" ? Math.max(0.25, part(high, 1, use), part(0.5, 2.5, line)) : 0;
-        return { text: Look.tr(word), level: l, cells: { kind: "load", much: 0, yellow: Math.round(yellow * 50) / 50, red: Math.round(red * 50) / 50 } };
+    property var before: null             // the reading before, for the movement of the memory
+    // What one block shows. A red failure comes first, then the load, then a yellow failure.
+    function block(i, talk) {
+        const f = s.faults ? s.faults[i] : null, use = s.load ? [s.load.mem, s.load.gpu, s.load.cpu][i] : 0, l = s.magi[i], jam = i === 2 && trouble("cores", "cores") === "red";
+        const word = i === 0 ? "記憶" : i === 2 ? "演算" : s.gpuKind === "graphics" ? "描画" : "記録", out = { u: use, word: Look.tr(word), num: Math.round(use * 100) + "%", hollow: dead };
+        const load = (s.warnings || []).find(a => a.id === "load " + ["memory", "graphics", "cores"][i]);
+        if (dead) { out.tint = Look.ink; return out }
+        out.act = !move && !covered ? 0 : i === 0 ? Math.min(1, Math.abs(use - (w.last0 || use)) * 14 + 0.04) : use;
+        if (f && words[f.kind] && (f.red || l === "low")) { out.kind = f.kind; out.much = f.much; out.word = Look.tr(words[f.kind]); out.tint = Look.word; out.edge = f.red ? 0.9 : 0; out.rim = Look.bad }
+        else if (jam || l === "full") { out.kind = "full"; out.word = Look.tr("限界"); out.edge = 0.9; out.rim = Look.bad; out.num += load && load.waits ? " WAIT" : " IN USE" }
+        else if (l === "high") { out.hot = 1; out.tint = Look.warn; out.head = Look.warn; out.num += " IN USE" }
+        return Object.assign(out, talk, talk.talk || talk.rise ? { edge: Math.max(talk.talk || 0, talk.rise || 0, out.edge || 0), rim: out.rim || (talk.rise > 0.5 ? Look.ok : Look.line) } : {});
     }
-    component Label: Word { size: 24; font.letterSpacing: 2 }
-    // A group of cells with its name. With a problem, cells, name and one large value stand in one frame.
-    component Group: Item {
-        id: g
-        property string key: ""
-        property string name: ""
-        property real base: 0
-        property real high: 96
-        readonly property var t: w.tags[key] || null
-        readonly property color tint: w.hue(key)
-        opacity: w.shine(key)
-        Rectangle { visible: !!g.t; x: -22; y: g.base - 28; width: 490; height: g.high; color: Look.bg; border { color: g.tint; width: 3 } }
-        Rectangle { visible: !!g.t; x: 344; y: g.base - 28; width: 124; height: g.high; color: g.t && g.t.red ? g.tint : "transparent"; border { color: g.tint; width: 3 } }
-        Word { visible: !!g.t; mid: 406; base: g.base + g.high / 2 - 18; size: 46; font.weight: Font.Bold; color: g.t && g.t.red ? Look.bg : g.tint; text: g.t ? g.t.value : "" }
-        Word { visible: !!g.t; mid: 406; base: g.base + g.high / 2 + 6; size: 21; font.weight: Font.Bold; color: g.t && g.t.red ? Look.bg : Look.ink; text: g.t ? g.t.sub : "" }
-        Label { id: title; text: g.name; base: g.base; color: g.t ? g.tint : Look.line }
-        Label { visible: !!g.t; x: title.width + 14; width: 330 - x; elide: Text.ElideRight; base: g.base; color: g.tint; text: g.t ? g.t.note.toUpperCase() : "" }
+    property real last0: 0
+    onSChanged: { slow.value = s.load ? s.load.mem : 0 }
+    QtObject { id: slow; property real value: 0; onValueChanged: Qt.callLater(() => w.last0 = value) }
+    readonly property string title: red ? "警報" : (s.warnings || []).length ? "注意" : ""
+
+    readonly property var marks: { const o = {}; (s.alarms || []).concat(s.warnings || []).forEach(a => { if (a.who) o[a.who.toLowerCase()] = a.red ? "red" : "yellow" }); return o }
+    function bytes(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.round(n / 1e6) + " MB" }
+    function lasts(b) { return b.minutes === null || b.minutes === undefined || !Look.option("battery.time") ? "" : Math.floor(b.minutes / 60) + ":" + String(b.minutes % 60).padStart(2, "0") }
+    // The machine itself: [name, 0 to 1 or null, value, state, yellow mark, red mark, age]
+    readonly property var parts: {
+        const o = [], b = s.battery, old = s.old || {}, opt = k => Look.option(k);
+        if (b) {
+            const t = lasts(b), st = trouble("battery");
+            o.push(["BATTERY", b.level / 100, b.level + "%" + (b.draining ? t && "   " + t + " LEFT" : b.charging ? t ? "   FULL IN " + t : "   CHARGING" : "   ON POWER"), st, opt("battery.yellow"), opt("battery.red"), old.BATTERY]);
+        }
+        s.disks.forEach(d => { const a = (s.alarms || []).concat(s.warnings || []).find(a => a.id.replace("soft ", "") === "disk " + d.name); o.push([d.name, d.use, Math.floor(d.use * 100) + "%" + (a && a.more && a.more.indexOf("+") >= 0 ? "   " + a.more.slice(a.more.indexOf("+")) : ""), a ? a.red ? "red" : "yellow" : "", opt("disk.yellow"), opt("disk.red"), 0]) });
+        if (s.heat !== null && s.heat !== undefined) o.push(["HEAT", s.heat / 100, Math.round(s.heat) + " °C" + (s.heatFor ? "   " + s.heatFor + " OF " + opt("heat.after") + " S" : ""), trouble("heat"), opt("heat.yellow"), opt("heat.red"), old.HEAT]);
+        if (s.fan !== null && s.fan !== undefined) o.push(["FAN", null, s.fan + " RPM", "", null, null, old.FAN]);
+        return o;
     }
-    // The tag of a thing that is one picture, with a line to it. Behind a window the rows at the bottom speak instead.
-    component Flag: Item {
-        id: fl
-        property string key: ""
-        property var line: []
-        readonly property var t: w.tags[key] || null
-        readonly property color tint: w.hue(key)
-        visible: !!t && !w.covered
-        width: 250; height: 78; scale: w.tall ? 0.9 : 1; transformOrigin: Item.TopLeft
-        Poly { visible: !w.tall; points: Geo.pts(fl.line); stroke: fl.tint; line: 3 }
-        Rectangle { anchors.fill: parent; color: fl.t && fl.t.red ? fl.tint : Look.bg; border { color: fl.tint; width: 3 } }
-        Word { x: 16; width: 220; elide: Text.ElideRight; base: 25; size: 21; font.weight: Font.Bold; color: fl.t && fl.t.red ? Look.bg : Look.ink; text: fl.t ? fl.t.name : "" }
-        Word { x: 16; width: 220; base: 67; size: 44; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; font.weight: Font.Bold; color: fl.t && fl.t.red ? Look.bg : fl.tint; text: fl.t ? fl.t.value : "" }
+    // Things that are named only when something is wrong.
+    readonly property var extras: {
+        const o = (s.failed || []).slice(0, 2).map(n => [n.toUpperCase(), "FAILED"]);
+        if ((s.failed || []).length > 2) o.push(["SERVICES", "+" + (s.failed.length - 2) + " FAILED"]);
+        if (trouble("shield")) o.push(["FIREWALL", "OFF"]);
+        if (s.days > 30) o.push(["SYSTEM", s.days + " DAYS"]);
+        if (s.restart) o.push(["RESTART", "NEEDED"]);
+        return o;
+    }
+    readonly property real floor: high - 14 - parts.length * 34 - 4       // the first line of the machine
+    readonly property real still: covered ? 0 : 1                         // strength of the words that leave behind windows
+    // Where the line to an alarm begins, in units of this page: [x, y, direction], or null.
+    function anchor(a) {
+        if (!a || covered || !full) return null;
+        if (a.show === "memory") return [cx - 190 * k - 6, cy - 270 * k, -1];
+        if (a.show === "drive" || a.show === "graphics") return [cx - 370 * k, cy + 306 * k, 0];
+        const n = s.programs.slice(0, count).findIndex(p => a.who && p.name.toLowerCase() === a.who.toLowerCase());
+        if (n >= 0) return [806, head + 49 + n * 38, 1];
+        const m = parts.findIndex(p => p[0] === (a.show === "disk" ? a.act && a.act[2] : a.show.toUpperCase()));
+        return m >= 0 ? [extras.length ? 846 : 646, floor + m * 34 + 15, 1] : a.show === "cores" ? [cx + 370 * k, cy + 306 * k, 0] : null;
+    }
+    property int few: 8                                                   // a large alarm needs room
+    readonly property int count: Math.min(few, s.programs.length, Math.max(3, Math.floor((floor - 170 - head - 40) / 38)))
+
+    component Edge: Item {      // one bar out of the left edge
+        property real u: 0
+        property color tint: Look.line
+        property bool hollow: false
+        property real strength: 0.7
+        width: Math.max(3, Math.min(1, u) * 276); height: 18; opacity: hollow ? 0.6 : strength
+        Rectangle { anchors.fill: parent; color: parent.hollow ? "transparent" : parent.tint; border { width: parent.hollow ? 1.2 : 0; color: Look.ink } }
     }
 
-    Rectangle { anchors.fill: parent; color: Look.bg }
     Item {
-        anchors.fill: parent
-        opacity: !w.covered ? 1 : w.typing ? Math.min(Look.typing, Look.behind) : Look.behind
-        Behavior on opacity { enabled: Look.motion; NumberAnimation { duration: !w.covered ? 240 : w.typing ? 300 : 900; easing.type: Easing.InOutQuad } }
-        Backdrop { anchors.fill: parent }
+        visible: w.full
+        // ---- the programs ----
         Item {
-            id: page
-            width: w.tall ? 1080 : 1920; height: w.tall ? 1920 : 1080
-            anchors.centerIn: parent
-            scale: Math.min(w.width / width, w.height / height)
-            Item {
-                visible: w.full
-                Magi {
-                    x: w.cx - 435 * scale; y: w.cy - 332 * scale; scale: 0.95; transformOrigin: Item.TopLeft
-                    live: w.move; asleep: w.hidden || !w.full
-                    pause: w.covered ? 450 : w.strained ? 200 : 66      // 15 pictures a second, 5 when programs already wait
-                    dims: ["memory", "graphics", "cores"].map((k, i) => w.s.magi[i] !== "low" || blocks[i].level !== "low" ? 1 : w.rest); far: w.rest
-                    title: w.red ? Look.tr("警報") : w.soft ? Look.tr("注意") : "MAGI"; tint: w.red ? Look.alert : w.soft ? Look.warn : Look.line
-                    blocks: ["記憶", w.s.gpuKind === "graphics" && !(w.tags.graphics && w.tags.graphics.name === "DRIVE WAITS") ? "描画" : "記録", "演算"].map((t, i) => {
-                        return w.block(i, t);
-                    })
-                }
-                Item {      // the main task
-                    visible: w.task !== null
-                    opacity: Math.min(1, w.rest + 0.1)
-                    // Behind windows it moves away from the first lines of a terminal, to the free place beside BALTHASAR.
-                    x: w.covered && !w.tall ? 1190 : 70; y: w.tall ? (w.covered ? 250 : 90) : (w.covered ? 110 : 120)
-                    scale: w.covered ? 0.8 : 1; transformOrigin: Item.TopLeft
-                    Code {
-                        number: w.task ? w.task.code : ""; tint: w.mark; type: w.move
-                        wide: !w.tall && (w.covered || w.tags.memory) ? 370 : 460      // beside BALTHASAR it must end before NETWORK
-                        rows: w.task ? [["FILE", w.task.file], ["EXTENSION", w.task.memory], ["EX_MODE", w.task.mode], ["PRIORITY", w.task.priority]] : []
-                    }
-                    Tag { x: 4; y: 232; tint: w.mark; text: Look.tr(w.task && w.task.other ? "背景" : ({ low: "待機中", high: "稼働中", full: "限界" })[w.own]) }
-                }
-                Item {      // left column
-                    x: 70; y: w.tall ? 710 : 0
-                    Group {
-                        key: "cores"; name: "CORES"; base: 490; high: 120
-                        Cluster { y: 502; modes: w.s.threads; small: true; loud: !!parent.t && !parent.t.note; work: parent.tint; glow: w.glow }
-                    }
-                    Group {
-                        key: "services"; name: "SERVICES"; base: 626
-                        Cluster { y: 638; modes: w.s.services; fault: Look.warn; glow: w.glow }
-                    }
-                    Group {
-                        key: "shield"; name: "SHIELD"; base: 736
-                        Cluster { y: 748; modes: w.s.shield; fault: Look.warn; glow: w.glow }
-                    }
-                }
-                Item {      // right column
-                    x: w.tall ? 706 : 1540; y: w.tall ? 1054 : 0
+            y: w.head
+            Mono { x: 300; base: 18; text: "PROGRAM"; opacity: 0.85 * w.still }
+            Mono { x: 660 - width; base: 18; text: "MEMORY"; opacity: 0.85 * w.still }
+            Mono { x: 790 - width; base: 18; text: "CORES"; opacity: 0.85 * w.still }
+            Rectangle { x: 276; y: 32; width: 1.2; height: w.count * 38; color: Look.line; opacity: 0.55 }
+            Repeater {
+                model: w.count
+                Item {
+                    id: r
+                    required property int index
+                    readonly property var p: w.s.programs[index] || ({ name: "", bytes: 0, share: 0, cores: 0 })
+                    readonly property string mark: w.marks[p.name.toLowerCase()] || (index === 0 && w.trouble("memory", "load memory") ? "yellow" : "")
+                    readonly property bool fresh: !mark && debate.active && p.name.toLowerCase() === (Sense.job || "").toLowerCase()
+                    readonly property color tint: w.dead ? Look.ink : mark ? w.hue(mark) : fresh ? Look.ok : Look.ink
+                    readonly property real tone: w.dead ? 0.45 : 1
+                    y: 34 + index * 38
+                    Edge { y: 6; u: r.p.share; hollow: w.dead; tint: r.mark || r.fresh ? r.tint : Look.line; strength: r.mark ? 0.95 : 0.7 }
+                    Mono { x: 300; base: 23; width: 250; elide: Text.ElideRight; text: r.p.name.toUpperCase(); color: r.tint; opacity: r.tone * w.still }
+                    Mono { x: 660 - width; base: 23; text: w.bytes(r.p.bytes); color: r.tint; opacity: r.tone * w.still }
+                    Mono { x: 790 - width; base: 23; text: r.p.cores.toFixed(1); color: w.dead ? Look.ink : Look.num; opacity: r.tone * w.still }
+                    // A program that starts, or that is too large, is joined to the block of the memory.
                     Item {
-                        opacity: w.shine("network")
-                        Label { text: "NETWORK"; base: 146; color: w.hue("network") }
-                        Poly { visible: !!w.tags.network; points: Geo.pts([0, 180, 304, 180, 304, 236, 0, 236]); stroke: w.hue("network"); stripe: w.hue("network"); step: 24 }
-                        Repeater {
-                            model: w.tags.network ? 0 : 14
-                            Rectangle {
-                                required property int index
-                                color: Look.info; opacity: 0.85; width: 14; x: index * 22
-                                height: 4 + 76 * (w.net[index] || 0); y: 236 - height
-                            }
-                        }
-                    }
-                    Item {
-                        opacity: w.shine("disk")
-                        Label { text: "DISKS"; base: 300; color: w.hue("disk") }
-                        Repeater {
-                            model: w.s.disks.length
-                            Item {
-                                id: d
-                                required property int index
-                                readonly property var disk: w.s.disks[index] || ({ name: "", use: 0 })
-                                readonly property var wrong: [w.s.alarms, w.s.warnings].map(l => (l || []).some(a => a.id.replace("soft ", "") === "disk " + d.disk.name))
-                                readonly property bool high: wrong[0] || wrong[1]
-                                readonly property color tint: wrong[0] ? Look.alert : wrong[1] ? Look.warn : Look.line
-                                y: 316 + index * 34
-                                Poly { points: Geo.pts([0, 0, 304, 0, 304, 20, 0, 20]); stroke: Qt.alpha(d.tint, 0.6) }
-                                Poly { points: Geo.pts([0, 0, 304 * d.disk.use, 0, 304 * d.disk.use, 20, 0, 20]); fill: d.high ? "transparent" : Look.line; stripe: d.high ? d.tint : "transparent" }
-                                Label { visible: d.high && w.covered; size: 20; color: d.tint; text: d.disk.name; x: -8 - width; base: 17 }
-                            }
-                        }
-                    }
-                    Item {
-                        id: hot
-                        visible: w.s.heat !== null && w.s.heat !== undefined
-                        opacity: w.shine("heat")
-                        readonly property bool blows: w.s.fan !== null && w.s.fan !== undefined
-                        readonly property color tint: w.tags.heat ? w.hue("heat") : Look.num
-                        Label { text: "HEAT"; base: 440; color: hot.tint }
-                        Label { visible: hot.blows; text: "FAN"; base: 440; x: 304 - width; color: Look.info }
-                        Plot {
-                            y: 452; width: 304; height: 112; columns: 6; rows: 1
-                            curves: (hot.blows ? [{ data: w.fan, color: Look.info, dashed: Look.look === "amber" }] : []).concat([{ data: w.heat, color: hot.tint }])
-                        }
+                        visible: !w.tall && w.still > 0 && !w.dead && (r.fresh && r.index < 3 || r.mark === "yellow" && r.index === 0)
+                        readonly property real ex: w.cx - 190 * w.k
+                        readonly property real ey: Math.max(15, w.cy - 250 * w.k - w.head - r.y)
+                        Rectangle { x: 806; y: 15; height: 1.2; width: parent.ex - 60 - 806; color: r.tint; opacity: 0.8 }
+                        Rectangle { x: parent.ex - 60; y: 15; height: 1.2; width: Math.hypot(44, parent.ey - 15); rotation: Math.atan2(parent.ey - 15, 44) * 180 / Math.PI; transformOrigin: Item.Left; antialiasing: true; color: r.tint; opacity: 0.8 }
                     }
                 }
-                Flag { key: "memory"; x: w.tall ? 80 : 500; y: w.tall ? 485 : 150; line: [250, 42, 279, 42] }
-                Flag { key: "graphics"; x: w.tall ? 166 : 586; y: w.tall ? 1090 : 764; line: [125, 0, 125, -22] }
-                Flag { key: "network"; x: w.tall ? 48 : 1270; y: w.tall ? 1521 : 166; line: [250, 42, 270, 42] }
-                Flag { key: "disk"; x: w.tall ? 284 : 1270; y: w.tall ? 1521 : 284; line: [250, 42, 270, 42] }
-                Flag { key: "heat"; x: w.tall ? 48 : 1270; y: w.tall ? 1597 : 396; line: [250, 74, 270, 74] }
-                Flag { key: "battery"; x: w.tall ? 284 : 1270; y: w.tall ? 1597 : 62; line: [125, 0, 125, -18] }
-                Item {      // the pilot and the machine
-                    opacity: w.rest
-                    x: 70; y: w.tall ? 1700 : 880
-                    readonly property real wide: w.tall ? 940 : 1774
-                    Row {
-                        y: -30; spacing: 30
-                        Row { visible: w.s.keys; spacing: 10; Rectangle { width: 34; height: 4; color: Look.num; anchors.verticalCenter: parent.verticalCenter } Word { text: "PILOT"; size: 19; font.letterSpacing: 2; color: Look.ink } }
-                        Row {
-                            spacing: 10
-                            Row { spacing: 5; anchors.verticalCenter: parent.verticalCenter; Repeater { model: Look.look === "amber" ? 3 : 1; Rectangle { width: Look.look === "amber" ? 9 : 34; height: 4; color: Look.info } } }
-                            Word { text: "UNIT"; size: 19; font.letterSpacing: 2; color: Look.ink }
-                        }
-                    }
-                    Label { visible: w.s.sync !== null && w.s.sync !== undefined; size: 19; opacity: 0.75; text: visible ? "SYNC " + w.s.sync.toFixed(1) : ""; x: parent.wide - width; base: -8 }
-                    Plot {
-                        width: parent.wide; height: w.tall ? 130 : 150
-                        curves: (w.s.keys ? [{ data: w.pilot, color: Look.num }] : []).concat([{ data: w.unit, color: Look.info, dashed: Look.look === "amber" }])
-                    }
-                }
-            }
-            Item {
-                opacity: w.rest
-                x: w.full ? (w.tall ? 706 : 1540) : page.width / 2 - 152; y: w.full ? (w.tall ? 100 : 590) : page.height / 2 - 75
-                Title { text: w.s.host.toUpperCase(); size: 52; color: Look.ink; width: 304; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 20; elide: Text.ElideRight; base: 50 }
-                Clock { y: 74; width: 304; height: Look.clock === "cells" ? 118 : 76; seconds: Look.motion && !w.hidden && !Sense.onBattery }
             }
         }
+        // ---- the main task ----
+        Item {
+            visible: w.task !== null; y: w.floor - 70; opacity: w.still
+            readonly property color mark: !w.task || w.task.load === "low" ? Look.ok : w.task.load === "high" ? Look.warn : Look.bad
+            Mono { x: 24; base: -72; text: "CODE"; color: parent.mark; opacity: 0.75 }
+            Word { x: 20; base: 0; size: 78; font.weight: Font.Medium; text: w.task ? w.task.code : ""; color: parent.mark }
+            Mono { x: 300; base: -40; width: 500; elide: Text.ElideRight; text: w.task ? [w.task.file.toUpperCase(), w.task.memory, w.task.mode].join("   ") : ""; color: parent.mark; opacity: 0.9 }
+            Mono { x: 300; base: -6; text: w.task ? "PRIORITY " + w.task.priority : ""; color: parent.mark; opacity: 0.75 }
+        }
+        // ---- the machine ----
+        Item {
+            y: w.floor
+            Rectangle { x: 276; width: 1.2; height: w.parts.filter(p => p[1] !== null).length * 34; color: Look.line; opacity: 0.55 }
+            Repeater {
+                model: w.parts.length
+                Item {
+                    id: q
+                    required property int index
+                    readonly property var d: w.parts[index] || ["", 0, "", "", null, null, 0]
+                    readonly property bool stale: d[6] >= Look.option("frozen.after")
+                    readonly property color tint: w.hue(d[3], Look.ink)
+                    readonly property bool plugged: d[0] === "BATTERY" && plug.running
+                    y: index * 34
+                    Edge { visible: q.d[1] !== null; y: 6; u: (q.d[1] || 0) * (q.plugged ? plug.grow : 1); hollow: w.dead || q.stale; tint: q.plugged ? Look.ok : q.d[3] ? q.tint : Look.line; strength: q.d[3] || q.plugged ? 1 : 0.7 }
+                    Repeater {
+                        model: w.dead || q.stale ? [] : [q.d[4], q.d[5]]
+                        Rectangle { required property int index; required property var modelData; visible: modelData !== null && modelData !== undefined; x: 276 * Math.min(1.2, (modelData || 0) / 100) - 1; y: 2; width: 2; height: 26; color: index ? Look.alert : Look.warn; opacity: 0.95 }
+                    }
+                    Mono { x: 300; base: 23; width: 112; elide: Text.ElideRight; text: q.d[0]; font.weight: q.d[3] ? Font.DemiBold : Font.Normal; color: q.plugged ? Look.ok : q.stale ? Look.ink : q.tint; opacity: (q.stale || w.dead ? 0.6 : q.d[3] ? 1 : 0.85) * w.still }
+                    Mono {
+                        x: 420; base: 23; font.weight: q.d[3] ? Font.DemiBold : Font.Normal; color: q.plugged ? Look.ok : q.stale ? Look.warn : q.tint; opacity: (w.dead ? 0.6 : 1) * w.still
+                        text: q.stale ? (q.d[6] >= Look.option("frozen.gone") ? "--" : q.d[2].split("   ")[0]) + "   " + Math.floor(q.d[6]) + " S OLD" : q.d[2]
+                    }
+                }
+            }
+            Repeater {
+                model: w.extras.slice(0, Math.max(1, w.parts.length))
+                Item {
+                    required property int index
+                    required property var modelData
+                    y: (w.parts.length - Math.min(w.extras.length, w.parts.length) + index) * 34; opacity: w.still
+                    Mono { x: w.tall ? 700 : 590; base: 23; width: 140; elide: Text.ElideRight; text: modelData[0]; color: w.hue("yellow"); opacity: w.dead ? 0.6 : 1 }
+                    Mono { x: (w.tall ? 1010 : 830) - width; base: 23; text: modelData[1]; color: w.hue("yellow"); opacity: w.dead ? 0.6 : 1; font.weight: Font.DemiBold }
+                }
+            }
+        }
+        // The battery answers when you connect the charger.
+        readonly property bool charging: !!(w.s.battery && w.s.battery.charging)
+        property bool known: false
+        onChargingChanged: { if (known && charging && w.move) plug.restart(); known = true }
+        SequentialAnimation {
+            id: plug
+            property real grow: 1
+            NumberAnimation { target: plug; property: "grow"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: 4500 }
+        }
+        Magi {
+            x: w.cx; y: w.cy; k: w.k
+            live: Look.motion && !w.dead; asleep: w.hidden || !w.full
+            pause: w.covered ? 500 : w.strained ? 500 : 200
+            title: w.title ? Look.tr(w.title) : "MAGI"; tint: w.red ? Look.alert : w.title ? Look.warn : Look.line
+            links: debate.links
+            blocks: { debate.now; return [0, 1, 2].map(i => w.block(i, w.dead ? {} : debate.part(i))) }
+        }
+        Network { x: w.wide - 3; y: w.head + 104; data18: w.net; lost: w.trouble("network") !== ""; hollow: w.dead }
+        Mono { x: w.wide - 24 - width; base: w.head + 274; text: w.trouble("network") ? "NETWORK LOST" : "NETWORK"; color: w.trouble("network") ? Look.warn : Look.info; opacity: (w.trouble("network") ? 1 : 0.85) * w.still }
     }
-    Rectangle {      // the room is red as long as one alarm runs
-        visible: w.red; anchors { fill: parent; topMargin: 50 * page.scale; leftMargin: 6 * page.scale; rightMargin: 6 * page.scale; bottomMargin: 6 * page.scale }
-        color: "transparent"; border { color: Look.alert; width: 8 * page.scale }
-    }
-    Crt { anchors.fill: parent; opacity: w.covered ? 0.5 : 1 }
+    Clock { x: w.wide - 22; y: w.head + 44; seconds: Look.motion && !w.hidden && !Sense.onBattery }
+    Mono { x: w.wide - 24 - width; base: w.head + 80; text: w.dead && w.full ? "NO DATA " + Math.floor(Sense.age) + " S" : w.s.host.toUpperCase(); color: w.dead && w.full ? Look.warn : Look.ink; font.weight: w.dead ? Font.DemiBold : Font.Normal; opacity: 0.9 }
+    Crt { width: w.wide; height: w.high; opacity: w.covered ? 0.5 : 1 }
 }

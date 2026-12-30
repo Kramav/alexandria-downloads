@@ -12,11 +12,13 @@ def look(name):
     """Two pictures, a second apart: the blocks as they are, and whether they move."""
     from PIL import Image, ImageChops
     machine.sleep(2); machine.screenshot(name); time.sleep(1); machine.screenshot(name + "-later")
-    a, b = (Image.open(machine.out_dir / f"{n}.png").convert("RGB").resize((1920, 1080)).crop((500, 130, 1400, 750)) for n in (name, name + "-later"))
+    a, b = (Image.open(machine.out_dir / f"{n}.png").convert("RGB").resize((1920, 1080)).crop((900, 250, 1780, 830)) for n in (name, name + "-later"))
     return sum(1 for p in ImageChops.difference(a, b).convert("L").tobytes() if p > 40)
 def see_and_close(kind, words):
     """Super+A opens the window with the details. After it closes, the block is calm."""
-    machine.send_key("meta_l-a"); machine.wait_until_succeeds(user("hyprctl clients | grep -q nerv-float"), timeout=30); machine.sleep(3); machine.screenshot(f"window-{kind}")
+    machine.send_key("meta_l-a"); s = wait_state(lambda s: s["page"] == "solve", "no list of ways", 5); time.sleep(2)
+    if kind == "amnesia": machine.send_key("down"); time.sleep(0.5)       # the first way closes the largest program
+    machine.send_key("ret"); machine.wait_until_succeeds(user("hyprctl clients | grep -q nerv-float"), timeout=30); machine.sleep(3); machine.screenshot(f"window-{kind}")
     text = machine.succeed(user(f"nerv-sense --fault {kind}")); print("DETAILS", text); assert words in text, text
     machine.send_key("ret"); machine.wait_until_fails(user("hyprctl clients | grep -q nerv-float"), timeout=20)
     wait_state(lambda s: kind not in kinds(s), f"{kind} stays after it was seen")
@@ -98,10 +100,10 @@ with subtest("pictures and cost of every failure, with planted readings"):
         ("fault-3", {**calm_load, "faults": [f("growth", 0.6, False), None, None]}, True),
         ("load-warning", {"load": {"mem": 0.84, "gpu": 0.78, "cpu": 0.85}, "waits": [0, 0, 0], "faults": [None] * 3}, False),
         ("load-red", {"load": {"mem": 0.97, "gpu": 0.7, "cpu": 0.99}, "waits": [0.5, 0, 2.2], "faults": [None] * 3}, False)):
-        fake(data); machine.sleep(9); machine.screenshot(name + "-alert"); [(machine.send_key("meta_l-i"), time.sleep(1.5)) for i in range(2)]; machine.sleep(6); moved = look(name); cost = wall_cpu(8)
+        fake(data); machine.sleep(9); machine.screenshot(name + "-alert"); [(machine.send_key("meta_l-i"), time.sleep(1.5)) for i in range(3)]; machine.sleep(6); moved = look(name); cost = wall_cpu(8)
         print(f"PICTURE {name}: {moved} points moved, {cost:.1f}% of one core; calm {calm:.1f}%")
         assert (moved > 300) == moves, f"{name}: {moved}"
         if name == "fault-1":
-            machine.sleep(35); later = wall_cpu(8); print(f"PICTURE after the first minute: {later:.1f}% of one core"); assert later < cost * 0.75 and look("fault-1-slow") > 300
-    machine.succeed(user("nerv-ctl look amber")); fake({**calm_load, "faults": [f("amnesia", 0.6), f("corruption", 0.7), f("meltdown", 0.7)]}); machine.sleep(4); [(machine.send_key("meta_l-i"), time.sleep(1.5)) for i in range(2)]; look("fault-amber")
+            machine.sleep(35); later = wall_cpu(8); print(f"PICTURE after the first minute: {later:.1f}% of one core"); assert cost < calm + 25 and later < cost + 5 and look("fault-1-slow") > 300
+    machine.succeed(user("nerv-ctl look amber")); fake({**calm_load, "faults": [f("amnesia", 0.6), f("corruption", 0.7), f("meltdown", 0.7)]}); machine.sleep(4); [(machine.send_key("meta_l-i"), time.sleep(1.5)) for i in range(3)]; look("fault-amber")
     machine.succeed(user("nerv-ctl look orange; nerv-ctl motion off")); assert look("fault-still") < 300, "motion off still moves"

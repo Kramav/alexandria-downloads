@@ -34,11 +34,11 @@ hl.on("hyprland.start", function() hl.exec_cmd("nerv-session-start") end)
 
 hl.config({
     general = {
-        gaps_in = 5, gaps_out = 12, border_size = 2, layout = "dwindle", resize_on_border = true,
+        gaps_in = 0, gaps_out = 0, border_size = 2, layout = "dwindle", resize_on_border = true,
         col = { active_border = look.active, inactive_border = look.inactive },
     },
     decoration = {
-        rounding = 14, rounding_power = 1,         -- power 1 cuts the corners straight
+        rounding = 0, dim_around = 0.72,           -- the wall steps back behind a menu
         shadow = { enabled = false },
         blur = { enabled = false },
     },
@@ -63,10 +63,12 @@ hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 hl.window_rule({ name = "no-maximize", match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({ name = "small-tools", float = true, center = true, match = {
-    class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|nerv-btop|hyprpolkitagent)$" } })
+    class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|\\.?blueman-manager(-wrapped)?|nwg-displays|com\\.gabm\\.satty|org\\.gnome\\.FileRoller|nerv-float|nerv-btop)$" } })
 hl.window_rule({ name = "small-tools-size", size = "1100 700", match = { class = "^nerv-(float|btop)$" } })
 hl.window_rule({ name = "video-corner", float = true, pin = true, match = { title = "^Picture-in-Picture$" } })
-hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|alarm|rows)$" }, no_anim = true })
+hl.layer_rule({ name = "wall-still", match = { namespace = "^nerv-(wall|vote|alarm|rows|rule|keys|level|permit)$" }, no_anim = true })
+hl.layer_rule({ name = "menus", match = { namespace = "^rofi$" }, dim_around = true, animation = "slide left" })
+hl.layer_rule({ name = "messages", match = { namespace = "^swaync-.*$" }, animation = "slide right" })
 
 -- A window that starts to float gets two thirds of the screen, in the middle. Hyprland alone would keep it full size.
 local function float_toggle()
@@ -92,11 +94,12 @@ key("SUPER + V",              "Clipboard history",     "nerv-menu clipboard")
 key("SUPER + N",              "Messages",              "swaync-client -t -sw")
 key("SUPER + L",              "Lock the screen",       "nerv-lock")
 key("SUPER + Escape",         "Power menu",            "nerv-menu power")
-key("SUPER + A",              "Alarm: do what it advises", "nerv-menu act")
+key("SUPER + A",              "Alarm: ways to solve it", "nerv-menu act")
 key("SUPER + I",              "Alarm: ignore it",      "nerv-menu ignore")
 key("SUPER + Tab",            "Alarm: show the next",  "nerv-menu next")
 hl.bind("SUPER + SHIFT + Tab", hl.dsp.exec_cmd("nerv-menu before"))
 key("SUPER + F1",             "This key sheet",        "nerv-menu keys")
+key("SUPER + F2",             "Settings: limits and times", "nerv-menu settings")
 key("SUPER + SHIFT + T",      "Change the look",       "nerv-ctl look toggle")
 key("SUPER + SHIFT + C",      "Change the clock",      "nerv-ctl clock toggle")
 key("SUPER + SHIFT + L",      "Old-screen lines",      "nerv-ctl lines toggle")
@@ -152,11 +155,11 @@ hl.bind("SUPER + mouse:273",  hl.dsp.window.resize(), { mouse = true })
 
 -- Media keys. They also work on the lock screen.
 for k, cmd in pairs({
-    XF86AudioRaiseVolume = "swayosd-client --output-volume raise", XF86AudioLowerVolume = "swayosd-client --output-volume lower",
-    XF86AudioMute = "swayosd-client --output-volume mute-toggle", XF86AudioMicMute = "swayosd-client --input-volume mute-toggle",
-    XF86MonBrightnessUp = "swayosd-client --brightness raise", XF86MonBrightnessDown = "swayosd-client --brightness lower",
+    XF86AudioRaiseVolume = "nerv-level volume up", XF86AudioLowerVolume = "nerv-level volume down",
+    XF86AudioMute = "nerv-level volume mute", XF86AudioMicMute = "nerv-level mic mute",
+    XF86MonBrightnessUp = "nerv-level bright up", XF86MonBrightnessDown = "nerv-level bright down",
     XF86AudioNext = "playerctl next", XF86AudioPrev = "playerctl previous", XF86AudioPlay = "playerctl play-pause", XF86AudioPause = "playerctl play-pause",
-}) do hl.bind(k, hl.dsp.exec_cmd(cmd), { locked = true, repeating = cmd:find("raise") ~= nil or cmd:find("lower") ~= nil }) end
+}) do hl.bind(k, hl.dsp.exec_cmd(cmd), { locked = true, repeating = cmd:find(" up") ~= nil or cmd:find(" down") ~= nil }) end
 
 -- Separate modules, such as seele.nix, put their keys in /etc/nerv-add. A broken file there is left out.
 local names = io.popen("ls /etc/nerv-add/*.lua 2>/dev/null")

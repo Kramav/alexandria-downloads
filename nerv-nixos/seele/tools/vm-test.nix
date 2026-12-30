@@ -15,6 +15,7 @@ let
     name = "seele-${name}";
     skipTypeCheck = true;
     skipLint = true;
+    extraPythonPackages = p: [ p.pillow ];   # the shared helper looks at pictures
     nodes.machine = { imports = [ ../seele/seele.nix { seele.enable = true; users.users.alice = { isNormalUser = true; password = "tokyo3"; extraGroups = [ "wheel" ]; }; } ] ++ modules; };
     testScript = lib.concatMapStrings builtins.readFile ([ (nerv + "/tools/common.py") ] ++ lib.optional (name != "alone" && name != "call") ./helpers.py ++ [ (./. + "/${if name == "small" || name == "tall" then "sizes" else name}.py") ]);
   };

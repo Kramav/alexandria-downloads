@@ -36,6 +36,15 @@ Singleton {
         } catch (e) { return null }
         return out;
     }
+    // Limits and times, for example option("heat.after"). See options.json.
+    property var optionRows: []
+    readonly property var optionMap: { const o = {}; optionRows.forEach(g => g.rows.forEach(r => o[r.key] = r)); return o }
+    property var plain: ({})              // everything in defaults.json, as it stands there
+    property var own: ({})                // the same for the file of nerv-ctl
+    function fits(r, v) { return r.type === "bool" ? typeof v === "boolean" : r.type === "list" ? Array.isArray(v) : v === null ? r.off === true : Number.isInteger(v) && v >= r.min && v <= r.max }
+    function firstOf(k) { const r = optionMap[k]; return r && plain[k] !== undefined && fits(r, plain[k]) ? plain[k] : r ? r.start : undefined }
+    function option(k) { const r = optionMap[k]; return r && own[k] !== undefined && fits(r, own[k]) ? own[k] : firstOf(k) }
+    FileView { path: root.etc + "/options.json"; blockLoading: true; onLoaded: { const d = root.table(text()); if (Array.isArray(d)) root.optionRows = d } }
     // The logo (nerv.logo). It is fixed when the system is built.
     readonly property string logo: "file://" + etc + "/logo.png"
     property bool logoTinted: true
@@ -44,13 +53,13 @@ Singleton {
 
     FileView {
         path: root.etc + "/defaults.json"; blockLoading: true
-        onLoaded: { root.base = Object.assign({}, root.base, root.clean(text()) || {}); root.logoTinted = root.table(text()).logoColor !== "own" }
+        onLoaded: { root.base = Object.assign({}, root.base, root.clean(text()) || {}); root.plain = root.table(text()); root.logoTinted = root.plain.logoColor !== "own" }
     }
     FileView {
         path: Quickshell.env("NERV_SETTINGS") || (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nerv/settings.json"
         blockLoading: true; watchChanges: true; printErrors: false
         onFileChanged: reload()
-        onLoaded: { const d = root.clean(text()); if (d) root.mine = d }
+        onLoaded: { const d = root.clean(text()); if (d) { root.mine = d; root.own = root.table(text()) } }
     }
     FileView { id: fo; path: root.etc + "/themes/orange.json"; blockLoading: true }
     FileView { id: fh; path: root.etc + "/themes/orange-halfway.json"; blockLoading: true }
@@ -73,6 +82,8 @@ Singleton {
     readonly property color soft: c.soft          // the same for the slim strip
     readonly property color info: c.info
     readonly property color ink: c.ink
+    readonly property color name: c.name || c.ok  // names of the MAGI
+    readonly property color word: c.word || c.ink // the words in them
 
     readonly property string serif: chinese ? "Noto Serif CJK SC" : "Noto Serif CJK JP"
     readonly property string narrow: "Barlow Condensed"

@@ -1,0 +1,37 @@
+[
+  { "group": "HEAT", "rows": [
+    { "key": "heat.yellow", "name": "Yellow above", "type": "int", "min": 40, "max": 120, "step": 5, "off": true, "start": 85, "unit": " °C", "old": ["warnings", "heat"], "text": "The heat row turns yellow above this temperature of the processor." },
+    { "key": "heat.red", "name": "Alarm above", "type": "int", "min": 40, "max": 120, "step": 5, "off": true, "start": 95, "unit": " °C", "old": ["alarms", "heat"], "text": "The red limit of the processor. One short peak above it is no alarm." },
+    { "key": "heat.after", "name": "Alarm after", "type": "int", "min": 0, "max": 600, "step": 5, "start": 30, "unit": " S", "text": "So long the chip must stay above the limit without a break." },
+    { "key": "heat.clear", "name": "Over after", "type": "int", "min": 0, "max": 600, "step": 5, "start": 60, "unit": " S", "text": "The alarm ends after so many seconds at 5 °C or more below the limit." }
+  ] },
+  { "group": "BATTERY", "rows": [
+    { "key": "battery.yellow", "name": "Yellow at", "type": "int", "min": 1, "max": 99, "step": 5, "off": true, "start": 20, "unit": "%", "old": ["warnings", "battery"], "text": "The battery row turns yellow at this rest, when no power is connected." },
+    { "key": "battery.red", "name": "Alarm at", "type": "int", "min": 1, "max": 99, "step": 1, "off": true, "start": 10, "unit": "%", "old": ["alarms", "battery"], "text": "The alarm comes at this rest, when no power is connected." },
+    { "key": "battery.again", "name": "Large again at", "type": "list", "choices": [[7, 5, 3], [5], [8, 6, 4, 2], []], "start": [7, 5, 3], "unit": "%", "text": "At each of these steps an alarm that you minimized or ignored comes back large." },
+    { "key": "battery.time", "name": "Show the time left", "type": "bool", "start": true, "text": "The time comes from the energy that all batteries hold and the power that they give now." }
+  ] },
+  { "group": "DISK", "rows": [
+    { "key": "disk.yellow", "name": "Yellow above", "type": "int", "min": 1, "max": 100, "step": 1, "off": true, "start": 90, "unit": "%", "old": ["warnings", "disk"], "text": "A disk row turns yellow above this use." },
+    { "key": "disk.red", "name": "Alarm above", "type": "int", "min": 1, "max": 100, "step": 1, "off": true, "start": 95, "unit": "%", "old": ["alarms", "disk"], "text": "The alarm comes above this use of a disk." },
+    { "key": "disk.again", "name": "Large again at", "type": "list", "choices": [[97, 99], [98], [96, 97, 98, 99], []], "start": [97, 99], "unit": "%", "text": "At each of these steps an alarm that you minimized or ignored comes back large." }
+  ] },
+  { "group": "REMINDERS", "rows": [
+    { "key": "remind.first", "name": "First after", "type": "int", "min": 1, "max": 600, "step": 5, "off": true, "start": 10, "unit": " MIN", "text": "A minimized alarm grows to the small alarm for 5 seconds after this time. It says that it is still there." },
+    { "key": "remind.every", "name": "Then every", "type": "int", "min": 1, "max": 600, "step": 10, "off": true, "start": 30, "unit": " MIN", "text": "And again after each of these pauses, until the trouble is over. An ignored alarm does not do this." }
+  ] },
+  { "group": "THE MAGI", "rows": [
+    { "key": "magi.doubtRight", "name": "Disagree, right password", "type": "odds", "min": 1, "max": 50, "step": 1, "off": true, "start": 6, "unit": "", "text": "How often one of the MAGI has another opinion without a reason. A real doubt, for example a new device, always speaks." },
+    { "key": "magi.doubtWrong", "name": "Disagree, wrong password", "type": "odds", "min": 1, "max": 50, "step": 1, "off": true, "start": 4, "unit": "", "text": "The same for a wrong password. The lock stays closed: the real check ends before the first vote." },
+    { "key": "magi.quick", "name": "Also after a short absence", "type": "bool", "start": false, "text": "A disagreement takes about 5 seconds more. Off: no disagreement when you were away for less than 5 minutes." }
+  ] },
+  { "group": "FROZEN NUMBERS", "rows": [
+    { "key": "frozen.after", "name": "Show it after", "type": "int", "min": 4, "max": 60, "step": 1, "start": 5, "unit": " S", "text": "A number that does not change its source any more turns hollow after this time and shows its age." },
+    { "key": "frozen.gone", "name": "Take it away after", "type": "int", "min": 10, "max": 3600, "step": 10, "start": 60, "unit": " S", "text": "After this time two lines stand in place of the old number." }
+  ] },
+  { "group": "THE BAR", "rows": [
+    { "key": "bar.problems", "name": "Names of problems", "type": "bool", "start": true, "text": "The bar names everything that is wrong, red first. +2 means that two more have no room." },
+    { "key": "bar.numbers", "name": "Three numbers", "type": "bool", "start": true, "text": "Disk work, memory and processor in percent." },
+    { "key": "bar.mic", "name": "Microphone and camera", "type": "bool", "start": true, "text": "The bar names the program that listens or looks, as long as it does." }
+  ] }
+]

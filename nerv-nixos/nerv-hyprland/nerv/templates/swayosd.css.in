@@ -1,4 +1,0 @@
-window#osd { background: rgba(@bg:rgb@, 0.94); border: 2px solid @line@; border-radius: 0; padding: 14px 22px; }
-window#osd image, window#osd label { color: @num@; }
-window#osd progressbar trough, window#osd segmentedprogress trough { background: @dim@; border-radius: 0; min-height: 14px; }
-window#osd progressbar progress, window#osd segmentedprogress segment.active { background: @line@; border-radius: 0; min-height: 14px; }

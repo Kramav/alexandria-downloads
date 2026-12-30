@@ -1,21 +1,18 @@
-* { font-family: "Barlow Condensed", "Symbols Nerd Font", "Noto Sans CJK JP"; font-weight: 600; font-size: 18px; border: none; border-radius: 0; min-height: 0; }
-window#waybar { background: @bg@; color: @line@; border-bottom: 1px solid @dim@; }
-#workspaces { margin-left: 10px; }
-#workspaces button { font-family: "Noto Serif CJK JP"; font-weight: 900; font-size: 15px; color: @line@; margin: 5px 3px; padding: 0 12px; border: 1px solid @dim@; background: transparent; box-shadow: none; text-shadow: none; }
-#workspaces button:hover { border-color: @line@; background: transparent; }
-#workspaces button.active { color: @bg@; border-color: transparent; background: linear-gradient(225deg, transparent 7px, @line@ 7.5px); }
+* { font-family: "Barlow Condensed", "Symbols Nerd Font", "Noto Sans CJK JP"; font-weight: 500; font-size: 20px; letter-spacing: 1px; border: none; border-radius: 0; min-height: 0; }
+window#waybar { background: @bg@; color: @line@; border-bottom: 1px solid alpha(@line@, 0.45); }
+#workspaces { margin-left: 11px; }
+#workspaces button { font-family: "Noto Serif CJK JP"; font-weight: 900; font-size: 18px; letter-spacing: 0; color: alpha(@line@, 0.75); margin: 9px 5px; padding: 0 8px; background: transparent; box-shadow: none; text-shadow: none; }
+#workspaces button:hover { color: @num@; background: transparent; }
+#workspaces button.active { color: @bg@; background: @line@; }
 #workspaces button.urgent { color: @bg@; background: @bad@; }
-#window { color: @ink@; margin-left: 14px; }
-#clock { font-family: "Noto Serif CJK JP"; font-weight: 900; color: @num@; font-size: 20px; }
-#custom-magi { font-size: 20px; margin-right: 12px; color: @ok@; }
-#custom-magi.warn { color: @warn@; }
-#custom-magi.bad { color: @bg@; background: @bad@; padding: 0 6px; }
-#network, #pulseaudio, #battery, #tray, #bluetooth, #idle_inhibitor, #custom-messages, #custom-power { padding: 0 10px; }
+#clock { font-family: "Noto Serif CJK JP"; font-weight: 900; letter-spacing: 0; color: @num@; font-size: 21px; }
+#custom-magi { margin-right: 14px; }
+#network, #pulseaudio, #battery, #tray, #bluetooth, #idle_inhibitor, #custom-messages, #custom-power { padding: 0 9px; }
+#idle_inhibitor, #custom-messages, #custom-power { font-size: 16px; }
 #idle_inhibitor.activated { color: @num@; }
-#network.disconnected { color: @bad@; }
-#battery { color: @ok@; }
+#network.disconnected { color: @warn@; }
 #battery.warning { color: @warn@; }
-#battery.critical { color: @bg@; background: @bad@; }
-#custom-power { margin-right: 8px; }
+#battery.critical { color: @bg@; background: @bad@; margin: 8px 0; }
+#custom-power { margin-right: 12px; }
 tooltip { background: @bg@; border: 1px solid @line@; }
 tooltip label { color: @ink@; }

@@ -6,6 +6,13 @@ with subtest("a broken add-on does not stop the desktop or the add-ons after it"
 with subtest("the key sheet lists it"):
     assert "SEELE: what happened?" in machine.succeed(user("hyprctl -j binds"))
     machine.send_key("meta_l-f1"); machine.sleep(3); machine.screenshot("key-sheet"); machine.send_key("esc")
+with subtest("the settings page of NERV has a group for SEELE, and a change is one line in one file"):
+    MINE = STATE + "/settings.json"
+    machine.send_key("meta_l-f2"); machine.sleep(2); machine.send_key("shift-tab"); machine.sleep(1); machine.screenshot("settings")
+    machine.send_key("right"); machine.wait_until_succeeds(f"grep -q '\"calls\": false' {MINE}", timeout=10); machine.sleep(1); machine.screenshot("settings-changed")
+    assert "off" in machine.succeed(user("seele calls"))
+    machine.send_key("backspace"); machine.wait_until_fails(f"grep -q calls {MINE}", timeout=10); machine.send_key("esc")
+    assert "on" in machine.succeed(user("seele calls")); machine.fail(user("seele calls maybe"))
 with subtest("an appointment comes on time, as a strip that stays until you answer"):
     machine.send_key("meta_l-ret"); machine.wait_until_succeeds(user("hyprctl clients | grep -q 'class: kitty'"), timeout=40)
     machine.succeed(user("seele at +1m 'stop <b>working</b> & sleep'")); start = time.time()

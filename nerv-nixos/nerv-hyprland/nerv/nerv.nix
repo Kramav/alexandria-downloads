@@ -79,6 +79,7 @@ let
     cp -r ${./hypr} $out/hypr
     cp -r ${./waybar} $out/waybar
     cp ${./swaync.json} $out/swaync.json
+    cp ${./options.json} $out/options.json
     mkdir $out/themes
     ${lib.concatStrings (lib.mapAttrsToList (name: file: "cp ${file} $out/themes/${name}.json\n    ") themes)}
     for look in ${themeNames}; do
@@ -87,12 +88,14 @@ let
     cp ${siteLua} $out/site.lua
     ${lib.optionalString (cfg.logo != null) "cp ${logoFile} $out/logo.png"}
     cp ${idleConf} $out/hypridle.conf
-    cp ${json "defaults.json" {
-      inherit (cfg) look frame clock script lines alarms warnings limits dim behind typing logoColor;
+    cp ${json "defaults.json" ({
+      inherit (cfg) look frame clock script lines limits dim behind typing logoColor;
+      alarms = { inherit (cfg.alarms) services network git; };
+      warnings = { inherit (cfg.warnings) firewall; };
       motion = onOff cfg.motion;
       sound = onOff cfg.sound;
       glass = onOff cfg.glass;
-    }} $out/defaults.json
+    } // lib.listToAttrs (map (row: lib.nameValuePair row.key (lib.getAttrFromPath (wayOf row) cfg)) rows))} $out/defaults.json
   '';
 
   commands = pkgs.runCommand "nerv-commands" { buildInputs = [ pkgs.python3 pkgs.bash ]; } ''
@@ -117,15 +120,15 @@ let
   # Boot menu and start-up pictures. They are fixed when the system is built.
   bootArt = pkgs.runCommand "nerv-boot-art" {
     nativeBuildInputs = [ pkgs.python3 pkgs.librsvg pkgs.grub2 ];
-    FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow ]; };
+    FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-serif pkgs.barlow pkgs.ibm-plex ]; };
   } ''
     export HOME=$TMPDIR
     python3 -X utf8 ${./boot}/make-boot.py ${themes.${startTheme}} art ${if cfg.motion then "1" else "0"} ${cfg.script} ${lib.optionalString (cfg.logo != null) "${logoFile} ${cfg.logoColor}"}
     for f in art/*/*.svg; do rsvg-convert "$f" -o "''${f%.svg}.png"; rm "$f"; done
     mkdir -p $out/share/plymouth/themes
     cp -r art/grub $out/grub
-    font=$(find ${pkgs.barlow} -name 'BarlowCondensed-SemiBold.*tf' | head -1)
-    grub-mkfont -s 28 -n "Barlow Condensed SemiBold" -o $out/grub/barlow.pf2 "$font"
+    font=$(find -L ${pkgs.ibm-plex} -name 'IBMPlexMono-Regular.*tf' | head -1)
+    grub-mkfont -s 24 -n "IBM Plex Mono" -o $out/grub/plex.pf2 "$font"
     theme=$out/share/plymouth/themes/nerv
     cp -r art/plymouth $theme
     printf '%s\n' '[Plymouth Theme]' 'Name=NERV' 'Description=NERV start-up' 'ModuleName=script' "" \
@@ -148,7 +151,7 @@ let
       Slice = "session.slice";
     };
   };
-  # For bash and zsh: a code in each new terminal window, and an alert when git fails.
+  # For bash and zsh: the code of each new terminal window on its strip, and an alert when git fails.
   shellStart = ''
     if [ -n "$KITTY_PID" ] && [ "$KITTY_WINDOW_ID" = 1 ] && [ "$PPID" = "$KITTY_PID" ]; then nerv-code $$; fi
   '' + lib.optionalString cfg.alarms.git ''
@@ -163,6 +166,17 @@ let
       return $code
     }
   '';
+  # Limits and times. One file names them all: nerv-ctl, the sensor and the settings page (Super+F2) read the same one.
+  rows = lib.concatMap (g: g.rows) (lib.importJSON ./options.json);
+  wayOf = row: lib.splitString "." row.key;
+  optionOf = row: mkOption {
+    type =
+      if row.type == "bool" then types.bool
+      else if row.type == "list" then types.listOf (types.ints.between 1 100)
+      else (if row.off or false then types.nullOr else lib.id) (types.ints.between row.min row.max);
+    default = row.start;
+    description = "${row.name}: ${row.text} Change it live with nerv-ctl ${row.key}." + lib.optionalString (row.off or false) " null = never.";
+  };
   # Yellow and red limit of one MAGI block.
   pair = what: mkOption {
     type = types.addCheck (types.listOf (types.ints.between 1 100)) (l: builtins.length l == 2 && builtins.head l < lib.last l);
@@ -173,7 +187,10 @@ let
   look = "%h/.local/state/nerv/look";
 in
 {
-  options.nerv = {
+  # The names from before 2026-12-29 still work.
+  imports = map (row: lib.mkAliasOptionModule ([ "nerv" ] ++ row.old) ([ "nerv" ] ++ wayOf row)) (lib.filter (row: row ? old) rows);
+
+  options.nerv = lib.recursiveUpdate (lib.foldl' lib.recursiveUpdate { } (map (row: lib.setAttrByPath (wayOf row) (optionOf row)) rows)) {
     enable = mkEnableOption "the NERV Command Center desktop";
     user = mkOption { type = types.str; example = "alice"; description = "Owner of the desktop. This person's look is also used on the login screen."; };
     look = mkOption { type = types.enum [ "orange" "amber" ]; default = "orange"; description = "Starting look. Change it live with nerv-ctl."; };
@@ -200,17 +217,11 @@ in
     startupTheme = mkOption { type = types.bool; default = true; description = "Animated start-up picture (Plymouth)."; };
     bootTheme = mkOption { type = types.bool; default = false; description = "Style the boot menu. Needs GRUB; read the guide first."; };
     alarms = {
-      battery = mkOption { type = types.nullOr types.int; default = 10; description = "Alarm at this battery percentage or lower. null = never."; };
-      disk = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this disk use in percent. null = never."; };
-      heat = mkOption { type = types.nullOr types.int; default = 95; description = "Alarm above this processor temperature in degrees Celsius. null = never."; };
       services = mkOption { type = types.bool; default = true; description = "Warning when a service fails."; };
       network = mkOption { type = types.bool; default = true; description = "Warning when the network is lost. Not when you switch it off."; };
       git = mkOption { type = types.bool; default = true; description = "Warning when a git command in a terminal fails."; };
     };
     warnings = {
-      battery = mkOption { type = types.nullOr types.int; default = 20; description = "Yellow at this battery percentage or lower. null = never."; };
-      disk = mkOption { type = types.nullOr types.int; default = 90; description = "Yellow above this disk use in percent. null = never."; };
-      heat = mkOption { type = types.nullOr types.int; default = 85; description = "Yellow above this processor temperature in degrees Celsius. null = never."; };
       firewall = mkOption { type = types.bool; default = true; description = "Yellow when the firewall is off."; };
     };
     limits = {
@@ -331,19 +342,24 @@ in
       "xdg/kitty/kitty.conf".text = ''
         font_family IBM Plex Mono
         font_size 12
-        window_padding_width 10
+        window_padding_width 12 18
         cursor_trail 1
         enable_audio_bell no
-        tab_bar_style powerline
-        tab_powerline_style slanted
+        tab_bar_edge top
+        tab_bar_style separator
+        tab_separator ""
+        tab_bar_min_tabs 1
+        tab_title_template " KITTY   {title} "
+        active_tab_font_style bold
         confirm_os_window_close 0
-        shell_integration enabled
+        shell_integration no-title
         include ''${HOME}/.local/state/nerv/look/kitty.conf
         dynamic_background_opacity yes
         include ''${HOME}/.local/state/nerv/glass.conf
       '';
     };
-    programs.bash.interactiveShellInit = shellStart;
+    # The strip of a terminal shows its code, so the prompt no longer writes "name@computer" over it. The prompt itself keeps both.
+    programs.bash.interactiveShellInit = lib.mkAfter ("PS1=\${PS1//'\\[\\e]0;\\u@\\h: \\w\\a\\]'/}\n" + shellStart);
     programs.zsh.interactiveShellInit = shellStart;
     # After you say "power off anyway" in the vote, the owner is not asked for a password again.
     security.polkit.extraConfig = ''
@@ -354,7 +370,7 @@ in
     '';
     fonts.packages = fonts;
     environment.systemPackages = [ commands gtkThemes ] ++ (with pkgs; [
-      quickshell waybar kitty rofi swaynotificationcenter swayosd hyprlock hypridle hyprsunset hyprpolkitagent
+      quickshell waybar kitty rofi swaynotificationcenter hyprlock hypridle hyprsunset wireplumber
       cage tuigreet cliphist wl-clipboard grimblast satty hyprpicker libnotify dconf xdg-user-dirs xdg-utils glib
       udiskie networkmanagerapplet blueman pavucontrol playerctl brightnessctl nwg-displays btop fastfetch
       file-roller firefox bibata-cursors papirus-icon-theme procps
@@ -366,7 +382,6 @@ in
     services.tumbler.enable = true;
     services.udisks2.enable = true;
     services.upower.enable = true;
-    services.udev.packages = [ pkgs.swayosd ];
     services.gnome.gnome-keyring.enable = true;
     services.blueman.enable = mkDefault true;
     hardware.bluetooth.enable = mkDefault true;
@@ -400,18 +415,23 @@ in
     # nerv-lock starts this again at each unlock, for other modules.
     systemd.user.targets.nerv-unlocked.description = "The screen was unlocked";
     systemd.user.services = {
-      nerv-wall = helper "NERV wall, alarms and key sheet" "${bin}/quickshell -p /etc/nerv/shell/wall.qml";
+      nerv-wall = helper "NERV wall, alarms, permission questions and key sheet" "${bin}/quickshell -p /etc/nerv/shell/wall.qml";
       nerv-bar = helper "Bar" "${bin}/waybar -c /etc/nerv/waybar/config.json -s ${look}/waybar.css";
       # Programs wake the message service by this exact name, so it keeps it.
       swaync = helper "Messages" "${bin}/swaync -c /etc/nerv/swaync.json -s ${look}/swaync.css";
-      nerv-osd = helper "Volume and brightness display" "${bin}/swayosd-server --style ${look}/swayosd.css";
       nerv-idle = helper "Lock and sleep when idle" "${bin}/hypridle -c /etc/nerv/hypridle.conf";
       nerv-clipboard = helper "Clipboard history" "${bin}/wl-paste --watch cliphist store";
       nerv-usb = helper "USB drives" "${bin}/udiskie --tray";
       nerv-network = helper "Wi-Fi password questions" "${bin}/nm-applet";     # no icon: the bar has its own
-      nerv-permission = helper "Permission questions" "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
       nerv-night = helper "Night light" "${bin}/hyprsunset -t 4000" // { wantedBy = [ ]; };
       nerv-lock = helper "Lock screen" "${bin}/nerv-lock run" // { wantedBy = [ ]; };
+      # Only for the first update of a NERV from before 2026-12-29. Its nerv-update restarts this name together with the wall, and
+      # restarts nothing when the name is gone. It also ends the old permission window, so that the wall can take over its work.
+      nerv-osd = {
+        description = "Old volume display: only ends old helpers";
+        before = [ "nerv-wall.service" ];
+        serviceConfig = { Type = "oneshot"; ExecStart = "-${bin}/systemctl --user stop nerv-permission.service"; };
+      };
     };
 
     # --- Start-up and boot menu ---

@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# The code at the top of a new terminal window: nerv-code PROCESS-NUMBER. Every value comes from /proc.
+# The words on the strip of a new terminal window: nerv-code PROCESS-NUMBER. Every value comes from /proc.
 read -r stat < "/proc/$1/stat" || exit 0
 name=${stat#*(} name=${name%)*}
-read -ra f <<< "${stat##*) }"          # f[0] is field 3 of the kernel's list
-tty=$(readlink "/proc/$1/fd/0") uid=$(stat -c %u "/proc/$1")
-mode=USER color=34
-[ "$uid" = 0 ] && mode=ROOT color=31
-# The first line is twice as large. That is a kitty feature, and NERV's terminal is kitty.
-printf '\n \e[1;%sm\e]66;s=2;CODE: %s\a\e[0m\n\n\n' "$color" "$1"
-printf "     \e[${color}m%-9s : %s\e[0m\n" FILE "${name^^}" EXTENSION "$(t=${tty#/dev/}; echo "${t^^}")" EX_MODE "$mode" PRIORITY "${f[15]}"
-echo
+tty=$(readlink "/proc/$1/fd/0") tty=${tty#/dev/}
+root=; [ "$(stat -c %u "/proc/$1")" = 0 ] && root="   ROOT"
+printf '\e]2;CODE %s   %s   %s%s\a' "$1" "${name^^}" "${tty^^}" "$root"

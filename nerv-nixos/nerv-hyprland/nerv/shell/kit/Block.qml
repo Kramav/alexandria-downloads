@@ -1,119 +1,82 @@
 import QtQuick
 import qs.kit
 import "Cells.js" as Cells
-// One MAGI block on the wall: a grid of hexagons that only change their color. See Cells.js for the pictures.
-// It draws 15 times a second while something moves (4 times after the first minute), and not at all while nothing changes.
+// The cells of one MAGI block. Dark, a little uneven, and the number of filled cells is the reading.
+// It is drawn again only when something changes, and "pause" milliseconds apart while something moves.
 Canvas {
     id: c
     property int n: 0
-    property string name: ""
-    property string word: ""
-    property string level: "low"          // low, high or full
-    property string kind: "load"
+    property real k: 0.98
+    property real u: 0                    // filled part, 0 to 1
+    property real act: 0                  // how busy it is, 0 to 1: so many cells flicker
+    property real hot: 0                  // how far the yellow has come in from the outer corner
+    property string kind: ""              // a failure, see Cells.fail
     property real much: 0
-    property real yellow: 0
-    property real red: 0
-    property bool still: false            // no fading and no motion
-    property bool asleep: false           // nobody can see the wall
-    property int pause: 66                // time between two pictures, in milliseconds
-    readonly property var grid: Cells.cells(n)
-    readonly property var shape: Cells.SHAPE[n]
-    readonly property bool moves: !still && ["growth", "corruption", "betrayal", "runaway", "meltdown"].indexOf(kind) >= 0
-    property bool fading: false
-    property var now: []                  // the color of each cell in this picture
-    property var aside: [0, 0, 0, 0, 0]
-    property real edge: level === "low" ? 0 : 1
-    property color rim: level === "full" ? Look.bad : Look.warn
-    Behavior on rim { enabled: !c.still; ColorAnimation { duration: 300 } }
-    Behavior on edge { enabled: !c.still; NumberAnimation { duration: 300 } }
-    readonly property var paint: ({ g: Look.area, y: Look.warn, r: Look.bad, h: Qt.tint(Look.bad, Qt.alpha(Look.ink, 0.65)), d: Qt.darker(Look.bg, 1) })
-
-    // Room at the sides, because the slices of CASPER move out of the block.
-    readonly property int room: 70
-    x: shape.box[0] - room; y: shape.box[1] - 5
-    width: shape.box[2] + 2 * room; height: shape.box[3] + 10
-    renderStrategy: Canvas.Cooperative
-
-    readonly property string sum: [kind, much, yellow, red, level, word, Look.warn, Look.area, Look.line, Look.serif, still].join()
-    onSumChanged: { fading = true; if (!asleep) step() }
-    onAsleepChanged: if (!asleep) step()
-    // A failure can stay for hours. After its first minute it moves in 4 pictures a second, to leave the processor to your programs.
+    property real talk: 0                 // 1: the lines of a debate need more room in the middle
+    property real lift: 0                 // it speaks now
+    property real rise: 0                 // how far a yes has filled it
+    property bool hollow: false           // old numbers
+    property bool number: true            // room for a number below the word
+    property color base: Look.area        // color of the cells
+    property bool strong: false           // brighter cells, for votes
+    property color flood: Look.ok         // this color spreads from the inner corner ...
+    property real wash: 0                 // ... so far
+    property color rim: Look.line
+    property real edge: 0                 // strength of the outline
+    property bool still: false
+    property bool asleep: false
+    property int pause: 200
+    readonly property var shape: Cells.block(n, k)
+    readonly property bool failMoves: ["corruption", "meltdown", "growth", "runaway"].indexOf(kind) >= 0
+    readonly property bool moves: !still && !hollow && (act > 0.005 || failMoves)
+    // A failure can stay for hours. After its first minute it moves in 4 pictures a second.
     property bool fresh: true
     onKindChanged: { fresh = true; minute.restart() }
     Timer { id: minute; interval: 60000; onTriggered: c.fresh = false }
-    Timer { interval: c.moves && !c.fresh ? Math.max(250, c.pause) : c.pause; repeat: true; running: !c.asleep && (c.moves || c.fading); onTriggered: c.step() }
-    onAvailableChanged: step()
+    Timer { interval: Math.max(c.pause, c.failMoves && c.fresh ? 100 : 200); repeat: true; running: c.moves && !c.asleep; onTriggered: c.requestPaint() }
+    readonly property string sum: [k, u.toFixed(3), hot.toFixed(3), kind, much, talk.toFixed(2), lift.toFixed(2), rise.toFixed(3), hollow, number, base, strong, flood, wash.toFixed(3), rim, edge.toFixed(2), Look.warn, Look.bad].join()
+    onSumChanged: if (!asleep) requestPaint()
+    onAsleepChanged: if (!asleep) requestPaint()
+    onAvailableChanged: requestPaint()
+    x: shape.x - 30; y: shape.y - 4; width: shape.w + 60; height: shape.h + 8
+    renderStrategy: Canvas.Cooperative
 
-    function step() {
-        const T = Date.now() / 1000 % 100000, part = still || pause > 200 ? 1 : 0.42, list = grid.list, out = [];
-        let busy = edge > 0 && edge < 1;
-        for (let i = 0; i < list.length; i++) {
-            const to = paint[Cells.want(list[i], grid.steps, kind, much, yellow, red, T)], was = now[i];
-            if (!was || part === 1) { out.push([to.r, to.g, to.b]); continue }
-            const d = [to.r - was[0], to.g - was[1], to.b - was[2]];
-            if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) < 0.02) { out.push([to.r, to.g, to.b]); continue }
-            busy = true;
-            out.push([was[0] + d[0] * part, was[1] + d[1] * part, was[2] + d[2] * part]);
-        }
-        aside = aside.map((v, i) => { const to = kind === "betrayal" ? Cells.aside(i, much, still ? 0 : T) : 0, next = v + (to - v) * part; if (Math.abs(to - next) > 0.5) { busy = true; return next } return to });
-        now = out; fading = busy;
-        requestPaint();
-    }
-    function css(v) { return "rgb(" + Math.round(v[0] * 255) + "," + Math.round(v[1] * 255) + "," + Math.round(v[2] * 255) + ")" }
-    function outline(g) { const p = shape.p; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath() }
-    function block(g, top, bottom) {
-        const s = shape, list = grid.list;
-        g.save(); outline(g); g.clip();
-        g.fillStyle = Look.bg; g.fillRect(s.box[0], s.box[1], s.box[2], s.box[3]);
-        for (const big of [false, true]) for (let i = 0; i < list.length; i++) {
-            const q = list[i];
-            if (q.text !== big || q.y < top - 24 || q.y > bottom + 24) continue;
-            const r = big ? 23.8 : 22, w = r * 0.866;      // behind the words there are no lines
-            g.fillStyle = css(now[i]); g.beginPath();
-            g.moveTo(q.x, q.y - r); g.lineTo(q.x + w, q.y - r / 2); g.lineTo(q.x + w, q.y + r / 2); g.lineTo(q.x, q.y + r); g.lineTo(q.x - w, q.y + r / 2); g.lineTo(q.x - w, q.y - r / 2);
-            g.closePath(); g.fill();
-        }
-        if (edge > 0) {        // the striped edge
-            g.globalAlpha = edge; g.save(); g.beginPath();
-            const p = s.p, k = p.length;
-            g.lineWidth = 40; g.strokeStyle = rim; outline(g); g.stroke();
-            // Stripes only over the edge: a ring of four-cornered pieces, one for each side.
-            const mx = s.box[0] + s.box[2] / 2, my = s.box[1] + s.box[3] / 2;
-            g.strokeStyle = Look.bg; g.lineWidth = 14.4;
-            for (let i = 0; i < k; i += 2) {
-                const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % k], by = p[(i + 3) % k], l = Math.hypot(bx - ax, by - ay);
-                let nx = -(by - ay) / l, ny = (bx - ax) / l;
-                if ((mx - ax) * nx + (my - ay) * ny < 0) { nx = -nx; ny = -ny }
-                const ux = (bx - ax) / l, uy = (by - ay) / l;
-                g.save(); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx + nx * 20 - ux * 8, by + ny * 20 - uy * 8); g.lineTo(ax + nx * 20 + ux * 8, ay + ny * 20 + uy * 8); g.closePath(); g.clip();
-                const low = Math.min(ax, bx) + Math.min(ay, by) - 60, high = Math.max(ax, bx) + Math.max(ay, by) + 60;
-                g.beginPath();
-                for (let v = Math.floor(low / 40) * 40; v < high; v += 40) { const x0 = Math.min(ax, bx) - 40, x1 = Math.max(ax, bx) + 40; g.moveTo(x0, v - x0); g.lineTo(x1, v - x1) }
-                g.stroke(); g.restore();
-            }
-            g.restore(); g.globalAlpha = 1;
-        }
-        g.fillStyle = Look.bg; g.textAlign = "center";
-        spaced(g, name, s.x, s.y - 28);
-        g.font = "900 56px '" + Look.serif + "'"; g.fillText(word, s.x, s.y + 34);
-        g.restore();
-        g.lineWidth = 5; g.strokeStyle = level === "full" ? Look.bad : Look.line; outline(g); g.stroke();
-    }
-    function spaced(g, text, x, y) {       // a canvas has no letter spacing of its own
-        g.font = "600 34px '" + Look.narrow + "'"; g.textAlign = "left";
-        const wide = text.split("").map(ch => g.measureText(ch).width + 2), all = wide.reduce((a, b) => a + b, -2);
-        let at = x - all / 2;
-        text.split("").forEach((ch, i) => { g.fillText(ch, at, y); at += wide[i] });
-        g.textAlign = "center";
-    }
     onPaint: {
-        if (!now.length) return;
-        const g = getContext("2d"), top = shape.box[1];
-        g.reset(); g.clearRect(0, 0, width, height); g.translate(-x, -y);
-        if (aside.every(v => v === 0)) { block(g, -1e4, 1e4); return }
-        Cells.CUT.forEach((q, i) => {
-            g.save(); g.translate(aside[i], 0); g.beginPath(); g.rect(x - 100, top + q[0], width + 200, q[1] - 3); g.clip();
-            block(g, top + q[0], top + q[0] + q[1]); g.restore();
-        });
+        const g = getContext("2d"), s = shape, T = still ? 0 : Date.now() / 1000 % 100000;
+        g.reset(); g.clearRect(0, 0, width, height); g.translate(30, 4);
+        const css = v => Qt.rgba(v.r, v.g, v.b, 1), colors = { r: css(Look.bad), y: css(Look.warn), h: Qt.tint(Look.bad, Qt.rgba(1, 1, 1, 0.62)) };
+        const calm = css(base), good = css(Look.ok), ink = css(Look.ink), other = css(flood), mix = (a, b, x) => a + (b - a) * x;
+        const half = mix(hot > 0.5 && number ? 106 : 80, 110, talk) * (k < 0.8 ? 0.92 : 1), down = mix(54, 88, talk), wide = kind || hot > 0.5 ? 106 : 46;
+        function hex(x, y, r, color, o, line) {
+            g.globalAlpha = Math.max(0, Math.min(1, o)); g.beginPath();
+            const w = r * 0.866; g.moveTo(x, y - r); g.lineTo(x + w, y - r / 2); g.lineTo(x + w, y + r / 2); g.lineTo(x, y + r); g.lineTo(x - w, y + r / 2); g.lineTo(x - w, y - r / 2); g.closePath();
+            if (line) { g.strokeStyle = color; g.lineWidth = 1; g.stroke() } else { g.fillStyle = color; g.fill() }
+        }
+        for (const q of s.list) {
+            if (q.dx < half && q.dy > -46 && q.dy < down || number && talk < 0.5 && q.dy > 50 && q.dy < 82 && q.dx < wide) continue;
+            const lit = q.j < u;
+            if (rise > 0 && q.j < rise) { hex(q.x, q.y, 13.3, good, 0.62 + 0.16 * q.z); continue }
+            const f = kind ? Cells.fail(kind, much, q, T, s.steps) : null;
+            if (f) {
+                if (!f[1]) hex(q.x, q.y, 13, ink, 0.14, true);
+                else hex(q.x + (kind === "betrayal" ? Cells.CUT[q.j < 0.36 ? 0 : q.j < 0.7 ? 1 : 2] * (0.5 + much * 0.6) : 0), q.y, 13.3, colors[f[0]], f[1]);
+                continue;
+            }
+            if (hollow) { hex(q.x, q.y, 13, ink, lit ? 0.5 : 0.1, true); continue }
+            const swept = wash > 0 && q.di * 0.8 + q.z * 0.12 < wash;
+            let color = swept ? other : calm, o = !lit ? 0.16 + 0.07 * q.z : swept || strong ? 0.6 + 0.25 * q.z : 0.27 + 0.2 * q.z + 0.1 * (1 - Cells.clamp(q.di));
+            if (act > 0 && !still) {
+                const at = T * 4 + q.z * 9, turn = Math.floor(at);
+                if (Cells.chance(q.n * 3.1 + turn * 17 + n) < act * (lit ? 0.62 : 0.2)) o += lit ? 0.5 * (1 - (at - turn) * 0.8) : 0.3 * (1 - (at - turn));
+            }
+            o *= 1 + lift * 0.55;
+            if (hot > 0 && q.co + q.z * 0.2 < hot * 1.45) { color = colors.y; o = lit ? 0.72 + 0.22 * q.z : 0.4 }
+            hex(q.x, q.y, lit ? 13.3 : 13, color, o, !lit);
+        }
+        if (edge > 0) {
+            g.globalAlpha = Math.min(1, edge); g.strokeStyle = css(rim); g.lineWidth = 1.2; g.beginPath();
+            s.p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.stroke();
+        }
+        g.globalAlpha = 1;
     }
 }

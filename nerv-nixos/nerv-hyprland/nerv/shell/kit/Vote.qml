@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.kit
-import "Geo.js" as Geo
 // The power vote. nerv-vote does the real checks; this page shows them and waits for your answer.
 //   MELCHIOR: does heavy work run?  BALTHASAR: is data still being written?  CASPER: did a program ask to wait?
 FocusScope {
@@ -23,15 +22,13 @@ FocusScope {
     property bool force: false                // Enter while a drive is stuck
     property string stage: "vote"             // vote, release, stop, gone
     property real t: 0
-    readonly property var at: [2, 3, 1]       // seconds until each block answers
+    readonly property var at: [2.6, 3.4, 1.6]       // seconds until each block answers
     readonly property var shown: why.map((w, i) => i === 0 && force || w !== undefined && (skip || !Look.motion || t >= at[i]))
     readonly property int refuses: { const i = [2, 1].find(i => shown[i] && why[i] && passed.indexOf(i) < 0); return i === undefined ? -1 : i }
     readonly property string against: refuses < 0 ? "" : why[refuses]
     readonly property bool decided: shown[0] && shown[1] && shown[2] && !against
     readonly property bool stuck: write !== null && why[0] === undefined && !force && write.stuck > 0
     readonly property string verb: ({ off: "Power off", restart: "Restart", sleep: "Sleep" })[kind] || ""
-    readonly property bool tall: height > width
-    readonly property color mark: against ? Look.alert : decided ? Look.ok : Look.num
     focus: true
 
     function state() { return { kind: kind, stage: stage, why: why, against: against, held: held, write: write, wrote: why[0] === "", safe: safe } }
@@ -48,6 +45,12 @@ FocusScope {
     Timer { id: act; interval: 60; onTriggered: { Quickshell.execDetached(["nerv-power", "now", v.kind]); if (v.kind === "sleep") v.end(); else late.start() } }
     Timer { id: late; interval: 20000; onTriggered: v.end() }        // the computer did not stop: give the desktop back
     Timer { interval: 100; repeat: true; running: v.stage === "vote" && v.t < 4; onTriggered: v.t += 0.1 }
+    // When each block began to show its answer, for the motion of the filling.
+    property var since: [0, 0, 0]
+    property double now: 0
+    onShownChanged: { const s = since.slice(); for (let i = 0; i < 3; i++) if (shown[i] && !s[i]) s[i] = Date.now(); since = s; now = Date.now() }
+    Timer { interval: 50; repeat: true; running: Look.motion && v.since.some(t => t && v.now - t < 800); onTriggered: v.now = Date.now() }
+    function filled(i) { return !Look.motion ? 1 : Math.max(0, Math.min(1, (now - since[i]) / 600)) }
 
     Process {
         id: asking
@@ -102,75 +105,58 @@ FocusScope {
     MouseArea { anchors.fill: parent; onPressed: v.forceActiveFocus() }
     Component.onCompleted: forceActiveFocus()
 
-    Backdrop { anchors.fill: parent }
-    Item {
+    Rectangle { anchors.fill: parent; color: Look.bg }
+    Page {
         id: page
-        width: v.tall ? 1080 : 1920; height: v.tall ? 1920 : 1080
-        anchors.centerIn: parent
-        scale: Math.min(v.width / width, v.height / height)
+        anchors.fill: parent
         readonly property bool writing: v.shown[0] === false && v.t >= 2 && v.write !== null && v.why[0] === undefined
-        Item {
-            visible: v.stage === "vote" || v.stage === "release"
-            anchors.fill: parent
-            Repeater { model: [60, 232]; Rectangle { required property int modelData; x: -2000; width: 6000; y: modelData; height: 6; color: Look.area } }
-            Title { text: Look.tr("提訴"); size: v.tall ? 110 : 132; font.letterSpacing: 30; mid: v.tall ? 270 : 315; base: 196 }
-            Title { text: Look.tr("決議"); size: v.tall ? 110 : 132; font.letterSpacing: 30; mid: v.tall ? 825 : 1635; base: 196 }
-            Code {
-                x: 60; y: 300; number: v.head.code || ""; tint: Look.line
-                rows: [["FILE", v.head.file || ""], ["EXTENSION", v.write ? v.write.drive : v.head.drive || ""], ["EX_MODE", "USER"], ["PRIORITY", "NOW"]]
-            }
-            Tag { x: v.tall ? 830 : 1520; y: 300; tint: v.mark; text: v.against ? Look.tr("否決") : v.decided ? Look.tr("承認") : page.writing ? Look.tr("書き込み中") : Look.tr("審議中") }
-            Magi {
-                scale: 0.95; transformOrigin: Item.TopLeft
-                x: (v.tall ? 540 : 960) - 435 * scale; y: (v.tall ? 1000 : 480) - 332 * scale
-                blocks: [0, 1, 2].map(i => {
-                    if (i === 0 && page.writing) return { text: v.write.left + " MB LEFT", sub: v.write.stuck ? "NO PROGRESS FOR " + v.write.stuck + " s" : v.write.about ? "ABOUT " + v.write.about + " s" : "MEASURING", ink: Look.num };
-                    if (!v.shown[i]) return { text: Look.tr("審議中"), kanji: true, ink: Look.num };
-                    return v.why[i] && v.passed.indexOf(i) < 0 ? { text: Look.tr("否決"), kanji: true, fill: Look.alert, edge: Look.alert } : { text: Look.tr("承認"), kanji: true, fill: Look.area };
-                })
-            }
+        readonly property bool ends: v.stage === "stop" || v.stage === "gone"
+        readonly property real part: v.why[0] === "" || !v.total ? 1 : Math.max(0, 1 - v.write.left / v.total)
+        Title { x: 20; base: page.head + 62; size: v.kind === "restart" && page.ends ? 80 : 104; text: Look.tr(!page.ends ? "提訴" : v.kind === "restart" ? "再起動" : "停止") }
+        Title { x: 300; base: page.head + 58; size: 60; text: page.ends && v.total >= 20 && v.kind !== "sleep" ? "FINAL WRITE" : v.verb.toUpperCase() }
+        Mono {
+            x: 300; base: page.head + 130; width: 780; elide: Text.ElideRight; color: Look.num; visible: !page.ends
+            text: v.safe.length ? "ALL WRITTEN. " + v.safe.join(" AND ").toUpperCase() + (v.safe.length > 1 ? " ARE" : " IS") + " SAFE TO REMOVE" : page.writing ? v.write.drive.toUpperCase() : "THE MAGI DECIDE"
         }
+        Mono { x: 300; base: page.head + 166; opacity: 0.85; visible: !page.ends; text: page.writing ? v.write.left + " OF " + v.total + " MB LEFT" : "CODE " + (v.head.code || "") + "   USER   NOW" }
         // What is still being written, always in view until the last megabyte.
         Item {
-            id: bar
-            visible: !v.against && v.stage !== "stop" && v.stage !== "gone" && (page.writing || v.safe.length > 0 || (v.decided && !v.force && v.total >= 20))
-            x: (page.width - 900) / 2; y: v.tall ? 1480 : 830
-            readonly property real part: v.why[0] === "" || !v.total ? 1 : Math.max(0, 1 - v.write.left / v.total)
-            Poly { points: Geo.cut(0, 0, 900, 54, 14); stroke: Look.line; line: 2 }
-            Rectangle { x: 14; y: 6; height: 42; width: 872 * bar.part; color: bar.part === 1 ? Look.area : Look.num }
-            Word {
-                mid: 450; base: 102; size: 32; color: Look.ink
-                text: v.safe.length ? "ALL WRITTEN. " + v.safe.join(" AND ").toUpperCase() + (v.safe.length > 1 ? " ARE" : " IS") + " SAFE TO REMOVE."
-                    : page.writing ? v.write.drive.toUpperCase() + "   " + v.write.left + " OF " + v.total + " MB LEFT" : "ALL WRITTEN."
+            visible: !page.ends && !v.against && (page.writing || v.safe.length > 0 || v.decided && !v.force && v.total >= 20)
+            y: page.head + 200
+            Rectangle { width: 790; height: 14; color: Look.line; opacity: 0.2 }
+            Rectangle { width: 790 * page.part; height: 14; color: page.part === 1 ? Look.ok : Look.num }
+        }
+        Mono {
+            visible: !page.ends && !v.against && !v.stuck; x: 300; base: page.head + 250; opacity: 0.85
+            text: page.writing || v.stage !== "vote" ? "ESC  cancel" : "ENTER  skip     ESC  cancel"
+        }
+        Clock { x: page.wide - 22; y: page.head + 44; seconds: Look.motion; visible: !page.ends }
+        Magi {
+            x: page.cx; y: page.cy; k: page.k; visible: !page.ends
+            title: v.decided ? Look.tr("決議") : "MAGI"; tint: v.against ? Look.alert : Look.line
+            blocks: [0, 1, 2].map(i => {
+                if (i === 0 && page.writing) return { lines: [v.write.left + " MB LEFT", v.write.stuck ? "NO MOVE FOR " + v.write.stuck + " S" : v.write.about ? "ABOUT " + v.write.about + " S" : "MEASURING"], base: Look.num, strong: true, u: page.part, rim: Look.num, edge: 0.9 };
+                if (!v.shown[i]) return { word: Look.tr("審議中"), tint: Look.num, base: Look.num, rim: Look.line, edge: 0.9 };
+                const no = v.why[i] && v.passed.indexOf(i) < 0, c = no ? Look.alert : Look.ok;
+                return { word: Look.tr(no ? "否決" : "承認"), tint: Look.ink, base: c, strong: true, u: v.filled(i), rim: c, edge: 0.9 };
+            })
+        }
+        Item {      // a no, or a drive that does not answer
+            visible: v.stage === "vote" && (v.against !== "" || v.stuck)
+            y: page.high - 150; width: page.wide; height: 150
+            Rectangle { anchors.fill: parent; color: Look.bg }
+            Rectangle { width: parent.width; height: 26; color: Look.alert }
+            Rectangle { y: 26; width: parent.width * v.held; height: 8; color: Look.num }
+            Rectangle { y: 148; width: parent.width; height: 2; color: Look.alert }
+            Title { x: 20; base: 118; size: 88; text: Look.tr("否決"); color: Look.alert }
+            Word { x: 250; base: 100; size: 56; width: Math.max(200, page.tall ? page.wide - 280 : hold.x - 290); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 24; elide: Text.ElideRight; color: Look.ink; text: v.against ? v.against.toUpperCase() : "THE DRIVE DOES NOT ANSWER" }
+            Row {
+                id: hold
+                x: page.wide - 24 - width; y: page.tall ? 108 : 72; spacing: 40
+                Key { cap: 0; press: "HOLD ENTER"; word: v.verb + " anyway" }
+                Key { cap: 0; press: "ESC"; word: "Go back" }
             }
         }
-        Item {
-            visible: v.stage === "stop" || v.stage === "gone"
-            anchors.fill: parent
-            Title { text: v.kind === "restart" ? Look.tr("再起動") : Look.tr("停止"); size: 200; mid: page.width / 2; base: page.height / 2 - 20 }
-            Word { text: v.total >= 20 && v.kind !== "sleep" ? "FINAL WRITE" : v.verb.toUpperCase(); size: 44; font.letterSpacing: 8; mid: page.width / 2; base: page.height / 2 + 80 }
-        }
-        Item {
-            anchors.fill: parent
-            visible: v.stage === "vote"
-            Rectangle {
-                visible: v.against !== ""
-                x: -2000; width: 6000; y: v.tall ? 1440 : 800; height: 150; color: Look.alert
-                Rectangle { width: page.width * v.held; x: 2000; y: 138; height: 12; color: Look.bg }
-                Row {
-                    anchors.centerIn: parent; anchors.horizontalCenterOffset: page.width / 2 - 1000; spacing: 50
-                    scale: Math.min(1, (page.width - 80) / width)
-                    Title { text: Look.tr("否決"); size: 96; color: Look.bg; anchors.verticalCenter: parent.verticalCenter }
-                    Word { text: v.against.toUpperCase(); size: 74; font.weight: Font.Bold; font.letterSpacing: 5; color: Look.bg; anchors.verticalCenter: parent.verticalCenter }
-                }
-            }
-            Rectangle { x: keysNow.x; y: keysNow.y - 12; height: 6; width: keysNow.width * v.held; color: Look.alert }
-            Hint {
-                id: keysNow
-                x: page.width - 34 - width; y: page.height - 68
-                keys: v.against || v.stuck ? [["HOLD ENTER", v.verb + " anyway"], ["ESC", "Go back"]] : page.writing ? [["ESC", "Cancel"]] : [["ENTER", "Skip"], ["ESC", "Cancel"]]
-            }
-        }
+        Crt { width: page.wide; height: page.high }
     }
-    Crt { anchors.fill: parent }
 }

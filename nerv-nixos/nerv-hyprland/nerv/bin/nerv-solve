@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""The ways out of an alarm, for the page "Solve". It only looks: nothing is changed here.
+
+nerv-solve disk FOLDER | battery | heat PROGRAM | memory | drive | graphics | cores PROGRAM
+First one line with all ways: name, gain, the command as you would type it, and what Enter runs.
+Then one line for each gain that takes time to measure.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+size = lambda n: f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+
+
+def run(*cmd, wait=4):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=wait).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def window(cmd):
+    """Run a command in a small terminal window that stays open."""
+    return ["kitty", "--class", "nerv-float", "-o", "background_opacity=0.95", "--hold", "sh", "-c", cmd]
+
+
+def way(name, cmd="", do=None, gain="", measure=None):
+    return {"name": name, "gain": gain, "cmd": cmd, "run": do if do is not None else cmd.split(), "measure": measure}
+
+
+def used(folder):
+    out = run("du", "-sxB1", folder, wait=25).split()
+    return size(int(out[0])) if out and out[0].isdigit() else ""
+
+
+def same(folder, disk):
+    """Does this folder lie on the disk that is full? If not, emptying it would not help."""
+    try:
+        return os.stat(folder).st_dev == os.stat(disk).st_dev
+    except OSError:
+        return False
+
+
+def disk(where="/"):
+    trash, loads, cache = HOME + "/.local/share/Trash", run("xdg-user-dir", "DOWNLOAD").strip() or HOME + "/Downloads", HOME + "/.cache"
+    short = lambda p: p.replace(HOME, "~", 1)
+    out = []
+    if same("/nix/store", where) and not same(HOME, where) or where == "/" and same("/nix/store", where):
+        out.append(way("Delete old systems", "sudo nix-collect-garbage --delete-older-than 14d", window("sudo nix-collect-garbage --delete-older-than 14d")))
+    if same(trash, where) and any(os.scandir(trash + "/files") if os.path.isdir(trash + "/files") else ()):
+        out.append(way("Empty the trash", "gio trash --empty", measure=lambda: used(trash)))
+    if same(loads, where) and loads != HOME:
+        out.append(way("Show old downloads", "nerv-act disk " + short(loads), ["nerv-act", "disk", loads], measure=lambda: used(loads)))
+    if same(cache, where):
+        out.append(way("Show stored web pages", "nerv-act disk ~/.cache", ["nerv-act", "disk", cache], measure=lambda: used(cache)))
+    return out[:3] + [way("Show the largest files", "nerv-act disk " + where)]
+
+
+def saving():
+    if shutil.which("powerprofilesctl") and "power-saver" in run("powerprofilesctl", "list"):
+        now = run("powerprofilesctl", "get").strip()
+        return [way("Use less power", "powerprofilesctl set power-saver", gain="IS ON" if now == "power-saver" else "")]
+    return []
+
+
+def battery():
+    out = [way("Connect power")]
+    out += saving()
+    m = re.search(r"\((\d+)%\)", run("brightnessctl", "--class=backlight"))
+    if m:
+        out.append(way("Dim the screen", "brightnessctl set 20%", gain=f"NOW {m[1]}%"))
+    return out + [way("Sleep now", "nerv-power sleep")]
+
+
+def heat(name=""):
+    out = [way(f"Close {name.upper()}", f"nerv-act close {name}", ["nerv-act", "close", name])] if name else []
+    return out + saving() + [way("Look at all programs", "btop", ["kitty", "--class", "nerv-btop", "btop"])]
+
+
+def largest():
+    """Your largest program, by memory of its own."""
+    sizes = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != os.getuid():
+                continue
+            text = open(f"/proc/{pid}/status").read()
+            name, own = re.search(r"^Name:\s+(.+)", text, re.M)[1], re.search(r"^RssAnon:\s+(\d+)", text, re.M)
+            sizes[name] = sizes.get(name, 0) + (int(own[1]) * 1024 if own else 0)
+        except (OSError, TypeError):
+            pass
+    names = [n for n in sorted(sizes, key=sizes.get, reverse=True) if n not in ("Hyprland", "quickshell", ".quickshell-wra", "waybar", "kitty", ".kitty-wrapped")]
+    return (names[0], sizes[names[0]]) if names else ("", 0)
+
+
+def memory(*_):
+    name, n = largest()
+    clean = re.sub(r"^\.(.+?)-(w(r(a(p(p(ed?)?)?)?)?)?)?$", r"\1", name)
+    return ([way(f"Close {clean.upper()}", f"nerv-act close {clean}", ["nerv-act", "close", clean], gain=size(n))] if name else []) + [way("Show what was stopped", "nerv-act fault amnesia")]
+
+
+def drive(*_):
+    return [way("Show the errors", "nerv-act fault corruption"), way("Open your files, to copy them", "xdg-open ~", ["xdg-open", HOME], measure=lambda: used(HOME))]
+
+
+def graphics(*_):
+    return [way("Show the log", "nerv-act fault betrayal"), way("Restart the computer", "nerv-power restart")]
+
+
+def cores(name=""):
+    mine = [way(f"Close {name.upper()}", f"nerv-act close {name}", ["nerv-act", "close", name], gain=f"{len(run('nerv-sense', '--pids', name).split())} RUN"),
+            way("Let the others go first", f"nerv-act slow {name}", ["nerv-act", "slow", name])] if name else []
+    return mine + [way("Look at all programs", "btop", ["kitty", "--class", "nerv-btop", "btop"])]
+
+
+KINDS = {"disk": disk, "battery": battery, "heat": heat, "memory": memory, "drive": drive, "graphics": graphics, "cores": cores}
+if len(sys.argv) < 2 or sys.argv[1] not in KINDS:
+    sys.exit(__doc__)
+ways = KINDS[sys.argv[1]](*[a for a in sys.argv[2:3] if a])
+measures = [w.pop("measure") for w in ways]
+try:
+    print(json.dumps({"ways": ways}), flush=True)
+    for i, measure in enumerate(measures):
+        if measure and (gain := measure()):
+            print(json.dumps({"at": i, "gain": gain}), flush=True)
+except BrokenPipeError:
+    os._exit(0)

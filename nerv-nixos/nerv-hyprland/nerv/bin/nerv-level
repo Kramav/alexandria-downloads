@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Volume, microphone and brightness from the keys, shown at the right edge: nerv-level volume|mic|bright up|down|mute
+case "$1" in
+  volume | mic)
+    name=@DEFAULT_AUDIO_SINK@ what=VOLUME; [ "$1" = mic ] && name=@DEFAULT_AUDIO_SOURCE@ what=MICROPHONE
+    case "$2" in
+      up) wpctl set-mute "$name" 0; wpctl set-volume -l 1 "$name" 5%+ ;;
+      down) wpctl set-volume "$name" 5%- ;;
+      mute) wpctl set-mute "$name" toggle ;;
+      *) echo "nerv-level $1 up|down|mute" >&2; exit 2 ;;
+    esac
+    now=$(LC_ALL=C wpctl get-volume "$name") || exit 1       # "Volume: 0.45" or "Volume: 0.45 [MUTED]"
+    level=$(LC_ALL=C awk '{ printf "%.0f", $2 * 100 }' <<< "$now") mute=false; case "$now" in *MUTED*) mute=true ;; esac ;;
+  bright)
+    case "$2" in up) step=5%+ ;; down) step=5%- ;; *) echo "nerv-level bright up|down" >&2; exit 2 ;; esac
+    now=$(brightnessctl --class=backlight --min-value=1 --machine-readable set "$step") || exit 1      # name,class,value,45%,max
+    level=$(cut -d, -f4 <<< "$now") level=${level%\%} mute=false what=BRIGHTNESS ;;
+  *) echo "nerv-level volume|mic|bright up|down|mute" >&2; exit 2 ;;
+esac
+quickshell ipc -p /etc/nerv/shell/wall.qml call nerv level "$what" "$level" "$mute" >/dev/null

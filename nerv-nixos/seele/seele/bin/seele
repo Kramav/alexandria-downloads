@@ -8,9 +8,12 @@
   seele at TIME "WORDS"      an appointment. TIME: 23:00, +20m, +2h or "2027-01-15 09:30"
   seele list                 your appointments
   seele cancel NUMBER        remove one
+  seele calls on|off|start    may SEELE call by itself? start = the value in seele.nix
+  seele motion on|off|start   off: every call stands on the screen at once
 
 Saved files, all yours to read, in ~/.local/state/seele: last.json (the last hearing),
-appointments.json, and rung.json (when SEELE last called by itself, and why)
+appointments.json, rung.json (when SEELE last called by itself, and why),
+and settings.json (what you changed with "seele calls" and "seele motion")
 """
 import datetime
 import fcntl
@@ -27,7 +30,7 @@ import time
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "seele")
 LAST, DATES, RUNG = STATE + "/last.json", STATE + "/appointments.json", STATE + "/rung.json"
-SETTINGS = "/etc/seele/settings.json"
+SETTINGS, MINE = "/etc/seele/settings.json", STATE + "/settings.json"      # from the system, and what you changed since
 PAGES = os.environ.get("SEELE_PAGES") or "/etc/seele/shell"
 DAY, GB = 86400, 1e9
 GROWTH = 1 * GB            # a disk that grows less than this is not worth a stone
@@ -370,6 +373,7 @@ def report():
 
 ORDERS = {"without you": "Not by your order.", "by you": "By your order.",
           "by you or a program": "By your order, or by a program. We do not know which."}
+CHECKED = {"crashes": "CRASHED PROGRAMS", "services": "FAILED SERVICES", "disks": "DISKS +1 GB OR MORE", "starts": "NEW SELF-STARTS", "changes": "UPDATES, INSTALLS"}
 GAPS = {"crashes": "crashes", "services": "services", "disks": "disks", "starts": "self-starts", "changes": "changes"}
 WORDS = "no one two three four five six seven eight nine ten eleven twelve".split()
 
@@ -389,7 +393,7 @@ def speech(rep):
     stones = []
     for f in rep["findings"]:
         gone = f["stone"][0] == "APPOINTMENT"        # "by your order" would sound false for a missed one
-        stones.append({"lines": f["stone"], "say": " ".join([full(f["title"]), f["say"]] + ([] if gone else [ORDERS[f["who"]]])),
+        stones.append({"lines": f["stone"], "say": " ".join([full(f["title"]), f["say"]]).strip(), "who": "" if gone else ORDERS[f["who"]],
                        "look": f["look"], "dark": False})
     gaps = []
     for c in rep["checks"]:
@@ -397,12 +401,12 @@ def speech(rep):
             line, tail = {"partly": ("partly known", f"{full(c['text'])} We do not know all."),
                           "unreadable": ("not readable", f"We do not know. {full(c['text'])}"),
                           "first": ("unknown yet", f"We cannot know yet. {full(c['text'])}")}[c["state"]]
-            gaps.append({"lines": [GAPS[c["id"]].upper(), line.upper()], "say": f"{c['question']} {tail}", "look": "", "dark": True})
+            gaps.append({"lines": [GAPS[c["id"]].upper(), line.upper()], "say": f"{c['question']} {tail}", "who": "", "look": "", "dark": True})
     n, missing, more = len(stones), len(gaps), 0
     if n + missing > STONES:
         if missing > 1:
             names = ", ".join(g["lines"][0].lower() for g in gaps)
-            gaps = [{"lines": [f"{missing} CHECKS", "INCOMPLETE"], "say": f"We do not know everything about: {names}.", "look": "", "dark": True}]
+            gaps = [{"lines": [f"{missing} CHECKS", "INCOMPLETE"], "say": f"We do not know everything about: {names}.", "who": "", "look": "", "dark": True}]
         room = STONES - len(gaps)
         more = max(0, n - room)
         stones = stones[:room]
@@ -421,7 +425,7 @@ def speech(rep):
     if rep["clear"]:
         say = ["All is well. Five questions, five answers."]
     return {"count": n, "since": since, "opening": " ".join(t[0].upper() + t[1:] for t in say), "stones": stones + gaps, "more": more,
-            "facts": " ".join(c["text"] for c in rep["checks"]) if rep["clear"] else ""}
+            "checked": [[CHECKED[c["id"]], "NONE"] for c in rep["checks"]] if rep["clear"] else []}
 
 
 LOOK = {"r": "\033[1;38;2;255;64;48m", "d": "\033[38;2;200;60;50m", "w": "\033[0m"} if sys.stdout.isatty() else dict.fromkeys("rdw", "")
@@ -681,9 +685,11 @@ def call():
 
 
 def ring():
-    """The strip: an appointment stays, a call of SEELE leaves after 12 seconds."""
+    """The band at the bottom: an appointment stays, a call of SEELE leaves after 12 seconds."""
+    known = load(RUNG, {})
     row = ringing()
-    p = page("ring", **({"SEELE_DATE": json.dumps({"text": clean(row["text"], 200), "time": f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}"})} if row else {}))
+    p = page("ring", **({"SEELE_DATE": json.dumps({"text": clean(row["text"], 200), "time": f"{datetime.datetime.fromtimestamp(row['when']):%H:%M}"})} if row
+                    else {"SEELE_CALL": json.dumps({"count": known["count"], "since": known.get("since", "")})} if known.get("count") else {}))
     if p:
         finish(p)
 
@@ -697,7 +703,7 @@ def answered():
 
 def check():
     """After you log in or unlock: may SEELE call? At most once a day, and only for something new that you did not do."""
-    if not load(SETTINGS, {}).get("calls", True) or not strips():
+    if not {**load(SETTINGS, {}), **load(MINE, {})}.get("calls", True) or not strips():
         return
     old, today = load(RUNG, {}), datetime.date.today().isoformat()
     if old.get("day") == today:
@@ -711,7 +717,8 @@ def check():
     new = [f for f in rep["findings"] if f["who"] != "by you" and (f["time"] > since if f["time"] else f["stone"][0] not in known)]
     if not new or busy():
         return
-    save(RUNG, {"day": today, "time": rep["now"], "known": [f["stone"][0] for f in rep["findings"] if not f["time"]]})
+    save(RUNG, {"day": today, "time": rep["now"], "known": [f["stone"][0] for f in rep["findings"] if not f["time"]],
+                "count": len(rep["findings"]), "since": "" if rep["first"] else day(rep["since"])})
     service("restart", "seele-ring.service")
 
 
@@ -753,6 +760,16 @@ def main(argv):
             gone = a.rows.pop(int(rest[0]) - 1)
         print(f"Removed: {day(gone['when'])}   {clean(gone['text'], 200)}")
         arm()
+    elif what in ("calls", "motion") and len(rest) <= 1:      # the settings page of NERV (Super+F2) uses these too
+        first, own = load(SETTINGS, {}), load(MINE, {})
+        if rest:
+            if rest[0] not in ("on", "off", "start"):
+                sys.exit(f"seele {what} on|off|start")
+            own.pop(what, None)
+            if rest[0] != "start" and (rest[0] == "on") != first.get(what, True):
+                own[what] = rest[0] == "on"
+            save(MINE, own)
+        print(f"{what}   {'on' if {**first, **own}.get(what, True) else 'off'}")
     elif what in ("login", "due", "ring", "check", "answered") and not rest:      # for the services in seele.nix and the call page
         {"login": login, "due": due, "ring": ring, "check": check, "answered": answered}[what]()
     else:

@@ -13,7 +13,9 @@ nerv-ctl glass  on     | off   | toggle            see-through terminals
 nerv-ctl dim    0 to 100     how dark a see-through terminal is
 nerv-ctl behind 0 to 100     brightness of the wall behind windows
 nerv-ctl typing 0 to 100     the same while you type; as high as "behind": it never changes
-nerv-ctl reset           go back to the values in nerv.nix
+nerv-ctl heat.after 45   limits and times: "nerv-ctl list" names them all, Super+F2 shows them as a list
+nerv-ctl heat.after start    this one goes back to the value in nerv.nix
+nerv-ctl reset           everything goes back to the values in nerv.nix
 """
 import json
 import os
@@ -30,6 +32,41 @@ MINE = os.path.join(DIR, "settings.json")
 SHARED = os.environ.get("NERV_SHARED", "/var/lib/nerv/settings.json")   # for the login screen
 
 
+def options():
+    """The list of limits and times: one file for this program, the sensor, the settings page and nerv.nix."""
+    try:
+        with open(ETC + "/options.json") as f:
+            return {r["key"]: {**r, "group": g["group"]} for g in json.load(f) for r in g["rows"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def fits(row, v):
+    """Is this value allowed? None = never, only where "off" is allowed."""
+    if row["type"] == "bool":
+        return type(v) is bool
+    if row["type"] == "list":
+        return type(v) is list and len(v) <= 9 and all(type(n) is int and 0 < n <= 100 for n in v)
+    return v is None and row.get("off") is True or type(v) is int and row["min"] <= v <= row["max"]
+
+
+def parse(row, word):
+    """What you type, as a value: on, off, 45, or 7,5,3. An unknown word gives "?"."""
+    word = word.lower()
+    if row["type"] == "bool":
+        return {"on": True, "off": False, "yes": True, "no": False}.get(word, "?")
+    if row["type"] == "list":
+        if word == "off":
+            return []
+        parts = word.split(",")
+        return [int(p) for p in parts] if all(p.isascii() and p.isdigit() for p in parts) else "?"
+    return None if word in ("off", "never") else int(word) if word.isascii() and word.isdigit() else "?"
+
+
+def spell(v):
+    return "off" if v in (None, False, []) else "on" if v is True else ",".join(map(str, v)) if type(v) is list else str(v)
+
+
 def load(path):
     """Known words only. Anything else in the file is ignored."""
     try:
@@ -39,13 +76,14 @@ def load(path):
         good |= {k: data[k] for k in NUMBERS if type(data.get(k)) is int and 0 <= data[k] <= 100}
         if "typing" not in good and good.get("behind") == 70:
             del good["behind"]              # 70 was the start value before "typing" came, not a choice
+        good |= {k: data[k] for k, r in options().items() if k in data and fits(r, data[k])}
         return good
     except (OSError, ValueError, AttributeError, TypeError):
         return {}
 
 
 def defaults():
-    return {**{k: v[0] for k, v in CHOICES.items()}, **NUMBERS, **load(ETC + "/defaults.json")}
+    return {**{k: v[0] for k, v in CHOICES.items()}, **NUMBERS, **{k: v for k, v in load(ETC + "/defaults.json").items() if "." not in k}}
 
 
 def theme(data):
@@ -101,9 +139,6 @@ def apply(data, reload):
     terminals()
     quiet("pkill", "-USR2", "-u", str(os.getuid()), "waybar")
     quiet("swaync-client", "--reload-css")
-    # systemd stops a program that restarts too often. These restarts are wanted, so the count begins again.
-    quiet("systemctl", "--user", "reset-failed", "nerv-osd")
-    quiet("systemctl", "--user", "try-restart", "nerv-osd")
     quiet("hyprctl", "reload")
     quiet("dconf", "write", "/org/gnome/desktop/interface/gtk-theme", f"'Nerv-{theme(data)}'")
 
@@ -134,6 +169,24 @@ def main():
         if key == "glass":
             terminals()
         print(f"{key} is now {value}")
+    elif args == ["list"]:
+        start = load(ETC + "/defaults.json")
+        for k, r in options().items():
+            mark = "" if k not in data or data[k] == start.get(k, r["start"]) else "   start value: " + spell(start.get(k, r["start"]))
+            print(f"{k:16} {spell(data.get(k, start.get(k, r['start']))):8} {r['group']}: {r['name']}{mark}")
+    elif args[0] in options():
+        row, start = options()[args[0]], load(ETC + "/defaults.json")
+        first = start.get(args[0], row["start"])
+        if len(args) == 1:
+            sys.exit(print(spell(data.get(args[0], first))))
+        value = first if args[1] == "start" else parse(row, args[1])
+        if len(args) != 2 or value == "?" or not fits(row, value):
+            sys.exit(f"{args[0]}: {args[1]} does not fit. " + ("on or off" if row["type"] == "bool" else "numbers with a comma, or off" if row["type"] == "list"
+                     else f"{row['min']} to {row['max']}" + (", or off" if row.get("off") else "")))
+        # A start value is not written down, so a later change in nerv.nix still counts.
+        data.pop(args[0], None) if value == first else data.__setitem__(args[0], value)
+        apply(data, False)
+        print(f"{args[0]} is now {spell(value)}")
     elif len(args) == 2 and args[0] in NUMBERS and args[1].isascii() and args[1].isdigit() and int(args[1]) <= 100:
         data[args[0]] = int(args[1])
         apply(data, False)

@@ -2,17 +2,17 @@
 
 > **Takeaway:** a separate NixOS module, `seele.nix`. It answers one question from real records: **what happened since I last asked?** It names crashed programs, failed services, disks that fill up, new things that start by themselves, and your own updates. It also keeps **appointments**. Beside [NERV](../nerv-hyprland/README.md) it is a **call on your screen** (**Super+S**): stone slabs with red letters speak one after another. As text it works on **every NixOS desktop**.
 
-![The call: five stone slabs with red letters inside the outline of the NERV desktop](pictures/call.png)
+![The call: the record of NERV on the left, five stone slabs with red letters on the right](pictures/call.png)
 
-> **State (2026-12-28).** Everything in this guide is built, the call too. The plan is in PLAN.md (not in this download), the design in CALL-DESIGN.md (not in this download).
+> **State (2026-12-29).** Everything in this guide is built, the call too. The plan is in PLAN.md (not in this download), the design of the call in CALL-DESIGN.md (not in this download).
 
-> **Sourcing note (as of 2026-12-28).** **Built and run:** everything in [seele/](seele/), in virtual machines with NixOS 26.11. Results are in [verification-log.md](verification-log.md). **Not tested:** real hardware.
+> **Sourcing note (as of 2026-12-29).** **Built and run:** everything in [seele/](seele/), in virtual machines with NixOS 26.11. Results are in [verification-log.md](verification-log.md). **Not tested:** real hardware.
 
 > **Unofficial fan work.** *Neon Genesis Evangelion* and SEELE belong to their owners. The emblem in the files is our own drawing, not the official one. The font [Archivo](seele/font/OFL.txt) is free under the Open Font License.
 
 ## 1. What you're recreating
 
-In the series, SEELE is the hidden council behind NERV. It first shows itself as a committee of men at a table, and later as a ring of numbered stones. In episode 20 its members name, one after another, what went wrong at NERV. Here **you** sit at NERV's main computer, and SEELE calls you. Slab **01** is the chairman, who opens and closes the call. From **02** on, each slab names one thing that happened to your computer. The call is staged; the facts in it are real.
+In the series, SEELE is the hidden council behind NERV. It first shows itself as a committee of men at a table, and later as a ring of numbered stones. In episode 20 its members name, one after another, what went wrong at NERV. Here **you** sit at NERV's main computer, and SEELE calls you. **NERV writes the record on the left, and SEELE speaks on the right,** exactly where the MAGI stand on the wall. Slab **01** is the chairman, who opens and closes the call. From **02** on, each slab names one thing that happened to your computer. The call is staged; the facts in it are real.
 
 The MAGI of the NERV desktop show what is true **now**. A service that failed at night and came back is green again in the morning. SEELE remembers it.
 
@@ -96,21 +96,21 @@ sudo cp -r ~/seele/seele /etc/nixos/
 
 **Super+S** makes the call, or answers one. It opens in about 10 seconds; any key shows everything at once.
 
-| Key          | What it does                                        |
-|--------------|-----------------------------------------------------|
-| Left, Right  | choose a slab; it speaks its finding below          |
-| Up or Down   | go closer, and back                                 |
-| Enter        | mark **all** as read; the next hearing starts here  |
-| Esc          | hang up; saves nothing                              |
+| Key          | What it does                                         |
+|--------------|------------------------------------------------------|
+| Left, Right  | choose a slab; its sentence stands on the left       |
+| Up or Down   | go closer, and back                                  |
+| Enter        | mark **all** as read; the next hearing starts here   |
+| Esc          | hang up; saves nothing                               |
 
-- At most **six** slabs stand there. The line at the bottom says how many more there are; the command `seele` lists them all.
-- That line also says what to look at, for example `LOOK : systemctl --user status backup`.
+- At most **six** slabs stand there. A line under the list says how many more there are; the command `seele` lists them all.
+- The list on the left has the same findings. Below it stand the sentence of the chosen slab, who did it, and the command to look further, for example `LOOK  systemctl --user status backup`.
 - A slab **without light** is a question that has no full answer. See section 5.
-- NERV's alerts always lie above the call. Messages of other programs wait until it ends.
+- An alarm of NERV lies above the call for six seconds, and the call waits so long. Messages of other programs wait until it ends.
 
-**SEELE calls you.** After you log in or unlock, a strip may appear below the bar: **INCOMING CALL**. It comes at most once a day, and only if something new happened that you did not do yourself. It takes no key and no click, and leaves after 12 seconds. It never comes while the screen is locked, shared, or full of one program. To turn it off, see section 6.
+**SEELE calls you.** After you log in or unlock, a band may appear at the bottom: **SEELE CALLS**, with the number of findings. Its upper edge is a light that gets shorter. It comes at most once a day, and only if something new happened that you did not do yourself. It takes no key and no click, moves no window, and leaves after 12 seconds. It never comes while the screen is locked, shared, or full of one program. To turn it off, see section 6.
 
-![The strip below the bar: incoming call](pictures/incoming.png)
+![The band at the bottom: SEELE calls](pictures/incoming.png)
 
 ### The report as text
 
@@ -137,7 +137,7 @@ seele list
 seele cancel 1
 ```
 
-With NERV, a strip with your words appears below the bar and **stays until you answer**: Super+S, then any key. On other desktops it is a normal message that stays until you close it. It waits while the screen is locked, shared, or full of one program. Was the computer off? Then the appointment opens your next hearing.
+With NERV, a band with your words appears at the bottom and **stays until you answer**: Super+S, then any key. On other desktops it is a normal message that stays until you close it. It waits while the screen is locked, shared, or full of one program. Was the computer off? Then the appointment opens your next hearing.
 
 ![An appointment: slab 01 says TEA](pictures/appointment.png)
 
@@ -172,11 +172,12 @@ Each check asks one exact question. The answer is **clear** only if all three ar
 
 ### What it saves
 
-Three files, all plain text, in `~/.local/state/seele/`. An empty file `lock` stands beside them.
+Four files, all plain text, in `~/.local/state/seele/`. An empty file `lock` stands beside them.
 
 - `last.json`: written only when you mark a hearing as read.
 - `appointments.json`: changes when you use `seele at` or `cancel`, when an appointment comes, and when it is done.
 - `rung.json`: the day on which SEELE last called by itself, and for what. Written only when it calls.
+- `settings.json`: only what you changed with `seele calls`, `seele motion` or the settings page of NERV.
 
 **Privacy.** The report holds names of programs and services. It never holds window titles or program arguments, which can contain passwords. Programs of other people on the same computer appear without their name. Nothing leaves the computer.
 
@@ -193,13 +194,15 @@ seele = {
 };
 ```
 
+**Without a rebuild:** `seele calls off` and `seele motion off` change these two at once. `on` switches back, and `start` goes back to the value above. With NERV, both stand in the settings page (**Super+F2**), group SEELE.
+
 **Your own emblem** opens each call.
 
 1. Copy your picture to `/etc/nixos/my-seele.svg`, **not** into `/etc/nixos/seele`, because an update replaces that folder.
 2. Add the line `logo = ./my-seele.svg;` as above.
 3. The picture needs a clear background with `"screen"`. If it has none, the build stops and says so.
 
-**Colors.** The frame follows NERV's look. The slabs stay violet and red in every look. `nerv-ctl motion off` also counts here. `nerv-ctl script chinese` changes the large words of the call to simplified Chinese as well.
+**Colors.** The left side follows NERV's look. The slabs stay violet and red in every look. `nerv-ctl motion off` also counts here. `nerv-ctl script chinese` changes the large words of the call to simplified Chinese as well.
 
 **Another desktop than NERV?** Bind a key to `seele call`. It should draw the same call on Hyprland, Sway and Niri *(only tested with NERV)*. For the text, bind `kitty seele window`.
 
@@ -215,7 +218,7 @@ seele = {
 
    The report must now say **planted failed once**, and ALL CLEAR must be gone. If ALL CLEAR is still there, the check does not work.
 3. Run `systemctl --user reset-failed planted`, and then `seele` again. The finding must **stay**: SEELE reports what happened, not what is true now.
-4. Run `seele at +1m "test"`. The strip, or on other desktops the message, must come after one minute.
+4. Run `seele at +1m "test"`. The band, or on other desktops the message, must come after one minute.
 5. With NERV: press Super+S. A slab must say **PLANTED FAILED**. Press Esc, press Super+S again: it must still be there. Press Enter, and call again: it must be gone.
 
 The full test for virtual machines is [tools/vm-test.nix](tools/vm-test.nix).

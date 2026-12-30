@@ -16,16 +16,17 @@ unit() { systemctl --user is-active -q "$1"; }
 wall_says() { for _ in 1 2 3 4 5 6 7 8 9 10; do ipc state | json "$1" && return; sleep 0.3; done; return 1; }
 
 echo "-- Programs"
-for c in kitty waybar rofi swaync-client swayosd-client hyprlock hypridle hyprsunset cliphist wl-copy grimblast satty \
+for c in kitty waybar rofi swaync-client wpctl brightnessctl hyprlock hypridle hyprsunset cliphist wl-copy grimblast satty \
          hyprpicker thunar udiskie nm-applet blueman-manager pavucontrol playerctl nwg-displays btop fastfetch tuigreet cage firefox; do
   check "$c is installed" command -v "$c"
 done
 echo "-- Session"
-for u in nerv-wall nerv-bar swaync nerv-osd nerv-idle nerv-clipboard nerv-usb nerv-network nerv-permission; do check "$u is running" unit "$u"; done
+for u in nerv-wall nerv-bar swaync nerv-idle nerv-clipboard nerv-usb nerv-network; do check "$u is running" unit "$u"; done
 check "Hyprland has no settings errors" bash -c '[ -z "$(hyprctl configerrors | tr -d "[:space:]")" ]'
 check "wall is on the background layer" bash -c 'hyprctl layers | grep -q nerv-wall'
 check "bar is on screen" bash -c 'hyprctl layers | grep -q waybar'
 check "Return belongs to your programs while no alarm is large" wall_says "s['returns'] == False or s['ring']"
+check "the wall answers permission questions" wall_says "s['agent']"
 check "at least 25 keys are on the key sheet" bash -c 'hyprctl binds -j | python3 -c "import json,sys; sys.exit(len([b for b in json.load(sys.stdin) if b[\"description\"]]) < 25)"'
 check "lock has its own password rules" test -r /etc/pam.d/nerv-lock
 for f in "Noto Serif CJK JP" "Barlow Condensed" "IBM Plex Mono" "Symbols Nerd Font"; do check "font: $f" bash -c 'fc-list : family | grep -qF "$0"' "$f"; done
@@ -39,7 +40,7 @@ check "control: the search does find colors in the themes" colors /etc/nerv/them
 echo "-- Readings and alarm limits"
 sense() { echo "$1" > "$tmp/fake.json"; NERV_FAKE="$tmp/fake.json" nerv-sense --once; }
 calm='"disks":[{"name":"/","use":0.5}],"heat":50,"battery":{"level":80,"draining":true},"failed":[],"waits":[0,0,0]'
-check "real readings are complete" bash -c 'nerv-sense --once | python3 -c "import json,sys; s=json.load(sys.stdin); assert s[\"threads\"] and 0 < s[\"mem\"] < 1 and s[\"disks\"] and len(s[\"services\"]) == 8 and len(s[\"shield\"]) == 3"'
+check "real readings are complete" bash -c 'nerv-sense --once | python3 -c "import json,sys; s=json.load(sys.stdin); assert s[\"threads\"] and 0 < s[\"mem\"] < 1 and s[\"disks\"] and s[\"firewall\"] in (True, False) and all(p[\"bytes\"] > 0 for p in s[\"programs\"]) and len(s[\"programs\"]) >= 3"'
 check "key counter is running" systemctl is-active -q nerv-keys
 check "key counter gives one number and nothing else" bash -c 'grep -qxE "[0-9]+" /run/nerv-keys/count && [ "$(ls /run/nerv-keys)" = count ]'
 check "you cannot read the keyboard yourself" bash -c '! head -c1 /dev/input/event0'
@@ -48,8 +49,9 @@ check "calm readings give nothing" alarm x '"x":0' '[]'
 check "disk at 96% gives one alarm" alarm x '"disks":[{"name":"/","use":0.965}]' "['disk /']"
 check "disk at 95% gives a warning, no alarm" alarm x '"disks":[{"name":"/","use":0.955}]' '[]' "['soft disk /']"
 check "disk at 90% gives nothing" alarm x '"disks":[{"name":"/","use":0.905}]' '[]'
-check "processor at 96 degrees gives one alarm" alarm x '"heat":96' "['heat']"
-check "processor at 95 degrees gives a warning, no alarm" alarm x '"heat":95' '[]' "['soft heat']"
+check "processor at 99 degrees for a moment gives a warning, no alarm" alarm x '"heat":99' '[]' "['soft heat']"
+slows='"faults":[null,null,{"kind":"meltdown","red":true,"much":0.5,"count":3,"file":"PROCESSOR"}]'
+check "a chip that really slows down gives an alarm at once" alarm x "\"heat\":88,$slows" "['heat']"
 check "processor at 85 degrees gives nothing" alarm x '"heat":85' '[]'
 check "battery at 10% gives one alarm" alarm x '"battery":{"level":10,"draining":true}' "['battery']"
 check "battery at 11% gives a warning, no alarm" alarm x '"battery":{"level":11,"draining":true}' '[]' "['soft battery']"
@@ -57,7 +59,7 @@ check "battery at 21% gives nothing" alarm x '"battery":{"level":21,"draining":t
 check "battery at 9% on the charger gives nothing" alarm x '"battery":{"level":9,"draining":false}' '[]'
 check "failed service gives one warning" alarm x '"failed":["demo"]' '[]' "['service demo']"
 check "lost network gives one warning" alarm x '"lost":"wlan0"' '[]' "['network']"
-check "firewall off gives one warning" alarm x '"shield":["bad","ok","ok"]' '[]' "['firewall']"
+check "firewall off gives one warning" alarm x '"firewall":false' '[]' "['firewall']"
 check "6 programs in line for each core give one alarm" alarm x '"queue":{"line":6.2}' "['cores']"
 check "3.9 programs in line give nothing" alarm x '"queue":{"line":3.9}' '[]'
 magi() { sense "{$calm,\"load\":{\"mem\":$1,\"gpu\":$1,\"cpu\":$1}}" | json "s['magi'] == ['$2'] * 3 and s['alarms'] == []"; }
@@ -70,15 +72,19 @@ waits() { sense "{$calm,\"load\":{\"mem\":0.1,\"gpu\":0.1,\"cpu\":0.1},\"waits\"
 check "a block is red when programs wait, also at 10%" waits '[1.1, 0, 1.1]' "['full', 'low', 'full']"
 check "a short wait changes nothing" waits '[0.9, 0.9, 0.9]' "['low', 'low', 'low']"
 check "a drive that holds up programs: CASPER says so" bash -c "echo '{$calm,\"load\":{\"mem\":0.1,\"gpu\":0.1,\"cpu\":0.1},\"waits\":[0,1.1,0]}' > $tmp/fake.json; NERV_FAKE=$tmp/fake.json nerv-sense --once | grep -q 'DRIVE WAITS'"
-urgent() { sense "{$calm,$1}" | json "(lambda a: [a['code'], a.get('advice', ''), a.get('act', [])] == $2)((s['alarms'] + s['warnings'])[0])"; }
-check "disk alarm: percent, largest files" urgent '"disks":[{"name":"/","use":0.965}]' "['96', 'SHOW THE LARGEST FILES', ['disk', '/']]"
-check "battery alarm: advice without a key" urgent '"battery":{"level":9,"draining":true}' "['9', 'CONNECT POWER', []]"
-check "heat alarm without a clear cause: no advice" urgent '"heat":96,"culprit":null' "['96', '', []]"
-check "network warning: 101, network menu" urgent '"lost":"wlan0"' "['101', 'NETWORK MENU', ['network']]"
-tag() { sense "{$calm,$1}" | json "s['tags'].get('$2', {}).get('value') == '$3' and s['tags'].get('$2', {}).get('red') == $4"; }
-check "tag: a warning is yellow" tag '"heat":88' heat "88 °C" False
-check "tag: its alarm turns the same tag red" tag '"heat":97' heat "97 °C" True
-check "tag: two failed services show one 2" tag '"failed":["a","b"]' services 2 False
+urgent() { sense "{$calm,$1}" | json "(lambda a: [a.get('code'), a.get('advice', ''), a.get('act', [])] == $2)((s['alarms'] + s['warnings'])[0])"; }
+check "disk alarm: percent, and Solve knows the disk" urgent '"disks":[{"name":"/","use":0.965}]' "['96', 'Solve', ['solve', 'disk', '/']]"
+check "battery alarm: Solve" urgent '"battery":{"level":9,"draining":true}' "['9', 'Solve', ['solve', 'battery']]"
+check "network warning: network menu" urgent '"lost":"wlan0"' "[None, 'NETWORK MENU', ['network']]"
+bar() { sense "{$calm,$1}" | json "s['signals'] == $2"; }
+check "bar: calm shows no name" bar '"heat":50' '[]'
+check "bar: a warning is yellow" bar '"heat":88' "[['HEAT 88 °C', 'yellow']]"
+check "bar: its alarm turns the same name red" bar "\"heat\":97,$slows" "[['HEAT 97 °C', 'red']]"
+check "bar: two failed services" bar '"failed":["a","b"]' "[['A FAILED', 'yellow'], ['B FAILED', 'yellow']]"
+for w in "disk /" battery "heat code" memory drive graphics "cores code"; do
+  check "Solve gives ways for: $w" bash -c "nerv-solve $w | python3 -c 'import json,sys; w=json.loads(sys.stdin.readline())[\"ways\"]; assert 1 < len(w) <= 4 and all(x[\"name\"] for x in w)'"
+done
+check "Solve refuses an unknown word" bash -c '! nerv-solve nonsense'
 
 if [ "${1:-}" != --quick ]; then
   echo "-- Live switches, no rebuild"
@@ -115,6 +121,10 @@ if [ "${1:-}" != --quick ]; then
   nerv-ctl look amber >/dev/null; nerv-ctl lines toggle >/dev/null; check "lines toggle: amber loses them" wall_says "s['look'] == 'amber' and not s['lines']"
   nerv-ctl lines auto >/dev/null; check "lines auto: amber has them" wall_says "s['look'] == 'amber' and s['lines']"
   nerv-ctl look orange >/dev/null
+  nerv-ctl heat.after 45 >/dev/null; check "a limit reaches the sensor and the wall" wall_says "s['options']['heat.after'] == 45"
+  check "it is written down" grep -q '"heat.after": 45' "$state/settings.json"
+  nerv-ctl heat.after start >/dev/null; check "the start value is not written down" bash -c "! grep -q heat.after '$state/settings.json'"
+  check "a limit outside its range is refused" bash -c '! nerv-ctl heat.after 9999'
   nerv-ctl motion off >/dev/null; check "motion off reaches the wall" wall_says "not s['motion']"
   check "motion off reaches Hyprland" bash -c 'hyprctl getoption animations.enabled | grep -qE "(int: 0|false)"'
   echo '{ "look": "purple", "clock": 7' > "$state/settings.json"; sleep 1
@@ -128,7 +138,7 @@ for k, v in json.load(open(sys.argv[1])).items():
 P
   check "your own choice is back" cmp "$tmp/keep.json" "$state/settings.json"
   check "the system was not rebuilt" test "$system" = "$(readlink /run/current-system)"
-  for u in nerv-wall nerv-bar swaync nerv-osd; do check "$u still runs after the switches" unit "$u"; done
+  for u in nerv-wall nerv-bar swaync; do check "$u still runs after the switches" unit "$u"; done
 fi
 echo; echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]
