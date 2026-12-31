@@ -13,7 +13,9 @@ lines = []
 for p in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
     name = p.relative_to(root).as_posix()
     if p.is_file() and name not in skip and "__pycache__" not in name:
-        data = p.read_bytes().replace(b"\r\n", b"\n")          # as Git and the download have it
+        data = p.read_bytes()
+        if b"\0" not in data[:8000]:           # text, by the rule of Git: as Git and the download have it
+            data = data.replace(b"\r\n", b"\n")
         lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
 text = "".join(lines)
 target = root / "files.sha256"

@@ -469,6 +469,8 @@ Task 8, for any provider (user, 2026-12-30).
 - **The AI helper again** ([tools/ai-bench.py](tools/ai-bench.py)): all 43 checks pass.
 - **Beside `kali.nix` and the list of essentials:** evaluated with the Kali tools on and off; no failed condition, one Wireshark, both windows there.
 
+- **Fault found by the user after the release:** `nerv-update` said "The download is not complete. Nothing was changed." The list `files.sha256` held a wrong value for `practice.pcap`, because [tools/manifest.py](tools/manifest.py) changed line endings in it as if it were text. Only the list was wrong. The comparison after the release did not check the list. Now `publish.py` compares each file with it; **control:** it refuses the faulty package.
+
 ### Not tested
 
 - A real home network with other devices, a real Wi-Fi card, a large company network, and nmap scripts that ask questions.
