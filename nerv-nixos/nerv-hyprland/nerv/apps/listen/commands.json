@@ -1,0 +1,242 @@
+[
+{
+"name": "A packet had to be sent again",
+"more": "The first one was lost on the way.",
+"filter": "tcp.analysis.retransmission",
+"words": "slow lost trouble wifi again"
+},
+{
+"name": "An answer took longer than 0.2 seconds",
+"more": "The way is long, or the other side is busy.",
+"filter": "tcp.analysis.ack_rtt > 0.2",
+"words": "slow wait late trouble"
+},
+{
+"name": "Looking up a name took long",
+"more": "The address book (DNS) is slow, not the site.",
+"filter": "dns.time > 0.1",
+"words": "slow name dns late"
+},
+{
+"name": "The receiver is full",
+"more": "It says: stop, I cannot take more.",
+"filter": "tcp.analysis.zero_window",
+"words": "slow full trouble"
+},
+{
+"name": "A web page answered late",
+"more": "Only pages without a lock.",
+"filter": "http.time > 1",
+"words": "slow website web page late"
+},
+{
+"name": "Someone still waits for a lost packet",
+"more": "It repeats: I have only this much.",
+"filter": "tcp.analysis.duplicate_ack",
+"words": "lost slow trouble wifi"
+},
+{
+"name": "Everything that Wireshark finds strange",
+"more": "Lost, repeated, out of order, full.",
+"filter": "tcp.analysis.flags",
+"words": "trouble lost slow strange problem error"
+},
+{
+"name": "Names that were looked up",
+"more": "Each question to the address book (DNS).",
+"filter": "dns.flags.response == 0",
+"words": "name dns who website lookup"
+},
+{
+"name": "Names that do not exist",
+"more": "The answer was: no such name.",
+"filter": "dns.flags.rcode == 3",
+"words": "name dns error trouble missing"
+},
+{
+"name": "All talk about names",
+"more": "Questions and answers.",
+"filter": "dns",
+"words": "name dns lookup website"
+},
+{
+"name": "Names of devices nearby",
+"more": "Devices tell their names in the local network.",
+"filter": "mdns",
+"words": "name device new printer who nearby"
+},
+{
+"name": "Which sites are opened",
+"more": "The first letter of a locked talk names the site.",
+"filter": "tls.handshake.type == 1",
+"words": "website site who https lock tls page"
+},
+{
+"name": "Everything with a lock (TLS)",
+"more": "You see size and time, not the content.",
+"filter": "tls",
+"words": "lock https encrypted secure website"
+},
+{
+"name": "An old, weak lock was chosen",
+"more": "TLS 1.1 or older.",
+"filter": "tls.handshake.type == 2 && tls.handshake.version < 0x0303",
+"words": "lock old weak password insecure security tls"
+},
+{
+"name": "A lock was refused",
+"more": "One side sent an alert.",
+"filter": "tls.alert_message",
+"words": "lock error trouble website certificate"
+},
+{
+"name": "Web pages without a lock",
+"more": "Others on the way can read them.",
+"filter": "http",
+"words": "website open page unencrypted insecure password http"
+},
+{
+"name": "Something was asked from a web page",
+"more": "The address of the page is readable.",
+"filter": "http.request",
+"words": "website page open address who"
+},
+{
+"name": "Something was sent to a web page",
+"more": "For example a login form without a lock.",
+"filter": "http.request.method == \"POST\"",
+"words": "password login send form upload website insecure"
+},
+{
+"name": "A web page said: error",
+"more": "Not found, not allowed, or broken.",
+"filter": "http.response.code >= 400",
+"words": "website error trouble problem page missing"
+},
+{
+"name": "A password in a web address or header",
+"more": "Basic login, readable for all on the way.",
+"filter": "http.authorization",
+"words": "password login insecure"
+},
+{
+"name": "A password to an old file server (FTP)",
+"more": "It goes as readable text.",
+"filter": "ftp.request.command == \"PASS\"",
+"words": "password login ftp file insecure"
+},
+{
+"name": "Everything of telnet",
+"more": "Each letter goes as readable text.",
+"filter": "telnet",
+"words": "password login telnet insecure"
+},
+{
+"name": "Two sides start to talk",
+"more": "The question: can we talk?",
+"filter": "tcp.flags.syn == 1 && tcp.flags.ack == 0",
+"words": "start new connection who scan hello greeting"
+},
+{
+"name": "A door was closed",
+"more": "The answer: no, or I stop here.",
+"filter": "tcp.flags.reset == 1",
+"words": "closed refused trouble scan error reset"
+},
+{
+"name": "A door is open",
+"more": "The answer to: can we talk?",
+"filter": "tcp.flags.syn == 1 && tcp.flags.ack == 1",
+"words": "open scan door port"
+},
+{
+"name": "Two sides stop to talk",
+"more": "One says: I am done.",
+"filter": "tcp.flags.fin == 1",
+"words": "end stop close"
+},
+{
+"name": "Calls: are you there? (ping)",
+"more": "Question and answer.",
+"filter": "icmp.type == 8 || icmp.type == 0",
+"words": "ping alive who there scan"
+},
+{
+"name": "Something could not be reached",
+"more": "A router or a device says so.",
+"filter": "icmp.type == 3",
+"words": "error trouble unreachable closed scan"
+},
+{
+"name": "Who has this address?",
+"more": "Devices ask before they talk in the same network (ARP).",
+"filter": "arp",
+"words": "new device who address arp scan"
+},
+{
+"name": "A device asks for an address (DHCP)",
+"more": "It joins the network now.",
+"filter": "dhcp",
+"words": "new device address join wifi dhcp"
+},
+{
+"name": "Printing",
+"more": "Without a lock.",
+"filter": "ipp",
+"words": "printer print paper"
+},
+{
+"name": "Printing the old way",
+"more": "Raw data to port 9100.",
+"filter": "tcp.port == 9100",
+"words": "printer print paper"
+},
+{
+"name": "Shared folders (SMB)",
+"more": "Windows shares and most NAS devices.",
+"filter": "smb || smb2",
+"words": "file folder share nas windows"
+},
+{
+"name": "Work on another computer (SSH)",
+"more": "With a lock.",
+"filter": "ssh",
+"words": "ssh remote login lock"
+},
+{
+"name": "Fast web (QUIC)",
+"more": "Locked, and without TCP.",
+"filter": "quic",
+"words": "website lock video fast https"
+},
+{
+"name": "Large packets",
+"more": "More than 1000 bytes: downloads, videos, copies.",
+"filter": "frame.len > 1000",
+"words": "big large size download video who"
+},
+{
+"name": "Messages to everyone (broadcast)",
+"more": "Each device in the network gets them.",
+"filter": "eth.dst == ff:ff:ff:ff:ff:ff",
+"words": "everyone broadcast device new who"
+},
+{
+"name": "Setting the clock",
+"more": "Questions for the time.",
+"filter": "ntp",
+"words": "time clock"
+},
+{
+"name": "Phone calls over the network",
+"more": "Who calls whom.",
+"filter": "sip || rtp",
+"words": "call phone voice"
+},
+{
+"name": "Damaged packets",
+"more": "Wireshark cannot read them completely.",
+"filter": "_ws.malformed",
+"words": "error broken damaged trouble strange"
+}
+]

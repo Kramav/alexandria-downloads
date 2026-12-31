@@ -59,7 +59,7 @@ KNOWN = [
 RULES = """You help the user inside a window of their Linux desktop (NixOS). You work in the folder {folder}.
 Your tools read files, change files and run commands. The user sees each change and each command before it happens and may refuse it.
 If the user refuses something, do not try the same thing in another way. Ask what they prefer.
-A command has no terminal: it cannot ask questions. If it needs administrator rights, start it with pkexec; the computer then asks the user for the password.
+A command has no terminal: it cannot ask questions. If it needs administrator rights, start it with run0; the computer then asks the user for the password.
 Say plainly what you did, what you did not test, and what failed. The window shows plain text: write short paragraphs, and use Markdown only for code."""
 TOOLS = [
     ("read_file", "Read a text file. Returns at most 2000 lines from line `start`.", {"path": ("string", "Path, relative to the folder or absolute"), "start": ("integer", "First line, from 1")}, ["path"]),

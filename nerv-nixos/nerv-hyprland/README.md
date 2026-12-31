@@ -267,7 +267,7 @@ Then do six tests by hand:
 5. **Writes.** Copy a large file to a slow USB stick and choose *Power off* at once. The MB left must go down to 0, and then the screen must say that the stick is safe to remove.
 6. **Settings.** Press **Super+F2** and change *Alarm after* with the right arrow key. In a terminal, `nerv-ctl heat.after` must give the same number. **Backspace** sets it back.
 
-**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts twenty-four virtual machines and drives them with real key presses:
+**What was tested for this guide.** [tools/vm-test.nix](tools/vm-test.nix) starts twenty-six virtual machines and drives them with real key presses:
 
 - **desktop:** login, all **144** script checks, both looks, both clocks, old-screen lines, keys, the volume display, a permission question refused and allowed, the small tools of the bar opening and closing, screenshot, clipboard, night light, and the wall drawing less behind a terminal and stopping behind a full-screen window.
 - **codes:** each number on the wall compared with the system; the MAGI talk about a large new program; a secret word in a window title and behind a program name never appears; heavy work; a service that cannot start (203); a failed `git` command (128); a lost network and a network that you switched off; the advised actions; alerts while the screen is shared; the bar beside the wall; see-through terminals; no counting while locked.
@@ -285,11 +285,12 @@ Then do six tests by hand:
 - **discord:** a pretend Discord: no number, a refusal, text, a call, mute with a hidden window, and a secret that must stand in no file.
 - **essentials:** the list of [9.12](#912-the-list-of-essentials): every program starts, the rights work and are not given to others, a backup comes back, and nothing asks for firmware by itself.
 - **styles:** the colors of these programs, with a picture of each, and your own setting that must win.
+- **scan** and **listen:** the two windows with real `nmap` and Wireshark, real keys, and two small servers in the machine: no scan starts by itself; a refused option; both doors found; no scan without the password; Esc also stops a scan with administrator rights; listening without a password; a lesson with a wrong and a right answer; and no listener and no record after you close the window.
 - **ai:** pretend providers: a key that comes too early must not answer, a No must stop the command, the work must go on while the wall restarts, and a key must stand in no file. [tools/ai-bench.py](tools/ai-bench.py) tests the helper alone in about a minute, also with the real Claude Code.
 - **large** and **tall:** **2560×1440** and **1080×1920** screens.
 - **together:** the desktop beside `kali.nix` with the tool group `top10`. All **144** checks pass there too.
 
-Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the twenty-four.
+Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools/vm-test.nix`. It needs KVM and about 3 GB of memory for each machine that runs at once. One more machine, `-A update`, tests `nerv-update`; it needs the internet and is not part of the twenty-six.
 
 ![A refused password on the lock screen](pictures/lock-refused.png)
 
@@ -343,6 +344,8 @@ Run them all with `cd ~/nerv-nixos && nix-build ~/nerv-nixos/nerv-hyprland/tools
 | Super+G           | Launch: your Steam games |
 | Super+D           | Discord: text and call   |
 | Super+C           | the AI window            |
+| Super+Shift+M     | Scan: devices and doors  |
+| Super+Shift+W     | Listen: Wireshark        |
 | Super+Shift+G     | see-through terminals    |
 | Super+Shift+T     | change the look          |
 | Super+Shift+C     | change the clock         |
@@ -786,10 +789,61 @@ The first rebuild downloads about **520 MB** and needs about **2.6 GB** of disk 
 
 **To change it:** `sudo micro /etc/nixos/nerv-essentials.nix`. Put a `#` in front of a line to leave a program out, or write another name on a new line. Rebuild.
 
+**Together with `kali.nix`:** each program comes from one file only, and you change nothing. If `kali.enable = true;`, the list leaves these to `kali.nix`:
+
+- **Always:** Wireshark, and Python with the libraries of `kali.nix`.
+- **If its group is in `kali.toolsets`:** `nmap` (`top10`), `zenmap` (`recon`), `mitmproxy` (`sniffing`), `trivy` (`cloud`), `keepassxc` (`everyday`). Without the group, the list brings the program.
+
 - **Warning:** a member of the group `libvirtd` can reach as much as an administrator. Without virtual machines, remove that name and the two lines `virt-manager` and `libvirtd`.
 - **Nothing goes to the internet by itself.** The file switches off the usage reports of `gh`, `trivy` and `semgrep`, the question of `codex` for new versions, the reports and self-updates of `gemini`, and the daily question for new firmware. For firmware, run `fwupdmgr refresh`, then `fwupdmgr update`. Claude Code is left as its maker set it, and so is the rest of Codex. `semgrep --config auto` needs its reports; name a rule set instead, such as `--config p/default`.
 - **`gemini` needs a key.** Google ended its sign-in for free and Google One users on 2026-06-18 and offers its own program Antigravity instead (`agy`, not free software). It is ready in the list as `antigravity-cli`: remove the `#` in front of it. NixOS warns about this change at each rebuild; the warning stops nothing.
 - **`restic` makes no backup until you set it up.** It needs a place for the copies.
+
+### 9.13 Scan, the window of nmap
+
+![Two open doors, one of them red](pictures/scan-map.png)
+
+**Super+Shift+M** opens it. It answers one question: *which devices are in my network, and which doors are open?* A door is a **port**: a number at which a program of the device answers.
+
+1. Write an address, a name or a network. Your own network stands there already.
+2. Choose how deep, with the arrow keys. At the right you read the **exact command** that will run.
+3. Press **Enter**. Nothing runs before that.
+
+- **Who is there** (`nmap -sn`): only finds devices. **Quick look** (`-F -T4`): the **100** most common doors. **Programs** (`-sV -T4`): **1000** doors, and what answers there. **Everything** (`-p- -sV -O -T4`): all **65535** doors and a guess of the system. It asks for your password and is slow.
+- **Your own command:** write the options after the word `nmap`. The window shows its answer like any other. With `sudo` in front, it asks for your password. Leave out `-o`: the window keeps the result itself.
+- **On the map,** the number counts open doors. **Red** means a door that sends passwords as readable text, or one that often asks for no password. Press **Enter** on a device to read why, and what you can do. Without *Programs*, nmap knows a door only by its number; the window says so.
+- **New since last time:** the window compares with the last scan of the same address. A door counts as new only if the last scan asked for it too.
+- **What is kept:** each result, in `~/.local/state/nerv/scan`, at most **60**, readable only for you. `nerv-scan forget` deletes them all. Nothing goes to the internet, unless you scan an address there.
+- **Warning:** scan only what is yours, or what you may scan in writing.
+- **Switch it off:** `nerv.scan.enable = false;`. Another key: `nerv.scan.key = "SUPER + N";`. Zenmap stays beside it, unchanged.
+
+### 9.14 Listen, the window of Wireshark, with lessons
+
+![Who does this computer talk to?](pictures/listen-who.png)
+
+**Super+Shift+W** opens it, if Wireshark is on your computer (from [9.12](#912-the-list-of-essentials), `kali.nix`, or `programs.wireshark.enable = true;`). Your user must be in the group `wireshark`.
+
+Wireshark 4.6 knows more than **250 000** filter words. **You need none of them to start.** The window asks what you want to know and writes the filter for you:
+
+1. **Who does this computer talk to?** · 2. **What goes out without a lock?** · 3. **Why is it slow?** · 4. **Which names are looked up?** · 5. **Your own filter.**
+
+Choose one and press **Enter**. It listens until you press **Space**.
+
+- **Find a command, `/`:** write a plain word, such as `slow`, `password` or `printer`. You see the commands that fit, each with the **number of packets in your record**. A faint one has 0, so you need not try it.
+- **Build a filter, B:** three blocks: *what*, *is*, *value*. The values come from your own record. Below, you read the filter in words and as Wireshark writes it.
+- **Hear the talk, Enter:** a talk as sentences (*Can we talk?* *Yes.*). **Enter** again looks inside a packet; there, **+** shows only packets like this and **-** hides them. **F** puts the text together.
+- **Lessons, L:** 12 short lessons with a practice record. The packets decide if your answer is right, so another filter with the same result counts too. The written copy: [wireshark-lessons.md](wireshark-lessons.md).
+- **W** opens the real Wireshark with the same record and the same filter.
+
+![Find a command by a plain word](pictures/listen-find.png)
+
+![A lesson: the packets decide if the answer is right](pictures/listen-lesson.png)
+
+- **It only listens and sends nothing.** Names come from the packets themselves; the window asks no server for them.
+- **What is written:** the record lies in memory (`/run/user/…/nerv-listen`), at most about **100 MB**, the oldest part goes first. It stops after one hour. **When you close the window, it is gone.** **S** saves it in `~/Captures`, readable only for you. Your finished lessons stand in `~/.local/state/nerv`.
+- **What it cannot know:** the program name comes from this computer, so very short talks and programs of the system stay *not known*. *Locked* means that Wireshark recognized the lock; it does not say that the lock is good.
+- **Warning:** a record can hold passwords and names. Listen only in a network that is yours, or with permission in writing.
+- **Switch it off:** `nerv.listen.enable = false;`. Another key: `nerv.listen.key`.
 
 ## 10. Troubleshooting
 

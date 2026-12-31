@@ -126,13 +126,19 @@ in
   essentials = test "essentials" ./essentials.py [
     (base 1920 1080)
     ../nerv-essentials.nix
-    ({ lib, ... }: { environment.etc."essentials-count".text = toString (lib.length ((import ../nerv-essentials.nix { config.nerv.user = "alice"; pkgs = lib.genAttrs [ "micro" "gh" "python3" "shellcheck" "claude-code" "codex" "bubblewrap" "gemini-cli-bin" "nmap" "zenmap" "mitmproxy" "gitleaks" "semgrep" "osv-scanner" "trivy" "restic" "keepassxc" "vulnix" "lynis" "wireshark" ] (x: x); }).environment.systemPackages)); })
+    ({ lib, ... }: { environment.etc."essentials-count".text = toString (lib.length ((import ../nerv-essentials.nix { inherit lib; config.nerv.user = "alice"; pkgs = lib.genAttrs [ "micro" "gh" "python3" "shellcheck" "claude-code" "codex" "bubblewrap" "gemini-cli-bin" "nmap" "zenmap" "mitmproxy" "gitleaks" "semgrep" "osv-scanner" "trivy" "restic" "keepassxc" "vulnix" "lynis" "wireshark" ] (x: x); }).environment.systemPackages)); })
   ];
   # The colors of those programs, with pictures.
   styles = test "styles" ./styles.py [
     (base 1920 1080)
     ../nerv-essentials.nix
     ({ pkgs, ... }: { environment.systemPackages = [ pkgs.dnsutils (pkgs.writeShellScriptBin "pretend-ai" "exec ${pkgs.python3}/bin/python3 ${./pretend-ai.py} /tmp/ai-said") ]; })
+  ];
+  # Scan, with nmap, and Listen, with Wireshark, each with small servers inside the machine.
+  scan = test "scan" ./scan.py [ (base 1920 1080) ({ pkgs, ... }: { users.users.alice.extraGroups = [ "wheel" ]; environment.systemPackages = [ pkgs.python3 ]; }) ];
+  listen = test "listen" ./listen.py [
+    (base 1920 1080)
+    ({ pkgs, ... }: { programs.wireshark = { enable = true; package = pkgs.wireshark; }; users.users.alice.extraGroups = [ "wheel" "wireshark" ]; environment.systemPackages = [ pkgs.python3 pkgs.curl ]; })
   ];
   # Launch, with a pretend Steam that needs a moment and then shows a window.
   launch = test "launch" ./launch.py [

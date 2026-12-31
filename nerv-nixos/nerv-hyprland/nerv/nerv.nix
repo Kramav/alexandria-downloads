@@ -198,7 +198,7 @@ let
 in
 {
   # The names from before 2026-12-29 still work.
-  imports = [ ./apps/ai ./apps/discord ./apps/firefox ./apps/launch ./apps/tape ./apps/tools ./apps/watch ] ++ map (row: lib.mkAliasOptionModule ([ "nerv" ] ++ row.old) ([ "nerv" ] ++ wayOf row)) (lib.filter (row: row ? old) rows);
+  imports = [ ./apps/ai ./apps/discord ./apps/firefox ./apps/launch ./apps/listen ./apps/scan ./apps/tape ./apps/tools ./apps/watch ] ++ map (row: lib.mkAliasOptionModule ([ "nerv" ] ++ row.old) ([ "nerv" ] ++ wayOf row)) (lib.filter (row: row ? old) rows);
 
   options.nerv = lib.recursiveUpdate (lib.foldl' lib.recursiveUpdate { } (map (row: lib.setAttrByPath (wayOf row) (optionOf row)) rows)) {
     enable = mkEnableOption "the NERV Command Center desktop";

@@ -11,7 +11,8 @@ print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], 
     if [ -z "$open" ]; then exec "${@:3}"; fi
     for w in $open; do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$w\" })" >/dev/null; done ;;
   keys | settings | act | minimize | ignore | next | before) quickshell ipc -p /etc/nerv/shell/wall.qml call nerv "$1" ;;
-  tape | launch | discord | ai) quickshell ipc -p /etc/nerv/shell/wall.qml call "$1" "${2:-toggle}" ;;
+  listen) quickshell ipc -p /etc/nerv/shell/wall.qml call wire "${2:-toggle}" ;;
+  tape | launch | discord | ai | scan) quickshell ipc -p /etc/nerv/shell/wall.qml call "$1" "${2:-toggle}" ;;
   music)     # music play|next|previous: the player of the deck. Without the deck, the one that playerctl finds.
     said="$(quickshell ipc -p /etc/nerv/shell/wall.qml call tape "$2" 2>/dev/null)"
     case "$said" in done | "no player" | "not possible") ;; *) playerctl "${2/#play/play-pause}" ;; esac ;;
@@ -36,5 +37,5 @@ print(*[w["address"] for w in json.load(sys.stdin) if re.fullmatch(sys.argv[1], 
       "Power off") nerv-power off ;;
       "Update NERV") kitty --class nerv-float -o background_opacity=0.95 --hold nerv-update ;;
     esac ;;
-  *) echo "nerv-menu settings | act | minimize | ignore | next | before | apps | clipboard | keys | night | power | shot area|screen | tape | launch | discord | ai | music play|next|previous | tool CLASS COMMAND" >&2; exit 2 ;;
+  *) echo "nerv-menu settings | act | minimize | ignore | next | before | apps | clipboard | keys | night | power | shot area|screen | tape | launch | discord | ai | scan | listen | music play|next|previous | tool CLASS COMMAND" >&2; exit 2 ;;
 esac

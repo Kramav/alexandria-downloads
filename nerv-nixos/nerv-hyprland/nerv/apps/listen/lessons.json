@@ -1,0 +1,318 @@
+[
+ {
+  "title": "What a packet is",
+  "say": "A computer never sends a whole page. It cuts everything into small packets.",
+  "like": "It is like a long letter on many postcards. Each card says from whom, to whom, and carries a small piece.",
+  "rows": [
+   [
+    1,
+    "card 1: Dear friend, how",
+    "99 B"
+   ],
+   [
+    1,
+    "card 2: are you? I wanted",
+    "99 B"
+   ],
+   [
+    1,
+    "card 3: to tell you ...",
+    "83 B"
+   ]
+  ],
+  "task": {
+   "ask": "How many packets are in the practice record?",
+   "tip": "The number stands beside the line where you type. Write it down here.",
+   "right": [
+    "185"
+   ],
+   "hints": [
+    "Look at the right end of the line: it says how many packets there are.",
+    "The number is between 180 and 190."
+   ]
+  },
+  "know": ""
+ },
+ {
+  "title": "Start and stop",
+  "say": "To listen, you choose a place: Wi-Fi, cable, or this computer only. Then you start, do one thing, and stop.",
+  "like": "Do not record a whole day. Press record, sing the song, press stop.",
+  "points": [
+   "Close programs that you do not need. Each one talks.",
+   "Start. Do the one thing that you ask about, for example open one page.",
+   "Stop. A short record is a readable record.",
+   "In Wireshark: a double click on wlan0 starts, the red square stops."
+  ],
+  "know": ""
+ },
+ {
+  "title": "The four parts of the window",
+  "say": "Wireshark shows a sieve, a list, envelopes and raw bytes. Three of them show the same packet.",
+  "like": "A pile of letters: you sort them, choose one, open its envelopes, and hold the paper to the light.",
+  "panes": true,
+  "task": {
+   "ask": "Type this into the sieve: tls.handshake.type == 1",
+   "tip": "It shows the first letter of each locked talk. That letter names the site.",
+   "filter": "tls.handshake.type == 1",
+   "hints": [
+    "Two equal signs, and a dot between the words."
+   ]
+  },
+  "know": "tls.handshake.type == 1"
+ },
+ {
+  "title": "One sentence, three blocks",
+  "say": "You need no list of commands. Every filter is one sentence: what, is, value.",
+  "like": "Partner is printer. Door is 443. Size is more than 1000. The words change, the sentence stays.",
+  "blocks": [
+   [
+    "ip.addr",
+    "==",
+    "192.168.1.1"
+   ],
+   [
+    "partner",
+    "is",
+    "the router"
+   ]
+  ],
+  "task": {
+   "ask": "Show only the packets to or from the printer, 192.168.1.31.",
+   "tip": "Take the sentence above and change the value.",
+   "filter": "ip.addr == 192.168.1.31",
+   "hints": [
+    "What: ip.addr. Is: two equal signs. Value: the address of the printer.",
+    "ip.addr == 192.168.1.31"
+   ]
+  },
+  "know": "ip.addr == 192.168.1.31"
+ },
+ {
+  "title": "Names: DNS",
+  "say": "Computers find each other by number. Before a page opens, your computer asks for the number of the name.",
+  "like": "You look up a friend in the address book before you call.",
+  "rows": [
+   [
+    1,
+    "What is the address of example.org?",
+    "DNS"
+   ],
+   [
+    0,
+    "example.org is at 198.51.100.7.",
+    "DNS"
+   ]
+  ],
+  "task": {
+   "ask": "Show all questions and answers about names.",
+   "tip": "Often one word is enough: the short name of the kind of talk.",
+   "filter": "dns",
+   "hints": [
+    "The short name of the address book of the internet has three letters.",
+    "dns"
+   ]
+  },
+  "know": "dns"
+ },
+ {
+  "title": "The greeting: TCP",
+  "say": "Before two computers talk, they greet in three steps.",
+  "like": "It is like a phone call: Hello? Hello, can you hear me? Yes.",
+  "rows": [
+   [
+    1,
+    "Can we talk?",
+    "SYN"
+   ],
+   [
+    0,
+    "Yes. Can you hear me?",
+    "SYN, ACK"
+   ],
+   [
+    1,
+    "Yes.",
+    "ACK"
+   ]
+  ],
+  "task": {
+   "ask": "Show only the first step of each greeting.",
+   "tip": "tcp.flags.syn == 1 shows the first and the second step. The second one also carries ACK. Leave it out with && and a second sentence.",
+   "filter": "tcp.flags.syn == 1 && tcp.flags.ack == 0",
+   "hints": [
+    "Add: && tcp.flags.ack == ...",
+    "A flag is 1 when it is there and 0 when it is not."
+   ]
+  },
+  "know": "tcp.flags.syn == 1"
+ },
+ {
+  "title": "Follow one talk",
+  "say": "A page is many packets. Follow puts them together again, so that you read one text.",
+  "like": "You lay the postcards in order and read the letter.",
+  "points": [
+   "In this window: choose a packet and press F.",
+   "In Wireshark: right click on a packet, Follow, TCP Stream."
+  ],
+  "rows": [
+   [
+    1,
+    "Here is something for /login",
+    "POST"
+   ],
+   [
+    1,
+    "name=shinji&password= ?",
+    "the form"
+   ]
+  ],
+  "task": {
+   "ask": "Someone logged in to example.org without a lock. What is the password?",
+   "tip": "Press Esc, then P: this opens the practice record. Find the talk with example.org and press F. L brings you back here.",
+   "right": [
+    "unit01"
+   ],
+   "hints": [
+    "Look for the packet: Here is something for /login.",
+    "It stands behind password= in the text."
+   ]
+  },
+  "know": "http.request.method == \"POST\""
+ },
+ {
+  "title": "Locked or open: TLS and HTTP",
+  "say": "With a lock, others see who you talk to and how much. Without a lock, they can read all of it.",
+  "like": "A letter in an envelope, and a postcard.",
+  "rows": [
+   [
+    1,
+    "I want video.example.net. These locks I know.",
+    "Client Hello"
+   ],
+   [
+    0,
+    "We take this lock. Here is my half of the key.",
+    "Server Hello"
+   ],
+   [
+    1,
+    "locked",
+    "App. Data"
+   ]
+  ],
+  "task": {
+   "ask": "Show only the packets that belong to a lock.",
+   "tip": "The lock of the web is called TLS.",
+   "filter": "tls",
+   "hints": [
+    "Three letters again.",
+    "tls"
+   ]
+  },
+  "know": "tls"
+ },
+ {
+  "title": "Why is it slow?",
+  "say": "Slow has three common reasons: a packet was lost, the name took long, or the other side needs time.",
+  "like": "The mail lost a card, you searched in the address book, or your friend thinks before the answer.",
+  "rows": [
+   [
+    0,
+    "piece 3 of the page",
+    "lost"
+   ],
+   [
+    1,
+    "I still wait for the one before.",
+    "Dup ACK"
+   ],
+   [
+    0,
+    "I send this again. The first one was lost.",
+    "Retransmission"
+   ]
+  ],
+  "task": {
+   "ask": "Show only the packets that had to be sent again.",
+   "tip": "Wireshark keeps its own notes under tcp.analysis. The word for sending again is retransmission.",
+   "filter": "tcp.analysis.retransmission",
+   "hints": [
+    "Put a dot between tcp.analysis and the word.",
+    "tcp.analysis.retransmission"
+   ]
+  },
+  "know": "tcp.analysis.flags"
+ },
+ {
+  "title": "Who talks most?",
+  "say": "Do not count packets yourself. Ask for the list of partners.",
+  "like": "You look at the phone bill, not at each call.",
+  "points": [
+   "In this window: the first question, Who does this computer talk to?",
+   "In Wireshark: Statistics, Conversations, then a click on Bytes."
+  ],
+  "task": {
+   "ask": "Who sent and got the most bytes in the practice record?",
+   "tip": "Press Esc, then P: this opens the practice record. Write the name or the address. L brings you back here.",
+   "right": [
+    "video.example.net",
+    "203.0.113.40"
+   ],
+   "hints": [
+    "The partner in the first line is the largest one."
+   ]
+  },
+  "know": "Statistics, Conversations"
+ },
+ {
+  "title": "See your own nmap scan",
+  "say": "A scan asks many doors, one after the other: can we talk? A closed door says no. An open one says yes.",
+  "like": "Someone walks down a corridor and knocks at each door.",
+  "rows": [
+   [
+    1,
+    "Can we talk? (door 23)",
+    "SYN"
+   ],
+   [
+    0,
+    "No. This door is closed.",
+    "RST, ACK"
+   ],
+   [
+    1,
+    "Can we talk? (door 22)",
+    "SYN"
+   ],
+   [
+    0,
+    "Yes. Can you hear me?",
+    "SYN, ACK"
+   ]
+  ],
+  "task": {
+   "ask": "How many doors were open on 192.168.1.20?",
+   "tip": "An open door answers with SYN and ACK. Try: ip.src == 192.168.1.20 && tcp.flags.syn == 1",
+   "right": [
+    "3",
+    "three"
+   ],
+   "hints": [
+    "Count the packets that the filter in the line above shows."
+   ]
+  },
+  "know": "tcp.flags.reset == 1"
+ },
+ {
+  "title": "Save, share, delete",
+  "say": "A record can hold passwords, names and places. Treat it like a diary.",
+  "like": "You would not post your diary to ask a question about one page.",
+  "points": [
+   "In this window: S saves it in the folder Captures in your home folder. Without S, nothing stays.",
+   "Share only what is needed: in Wireshark, set a filter, then File, Export Specified Packets.",
+   "Delete old records. Each one stays readable for ever.",
+   "Record only your own traffic, or with permission in writing."
+  ],
+  "know": ""
+ }
+]

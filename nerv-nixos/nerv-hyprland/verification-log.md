@@ -1,6 +1,6 @@
 # NERV desktop — verification log
 
-> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). Pass 15: **2026-12-29** (§20, the new style of all screens). Pass 16: **2026-12-30** (§21, Firefox). Latest, pass 17: **2026-12-30** (§22, Tape). It records what was built, tested and measured, how, and with what result.
+> Working log for [README.md](README.md), [nerv/](nerv/) and PLAN.md (not in this download). Pass 1: **2026-12-26**. Pass 2: **2026-12-27** (§7, public download and NERV beside Kali). Pass 3: **2026-12-27** (§8, key presses, MAGI bars, old-screen lines). Pass 15: **2026-12-29** (§20, the new style of all screens). Pass 16: **2026-12-30** (§21, Firefox). Latest, pass 22: **2026-12-30** (§27, Scan and Listen). It records what was built, tested and measured, how, and with what result.
 
 ## Contents
 
@@ -26,6 +26,11 @@
 20. [Pass 15, 2026-12-29: the new style of all screens, Solve, settings](#20-pass-15-2026-12-29-the-new-style-of-all-screens-solve-settings)
 21. [Pass 16, 2026-12-30: Firefox](#21-pass-16-2026-12-30-firefox)
 22. [Pass 17, 2026-12-30: Tape](#22-pass-17-2026-12-30-tape)
+23. [Pass 18, 2026-12-30: Watch](#23-pass-18-2026-12-30-watch)
+24. [Pass 19, 2026-12-30: colors for other programs, and Launch](#24-pass-19-2026-12-30-colors-for-other-programs-and-launch)
+25. [Pass 20, 2026-12-30: Discord](#25-pass-20-2026-12-30-discord)
+26. [Pass 21, 2026-12-30: the AI window](#26-pass-21-2026-12-30-the-ai-window)
+27. [Pass 22, 2026-12-30: Scan and Listen, windows for nmap and Wireshark](#27-pass-22-2026-12-30-scan-and-listen-windows-for-nmap-and-wireshark)
 
 ## 1. Method
 
@@ -421,7 +426,12 @@ Task 8, for any provider (user, 2026-12-30).
 - **Fault found by the picture:** Gemini refuses each settings file that is a link into the Nix store ("Directory '/nix/store' is writable by group or others"). So the switches for reports and self-updates did nothing. Both files are now real files in `/etc`. **Control:** the check that looks for this refusal fails on a file in the store.
 - **Consequence:** the colors of Gemini follow the look of `configuration.nix`, not a change of the look while you work.
 - **Read at the source:** `https://geminicli.com`: "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026." A key goes on working. **Not tested:** a real key.
-- **Drawing only, not built:** mockups/scan.html (not in this download), a window of our own for `nmap`. Its numbers are invented. 走査 "scan; scanning" (jisho.org).
+- **Drawing only, not built:** mockups/scan.html (not in this download), a window of our own for `nmap`. Its numbers are invented. 走査 "scan; scanning" (jisho.org). The same for mockups/shark.html (not in this download), a window for Wireshark with lessons: 通信 "correspondence; communication; transmission" (jisho.org, 2026-12-30).
+
+### The list beside kali.nix, 2026-12-30
+
+- **Fault (found by the user):** both files set `programs.wireshark.package`, and NixOS stops: "defined multiple times while it's expected to be unique". The two files had never been tested together.
+- **Now:** the list asks if `kali.nix` is in use and leaves the shared programs to it. Evaluated beside `kali.nix` with only the group `top10`, and with all groups: no error, and `nmap`, `zenmap`, `mitmproxy`, `trivy`, `keepassxc` stand there once. **Control:** the old file fails with the error above.
 
 ### All machines again, with the parts of passes 18 to 21
 
@@ -429,3 +439,37 @@ Task 8, for any provider (user, 2026-12-30).
 - **Fault found and fixed:** the violet of the Discord call stood in the drawing. It is now the list `stone` in both theme files, so `nerv.colors` can change it.
 - **`faults` failed once** at its processor limit (56.5% of one core, limit 55.2%) while the helper test of the AI window ran on the same computer. Alone: 45.5%, limit 49.1%.
 - **`desktop` failed once** with 8.2% of one core for the wall behind a full screen, beside another machine. Measured again alone, 24 times 4 seconds: **2.2 to 3.2%**. In view 20 to 25%. The complete `desktop` alone then passed: 19.8% in view, 10.9% behind glass, 2.9% behind a full screen, 2.9% with glass off.
+
+## 27. Pass 22, 2026-12-30: Scan and Listen, windows for nmap and Wireshark
+
+### Programs and words
+
+- **Used:** `nmap` 7.991 and Wireshark 4.6 of NixOS 26.11, both unchanged. Scan reads the XML answer of `nmap`; Listen reads `tshark`.
+- **Words:** 走査 "scan; scanning", 通信 "correspondence; communication; transmission" (jisho.org). 扫描 "to scan" (CC-CEDICT, npm package cc-cedict 1.2.1). 通信: see pass 16.
+- **250 000 filter words:** `tshark -G fields` lists **269 527** of them.
+
+### The helpers alone, in a container
+
+- **Listen, all checks pass:** partners, names, locks; each of the 40 commands is understood, and all are counted in one walk of 0.1 s; 86 ready filters taken from the packets find their packet; each lesson takes the right answer and refuses a wrong one; another filter with the same result counts too; live listening with program names; nothing stays.
+- **Scan:** a network in two steps, a refused `-iL`, a new door marked as new and a closed one as gone, results readable only for the user, `forget` deletes them.
+- **Faults found and fixed:** `tshark` writes *SSL* on a piece that it did not recognize, and the first version called that *locked*. A value that Wireshark keeps as text but that looks like a number gave a filter with an error (`http.content_length_header`).
+
+### Machines `scan` and `listen`
+
+- **`scan`, all 9 checks pass:** nothing runs by itself; an option in place of an address is refused; both doors found; no `nmap` without the password; with it, the program behind the door is named; the closed door is known; results have the rights 600; Esc stops `nmap` also with administrator rights.
+- **`listen`, all 11 checks pass:** listening without a password; a plain word finds the command with its number; the packets show while it listens; F; the real Wireshark opens; a wrong and a right answer; after closing, no listener and no record.
+- **Fault found, letters:** after a scan, the letters still went into the hidden address line, so **N** did nothing. Fixed in both windows.
+- **Fault found, password:** NixOS 26.11 switches `pkexec` off by default ("pkexec must be setuid root"). Scan now uses `run0`, which asks through the same window of the desktop. The instruction of the AI window named `pkexec` too, and now names `run0`.
+- **Fault found, Esc:** the first version closed only its own side, and `nmap` with administrator rights went on. Now `nmap` hangs on a line to the window: when the window ends for any reason, `nmap` stops.
+- **Fault found, key of Listen:** `listen` is also a command word of Quickshell, so the key did nothing. The address inside is now `wire`.
+- **Fault found, W:** Wireshark was started as a child of the wall and did not open. It is now a program of its own, and stays when the wall restarts.
+- **Fault found, own computer:** a scan of your own computer showed open doors only as a number at the side. *YOU* now shows them, red if one is risky, and opens like any device.
+
+- **Machine `desktop` again,** because shared files changed: passes. The wall takes 20.6% of one core in view and 3.1% behind a full screen.
+- **The AI helper again** ([tools/ai-bench.py](tools/ai-bench.py)): all 43 checks pass.
+- **Beside `kali.nix` and the list of essentials:** evaluated with the Kali tools on and off; no failed condition, one Wireshark, both windows there.
+
+### Not tested
+
+- A real home network with other devices, a real Wi-Fi card, a large company network, and nmap scripts that ask questions.
+- The pictures of Scan with other devices during the build used invented devices. The pictures of Listen in the README show the practice record.
